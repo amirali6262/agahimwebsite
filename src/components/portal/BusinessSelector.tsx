@@ -1,0 +1,459 @@
+import React, {useState} from 'react';
+import {
+  ArrowLeft,
+  Building2,
+  Edit3,
+  Plus,
+  Trash2,
+  UserCheck,
+  X,
+} from 'lucide-react';
+import {Business, CustomerProfile, EntityType, TaxCase} from '../../types/tax';
+import {
+  daysUntilJalaliDate,
+  formatRials,
+  toEnglishDigits,
+  toPersianDigits,
+} from '../../utils/jalali';
+
+interface BusinessSelectorProps {
+  customer: CustomerProfile;
+  businesses: Business[];
+  taxCases: TaxCase[];
+  onSelectBusiness: (businessId: string) => void;
+  onAddBusiness: (
+    payload: Omit<Business, 'id' | 'customerId' | 'createdAt'>,
+  ) => void;
+  onUpdateBusiness: (business: Business) => void;
+  onDeleteBusiness: (businessId: string) => void;
+}
+
+export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
+  customer,
+  businesses,
+  taxCases,
+  onSelectBusiness,
+  onAddBusiness,
+  onUpdateBusiness,
+  onDeleteBusiness,
+}) => {
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Business | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  // Form states
+  const [entityType, setEntityType] = useState<EntityType>('حقوقی');
+  const [name, setName] = useState('');
+  const [nationalId, setNationalId] = useState('');
+  const [economicCode, setEconomicCode] = useState('');
+  const [taxOfficeCode, setTaxOfficeCode] = useState('');
+  const [city, setCity] = useState('');
+  const [address, setAddress] = useState('');
+  const [error, setError] = useState('');
+
+  const openCreateModal = () => {
+    setEditing(null);
+    setEntityType('حقوقی');
+    setName('');
+    setNationalId('');
+    setEconomicCode('');
+    setTaxOfficeCode('');
+    setCity('');
+    setAddress('');
+    setError('');
+    setModalOpen(true);
+  };
+
+  const openEditModal = (biz: Business) => {
+    setEditing(biz);
+    setEntityType(biz.entityType);
+    setName(biz.name);
+    setNationalId(biz.nationalId);
+    setEconomicCode(biz.economicCode);
+    setTaxOfficeCode(biz.taxOfficeCode || '');
+    setCity(biz.city);
+    setAddress(biz.address);
+    setError('');
+    setModalOpen(true);
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    if (name.trim().length < 2) {
+      setError('نام کسب‌وکار یا شرکت را وارد کنید.');
+      return;
+    }
+
+    const cleanNational = toEnglishDigits(nationalId).replace(/\s|-/g, '');
+    if (entityType === 'حقیقی' && !/^\d{10}$/.test(cleanNational)) {
+      setError('کد ملی شخص حقیقی باید ۱۰ رقم باشد.');
+      return;
+    }
+    if (entityType === 'حقوقی' && !/^\d{11}$/.test(cleanNational)) {
+      setError('شناسه ملی شخص حقوقی باید ۱۱ رقم باشد.');
+      return;
+    }
+
+    if (editing) {
+      onUpdateBusiness({
+        ...editing,
+        entityType,
+        name: name.trim(),
+        nationalId: cleanNational,
+        economicCode: toEnglishDigits(economicCode).trim(),
+        taxOfficeCode: toEnglishDigits(taxOfficeCode).trim(),
+        city: city.trim() || 'تهران',
+        address: address.trim(),
+      });
+    } else {
+      onAddBusiness({
+        entityType,
+        name: name.trim(),
+        nationalId: cleanNational,
+        economicCode: toEnglishDigits(economicCode).trim(),
+        taxOfficeCode: toEnglishDigits(taxOfficeCode).trim(),
+        city: city.trim() || 'تهران',
+        address: address.trim(),
+      });
+    }
+    setModalOpen(false);
+  };
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <p className="text-xs font-semibold text-teal-700 dark:text-teal-400">
+            خوش آمدید، {customer.fullName}
+          </p>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+            کسب‌وکارهای تعریف‌شده
+          </h1>
+          <p className="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+            می‌توانید به تعداد نامحدود کسب‌وکار جدید ایجاد کرده و برای مدیریت پرونده‌ها وارد داشبورد اختصاصی هر کدام شوید.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={openCreateModal}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 px-5 py-3 text-sm font-semibold text-white transition-colors whitespace-nowrap shrink-0 min-h-[46px]"
+        >
+          <Plus className="w-4 h-4" />
+          <span>تعریف کسب‌وکار جدید</span>
+        </button>
+      </div>
+
+      {businesses.length === 0 ? (
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 py-16 px-6 text-center">
+          <Building2 className="w-12 h-12 mx-auto text-slate-300 dark:text-slate-600" />
+          <h2 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">
+            هنوز هیچ کسب‌وکاری ثبت نشده است
+          </h2>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+            اولین کسب‌وکار حقیقی یا حقوقی خود را تعریف کنید تا داشبورد مالیاتی اختصاصی آن فعال شود.
+          </p>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white px-5 py-2.5 text-sm font-semibold"
+          >
+            <Plus className="w-4 h-4" />
+            <span>افزودن اولین کسب‌وکار</span>
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          {businesses.map((biz) => {
+            const bizCases = taxCases.filter((c) => c.businessId === biz.id);
+            const urgentCount = bizCases.filter((c) => {
+              const days = daysUntilJalaliDate(c.dueDate);
+              return days !== null && days <= 14;
+            }).length;
+            const totalAmount = bizCases.reduce(
+              (acc, cur) => acc + (cur.amountRials || 0),
+              0,
+            );
+
+            return (
+              <div
+                key={biz.id}
+                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between hover:border-teal-500/60 transition-colors"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      {biz.entityType === 'حقوقی' ? (
+                        <Building2 className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+                      ) : (
+                        <UserCheck className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+                      )}
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">
+                        شخص {biz.entityType}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{biz.city || 'تهران'}</span>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(biz)}
+                        className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        aria-label={`ویرایش ${biz.name}`}
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(biz.id)}
+                        className="p-2 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                        aria-label={`حذف ${biz.name}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <h2 className="mt-3 text-lg font-bold text-slate-900 dark:text-white truncate">
+                    {biz.name}
+                  </h2>
+
+                  <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 font-mono-num">
+                    {biz.entityType === 'حقوقی' ? 'شناسه ملی' : 'کد ملی'}:{' '}
+                    {toPersianDigits(biz.nationalId)}
+                    {biz.economicCode && (
+                      <>
+                        {' · '}کد اقتصادی: {toPersianDigits(biz.economicCode)}
+                      </>
+                    )}
+                  </div>
+
+                  {/* Per-Business Stats Strip */}
+                  <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-3 text-xs">
+                    <div>
+                      <p className="text-slate-500 dark:text-slate-400">پرونده‌ها</p>
+                      <p className="mt-1 text-base font-bold text-slate-900 dark:text-white tabular-nums">
+                        {toPersianDigits(bizCases.length)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 dark:text-slate-400">نزدیک موعد</p>
+                      <p
+                        className={`mt-1 text-base font-bold tabular-nums ${
+                          urgentCount > 0
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-slate-900 dark:text-white'
+                        }`}
+                      >
+                        {toPersianDigits(urgentCount)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 dark:text-slate-400">جمع مبالغ</p>
+                      <p className="mt-1 text-xs font-bold text-slate-900 dark:text-white tabular-nums truncate">
+                        {formatRials(totalAmount)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {confirmDeleteId === biz.id ? (
+                  <div className="mt-5 pt-4 border-t border-rose-200 dark:border-rose-900/50 space-y-2">
+                    <p className="text-xs text-rose-700 dark:text-rose-300 font-medium">
+                      تمامی پرونده‌های این کسب‌وکار حذف می‌شود. مطمئن هستید؟
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onDeleteBusiness(biz.id);
+                          setConfirmDeleteId(null);
+                        }}
+                        className="flex-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white py-2 text-xs font-semibold"
+                      >
+                        تایید حذف
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 py-2 text-xs font-medium text-slate-700 dark:text-slate-300"
+                      >
+                        انصراف
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onSelectBusiness(biz.id)}
+                    className="mt-5 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 hover:bg-teal-700 dark:bg-slate-800 dark:hover:bg-teal-600 text-white py-2.5 text-sm font-semibold transition-colors min-h-[44px]"
+                  >
+                    <span>ورود به داشبورد مالیاتی</span>
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Create / Edit Business Modal */}
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={editing ? 'ویرایش کسب‌وکار' : 'تعریف کسب‌وکار جدید'}
+        >
+          <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-7 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                {editing ? 'ویرایش اطلاعات کسب‌وکار' : 'تعریف کسب‌وکار جدید'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                aria-label="بستن"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSave} className="mt-5 space-y-4">
+              {error && (
+                <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300">
+                  {error}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                  نوع شخصیت *
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  {(['حقوقی', 'حقیقی'] as EntityType[]).map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => setEntityType(type)}
+                      className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${
+                        entityType === type
+                          ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300'
+                          : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      شخص {type}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {entityType === 'حقوقی'
+                    ? 'نام شرکت / موسسه *'
+                    : 'نام کسب‌وکار / واحد صنفی *'}
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    {entityType === 'حقوقی'
+                      ? 'شناسه ملی (۱۱ رقم) *'
+                      : 'کد ملی (۱۰ رقم) *'}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={nationalId}
+                    onChange={(e) => setNationalId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    کد اقتصادی
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={economicCode}
+                    onChange={(e) => setEconomicCode(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    کد واحد مالیاتی (اختیاری)
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={taxOfficeCode}
+                    onChange={(e) => setTaxOfficeCode(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    شهر
+                  </label>
+                  <input
+                    type="text"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="تهران"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  نشانی (اختیاری)
+                </label>
+                <input
+                  type="text"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center gap-3">
+                <button
+                  type="submit"
+                  className="flex-1 rounded-xl bg-teal-700 hover:bg-teal-800 text-white py-3 text-sm font-semibold transition-colors"
+                >
+                  {editing ? 'ذخیره تغییرات' : 'ایجاد کسب‌وکار'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="px-5 rounded-xl border border-slate-300 dark:border-slate-700 py-3 text-sm font-medium text-slate-700 dark:text-slate-300"
+                >
+                  انصراف
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
