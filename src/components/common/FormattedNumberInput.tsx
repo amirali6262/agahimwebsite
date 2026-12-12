@@ -1,0 +1,103 @@
+import React, {useRef} from 'react';
+import {extractRawDigits, formatGroupedDigits} from '../../utils/jalali';
+
+interface FormattedNumberInputProps {
+  id?: string;
+  value: string;
+  onChange: (rawDigits: string) => void;
+  disabled?: boolean;
+  placeholder?: string;
+  unitLabel?: string;
+  ariaLabel?: string;
+  className?: string;
+}
+
+export const FormattedNumberInput: React.FC<FormattedNumberInputProps> = ({
+  id,
+  value,
+  onChange,
+  disabled = false,
+  placeholder = '۰',
+  unitLabel = 'ریال',
+  ariaLabel,
+  className = '',
+}) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const formattedValue = formatGroupedDigits(value, true);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const inputEl = e.target;
+    const rawInput = inputEl.value;
+    const caretPos = inputEl.selectionStart ?? rawInput.length;
+
+    // Count how many digits existed before the caret so we can restore cursor cleanly
+    const digitsBeforeCaret = extractRawDigits(rawInput.slice(0, caretPos)).length;
+
+    const nextDigits = extractRawDigits(rawInput);
+    const normalizedDigits = nextDigits.replace(/^0+(?=\d)/, '');
+    onChange(normalizedDigits);
+
+    const nextFormatted = formatGroupedDigits(normalizedDigits, true);
+
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el || document.activeElement !== el) return;
+      if (digitsBeforeCaret === 0) {
+        el.setSelectionRange(0, 0);
+        return;
+      }
+      let seenDigits = 0;
+      let targetPos = nextFormatted.length;
+      for (let i = 0; i < nextFormatted.length; i++) {
+        if (nextFormatted[i] !== ',') {
+          seenDigits += 1;
+        }
+        if (seenDigits >= digitsBeforeCaret) {
+          targetPos = i + 1;
+          break;
+        }
+      }
+      el.setSelectionRange(targetPos, targetPos);
+    });
+  };
+
+  if (disabled) {
+    return (
+      <div
+        className={`w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 px-3.5 py-2.5 min-h-[46px] flex items-center justify-between gap-2 ${className}`}
+      >
+        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+          {unitLabel}
+        </span>
+        <span
+          dir="ltr"
+          className="text-sm font-bold text-slate-900 dark:text-white font-mono-num tabular-nums text-left truncate"
+        >
+          {formattedValue || '—'}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative flex items-center">
+      <input
+        ref={inputRef}
+        id={id}
+        type="text"
+        inputMode="numeric"
+        dir="ltr"
+        aria-label={ariaLabel}
+        value={formattedValue}
+        onChange={handleChange}
+        placeholder={placeholder}
+        className={`w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-3.5 pr-12 py-2.5 text-sm text-slate-900 dark:text-white font-mono-num tabular-nums text-left focus:outline-none focus:ring-2 focus:ring-teal-600 min-h-[46px] ${className}`}
+      />
+      {unitLabel && (
+        <span className="pointer-events-none absolute right-3.5 text-[11px] font-medium text-slate-400 dark:text-slate-500 select-none">
+          {unitLabel}
+        </span>
+      )}
+    </div>
+  );
+};

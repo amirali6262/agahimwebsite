@@ -1,18 +1,18 @@
 import React, {useMemo, useState} from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   BarChart3,
   BellRing,
   Building2,
   CalendarDays,
   Edit3,
-  Eye,
   FileSpreadsheet,
   FileText,
   FolderPlus,
   LayoutDashboard,
+  Lock,
   MessageSquare,
-  Paperclip,
   Plus,
   Printer,
   Search,
@@ -25,6 +25,7 @@ import {
   Business,
   TAX_DOCUMENT_TYPES,
   TAX_TYPES,
+  TaxAssessmentSnapshot,
   TaxCase,
   TaxDocumentType,
   TaxType,
@@ -35,8 +36,15 @@ import {
   toEnglishDigits,
   toPersianDigits,
 } from '../../utils/jalali';
-import {exportCasesToExcelCsv} from '../../utils/storage';
+import {
+  exportCasesToExcelCsv,
+  getTaxCaseDeletionGuard,
+} from '../../utils/storage';
 import {AttachmentPreviewModal} from './AttachmentPreviewModal';
+import {
+  CaseWorkflowModal,
+  WorkflowSubmissionPayload,
+} from './CaseWorkflowModal';
 import {FiscalYearCombobox} from './FiscalYearCombobox';
 import {JalaliDeadlineCalendar} from './JalaliDeadlineCalendar';
 import {TaxAnalyticsCharts} from './TaxAnalyticsCharts';
@@ -77,7 +85,11 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
 }) => {
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [editingCase, setEditingCase] = useState<TaxCase | null>(null);
+  const [draftTemplate, setDraftTemplate] = useState<Partial<TaxCase> | null>(
+    null,
+  );
   const [formInitialEditMode, setFormInitialEditMode] = useState(true);
+  const [workflowCase, setWorkflowCase] = useState<TaxCase | null>(null);
   const [previewAttachment, setPreviewAttachment] =
     useState<AttachmentMeta | null>(null);
   const [confirmDeleteCaseId, setConfirmDeleteCaseId] = useState<string | null>(
@@ -147,14 +159,208 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
 
   const handleOpenNewCase = () => {
     setEditingCase(null);
+    setDraftTemplate(null);
     setFormInitialEditMode(true);
     setFormModalOpen(true);
   };
 
   const handleOpenEditCase = (item: TaxCase, editImmediately = true) => {
+    setDraftTemplate(null);
     setEditingCase(item);
     setFormInitialEditMode(editImmediately);
     setFormModalOpen(true);
+  };
+
+  const getWorkflowBadgeInfo = (item: TaxCase) => {
+    const status =
+      item.workflowStatus ||
+      (item.documentType === 'برگ تشخیص'
+        ? 'برگ تشخیص اولیه'
+        : item.documentType === 'برگ قطعی'
+          ? 'برگ قطعی صادره'
+          : 'ثبت‌شده');
+
+    if (status === 'عدم توافق - ثبت اعتراض به هیأت') {
+      return {
+        label: status,
+        badgeClass:
+          'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900',
+      };
+    }
+    if (status === 'اعتراض ماده ۲۳۸ ق.م.م') {
+      return {
+        label: status,
+        badgeClass:
+          'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900',
+      };
+    }
+    if (
+      status === 'قبول برگ تشخیص و صدور برگ قطعی' ||
+      status === 'توافق ممیز کل - صدور برگ تشخیص جدید' ||
+      status === 'عدم توافق - صدور برگ قطعی' ||
+      status === 'برگ قطعی صادره'
+    ) {
+      return {
+        label: status,
+        badgeClass:
+          'bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-900',
+      };
+    }
+    return {
+      label: status,
+      badgeClass:
+        'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+    };
+  };
+
+  const handleWorkflowSubmit = (payload: WorkflowSubmissionPayload) => {
+    if (!workflowCase) return;
+    const source = workflowCase;
+    const nowIso = new Date().toISOString();
+
+    const issueFinalFromSource = (
+      sourceStatus:
+        | 'قبول برگ تشخیص و صدور برگ قطعی'
+        | 'عدم توافق - صدور برگ قطعی',
+    ) => {
+      onUpdateCase({
+        ...source,
+        workflowStatus: sourceStatus,
+        article238ObjectionDate:
+          payload.article238ObjectionDate ?? source.article238ObjectionDate,
+        updatedAt: nowIso,
+      });
+
+      const finalCase: TaxCase = {
+        id: `case_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        businessId: source.businessId,
+        fiscalYear: source.fiscalYear,
+        taxType: source.taxType,
+        season: source.season,
+        documentType: 'برگ قطعی',
+        documentNumber: payload.finalDocNumber || source.documentNumber,
+        issueDate: payload.finalIssueDate || source.issueDate,
+        notificationDate:
+          payload.finalNotificationDate || source.notificationDate,
+        dueDate: payload.finalDueDate || source.dueDate,
+        amountRials: source.amountRials,
+        taxableIncomeRials: source.taxableIncomeRials,
+        article105IncentiveRials: source.article105IncentiveRials,
+        assessedTaxRials: source.assessedTaxRials,
+        taxPenaltiesRials: source.taxPenaltiesRials,
+        taxExemptionRials: source.taxExemptionRials,
+        paidTaxRials: source.paidTaxRials,
+        goodComplianceRewardRials: source.goodComplianceRewardRials,
+        taxDebtRials: source.taxDebtRials,
+        workflowStatus: 'برگ قطعی صادره',
+        article238ObjectionDate:
+          payload.article238ObjectionDate ?? source.article238ObjectionDate,
+        parentCaseId: source.id,
+        notes: source.notes
+          ? `${source.notes} (صادره از برگ تشخیص)`
+          : 'صادره از برگ تشخیص',
+        attachment: source.attachment,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      onAddCase(finalCase);
+      setWorkflowCase(null);
+    };
+
+    if (payload.path === 'accept_final') {
+      issueFinalFromSource('قبول برگ تشخیص و صدور برگ قطعی');
+      return;
+    }
+
+    if (payload.article238Outcome === 'pending_238') {
+      onUpdateCase({
+        ...source,
+        workflowStatus: 'اعتراض ماده ۲۳۸ ق.م.م',
+        article238ObjectionDate: payload.article238ObjectionDate,
+        boardObjectionDate: undefined,
+        updatedAt: nowIso,
+      });
+      setWorkflowCase(null);
+      return;
+    }
+
+    if (payload.article238Outcome === 'agree_new_assessment') {
+      onUpdateCase({
+        ...source,
+        workflowStatus: 'توافق ممیز کل - صدور برگ تشخیص جدید',
+        article238ObjectionDate: payload.article238ObjectionDate,
+        updatedAt: nowIso,
+      });
+
+      const snapshot: TaxAssessmentSnapshot = {
+        sourceCaseId: source.id,
+        documentNumber: source.documentNumber,
+        issueDate: source.issueDate,
+        notificationDate: source.notificationDate,
+        dueDate: source.dueDate,
+        amountRials: source.amountRials,
+        taxableIncomeRials: source.taxableIncomeRials,
+        article105IncentiveRials: source.article105IncentiveRials,
+        assessedTaxRials: source.assessedTaxRials,
+        taxPenaltiesRials: source.taxPenaltiesRials,
+        taxExemptionRials: source.taxExemptionRials,
+        paidTaxRials: source.paidTaxRials,
+        goodComplianceRewardRials: source.goodComplianceRewardRials,
+        taxDebtRials: source.taxDebtRials,
+        article238ObjectionDate: payload.article238ObjectionDate,
+        recordedAt: nowIso,
+      };
+
+      const na = payload.newAssessment;
+      const newAssessmentCase: TaxCase = {
+        id: `case_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        businessId: source.businessId,
+        fiscalYear: source.fiscalYear,
+        taxType: source.taxType,
+        season: source.season,
+        documentType: 'برگ تشخیص',
+        documentNumber: na?.documentNumber ?? '',
+        issueDate: na?.issueDate ?? source.issueDate,
+        notificationDate: na?.notificationDate ?? source.notificationDate,
+        dueDate: na?.dueDate ?? source.dueDate,
+        amountRials: na?.amountRials ?? 0,
+        taxableIncomeRials: na?.taxableIncomeRials,
+        article105IncentiveRials: na?.article105IncentiveRials,
+        assessedTaxRials: na?.assessedTaxRials,
+        taxPenaltiesRials: na?.taxPenaltiesRials,
+        taxExemptionRials: na?.taxExemptionRials,
+        paidTaxRials: na?.paidTaxRials,
+        goodComplianceRewardRials: na?.goodComplianceRewardRials,
+        taxDebtRials: na?.taxDebtRials,
+        workflowStatus: 'برگ تشخیص اولیه',
+        article238ObjectionDate: payload.article238ObjectionDate,
+        parentCaseId: source.id,
+        previousAssessment: snapshot,
+        notes: na?.notes || 'برگ تشخیص جدید صادره پس از توافق ماده ۲۳۸',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      onAddCase(newAssessmentCase);
+      setWorkflowCase(null);
+      return;
+    }
+
+    if (payload.article238Outcome === 'disagree_final') {
+      issueFinalFromSource('عدم توافق - صدور برگ قطعی');
+      return;
+    }
+
+    if (payload.article238Outcome === 'disagree_board') {
+      onUpdateCase({
+        ...source,
+        workflowStatus: 'عدم توافق - ثبت اعتراض به هیأت',
+        article238ObjectionDate: payload.article238ObjectionDate,
+        boardObjectionDate: payload.boardObjectionDate,
+        updatedAt: nowIso,
+      });
+      setWorkflowCase(null);
+    }
   };
 
   const getDueBadgeText = (item: TaxCase) => {
@@ -538,14 +744,17 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                       <th className="py-3.5 px-4">شماره ابلاغ</th>
                       <th className="py-3.5 px-4">تاریخ صدور / ابلاغ</th>
                       <th className="py-3.5 px-4">آخرین مهلت اعتراض / اقدام</th>
-                      <th className="py-3.5 px-4">مبلغ (ریال)</th>
-                      <th className="py-3.5 px-4">پیوست</th>
+                      <th className="py-3.5 px-4">بدهی مالیاتی (ریال)</th>
+                      <th className="py-3.5 px-4">وضعیت</th>
                       <th className="no-print py-3.5 px-4 text-left">عملیات</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                     {filteredCases.map((item) => {
                       const dueInfo = getDueBadgeText(item);
+                      const statusInfo = getWorkflowBadgeInfo(item);
+                      const deletionGuard = getTaxCaseDeletionGuard(item, cases);
+                      const primaryDebt = item.taxDebtRials ?? item.amountRials;
                       return (
                         <tr
                           key={item.id}
@@ -587,32 +796,46 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                             </p>
                           </td>
                           <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
-                            {formatRials(item.amountRials)}
+                            {formatRials(primaryDebt)}
                           </td>
                           <td
                             className="py-3.5 px-4 whitespace-nowrap"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            {item.attachment ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setPreviewAttachment(item.attachment!)
-                                }
-                                className="inline-flex items-center gap-1.5 text-teal-700 dark:text-teal-400 hover:underline font-medium"
+                            <div className="flex flex-col items-start gap-1.5">
+                              <span
+                                className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${statusInfo.badgeClass}`}
                               >
-                                <Eye className="w-3.5 h-3.5" />
-                                <span>مشاهده سند</span>
-                              </button>
-                            ) : (
-                              <span className="text-slate-400">ندارد</span>
-                            )}
+                                {statusInfo.label}
+                              </span>
+                              {item.article238ObjectionDate && (
+                                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono-num">
+                                  اعتراض ۲۳۸: {toPersianDigits(item.article238ObjectionDate)}
+                                </span>
+                              )}
+                              {item.boardObjectionDate && (
+                                <span className="text-[10px] text-rose-600 dark:text-rose-400 font-mono-num font-semibold">
+                                  ثبت هیأت: {toPersianDigits(item.boardObjectionDate)}
+                                </span>
+                              )}
+                              {item.documentType === 'برگ تشخیص' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setWorkflowCase(item)}
+                                  className="no-print inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 dark:text-teal-400 hover:underline"
+                                >
+                                  <ArrowLeftRight className="w-3 h-3" />
+                                  <span>تغییر وضعیت</span>
+                                </button>
+                              )}
+                            </div>
                           </td>
                           <td
                             className="no-print py-3.5 px-4 text-left whitespace-nowrap"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            {confirmDeleteCaseId === item.id ? (
+                            {deletionGuard.allowed &&
+                            confirmDeleteCaseId === item.id ? (
                               <div className="inline-flex items-center gap-1.5">
                                 <button
                                   type="button"
@@ -642,14 +865,24 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                                 >
                                   <Edit3 className="w-4 h-4" />
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteCaseId(item.id)}
-                                  className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                                  aria-label="حذف پرونده"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
+                                {deletionGuard.allowed ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteCaseId(item.id)}
+                                    className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                                    aria-label="حذف پرونده"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                ) : (
+                                  <span
+                                    title={deletionGuard.reason}
+                                    aria-label={deletionGuard.reason}
+                                    className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 cursor-not-allowed inline-flex items-center"
+                                  >
+                                    <Lock className="w-3.5 h-3.5" />
+                                  </span>
+                                )}
                               </div>
                             )}
                           </td>
@@ -899,49 +1132,58 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                       <th className="py-3 px-4">تاریخ صدور</th>
                       <th className="py-3 px-4">تاریخ ابلاغ</th>
                       <th className="py-3 px-4">آخرین مهلت اعتراض / اقدام</th>
-                      <th className="py-3 px-4">مبلغ</th>
-                      <th className="py-3 px-4">پیوست</th>
+                      <th className="py-3 px-4">بدهی مالیاتی</th>
+                      <th className="py-3 px-4">وضعیت</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {filteredCases.map((item) => (
-                      <tr key={item.id}>
-                        <td className="py-3 px-4 font-mono-num font-bold">
-                          {toPersianDigits(item.fiscalYear)}
-                        </td>
-                        <td className="py-3 px-4">
-                          {item.taxType}
-                          {item.season ? ` (فصل ${item.season})` : ''}
-                        </td>
-                        <td className="py-3 px-4 font-medium">
-                          {item.documentType}
-                        </td>
-                        <td className="py-3 px-4 font-mono-num">
-                          {toPersianDigits(item.issueDate)}
-                        </td>
-                        <td className="py-3 px-4 font-mono-num">
-                          {toPersianDigits(
-                            item.notificationDate || item.issueDate,
-                          )}
-                        </td>
-                        <td className="py-3 px-4 font-mono-num">
-                          {toPersianDigits(item.dueDate)}
-                        </td>
-                        <td className="py-3 px-4 font-bold tabular-nums">
-                          {formatRials(item.amountRials)}
-                        </td>
-                        <td className="py-3 px-4">
-                          {item.attachment ? (
-                            <span className="inline-flex items-center gap-1 text-teal-700 dark:text-teal-400">
-                              <Paperclip className="w-3.5 h-3.5" />
-                              <span>دارد</span>
-                            </span>
-                          ) : (
-                            'ندارد'
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {filteredCases.map((item) => {
+                      const statusInfo = getWorkflowBadgeInfo(item);
+                      const primaryDebt = item.taxDebtRials ?? item.amountRials;
+                      return (
+                        <tr key={item.id}>
+                          <td className="py-3 px-4 font-mono-num font-bold">
+                            {toPersianDigits(item.fiscalYear)}
+                          </td>
+                          <td className="py-3 px-4">
+                            {item.taxType}
+                            {item.season ? ` (فصل ${item.season})` : ''}
+                          </td>
+                          <td className="py-3 px-4 font-medium">
+                            {item.documentType}
+                          </td>
+                          <td className="py-3 px-4 font-mono-num">
+                            {toPersianDigits(item.issueDate)}
+                          </td>
+                          <td className="py-3 px-4 font-mono-num">
+                            {toPersianDigits(
+                              item.notificationDate || item.issueDate,
+                            )}
+                          </td>
+                          <td className="py-3 px-4 font-mono-num">
+                            {toPersianDigits(item.dueDate)}
+                          </td>
+                          <td className="py-3 px-4 font-bold tabular-nums">
+                            {formatRials(primaryDebt)}
+                          </td>
+                          <td className="py-3 px-4">
+                            <p className="font-semibold text-slate-800 dark:text-slate-200">
+                              {statusInfo.label}
+                            </p>
+                            {item.article238ObjectionDate && (
+                              <p className="text-[10px] text-slate-500 font-mono-num mt-0.5">
+                                اعتراض ۲۳۸: {toPersianDigits(item.article238ObjectionDate)}
+                              </p>
+                            )}
+                            {item.boardObjectionDate && (
+                              <p className="text-[10px] text-rose-600 font-mono-num mt-0.5">
+                                ثبت هیأت: {toPersianDigits(item.boardObjectionDate)}
+                              </p>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1001,10 +1243,17 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           businessId={business.id}
           businessName={business.name}
           initialCase={editingCase}
+          draftTemplate={draftTemplate}
           initialEditMode={formInitialEditMode}
+          deleteBlockedReason={
+            editingCase
+              ? getTaxCaseDeletionGuard(editingCase, cases).reason
+              : undefined
+          }
           onClose={() => {
             setFormModalOpen(false);
             setEditingCase(null);
+            setDraftTemplate(null);
           }}
           onSave={(savedCase) => {
             if (editingCase) {
@@ -1014,12 +1263,24 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
             }
             setFormModalOpen(false);
             setEditingCase(null);
+            setDraftTemplate(null);
           }}
           onDelete={(caseId) => {
             onDeleteCase(caseId);
             setFormModalOpen(false);
             setEditingCase(null);
+            setDraftTemplate(null);
           }}
+          onPreviewAttachment={(att) => setPreviewAttachment(att)}
+        />
+      )}
+
+      {workflowCase && (
+        <CaseWorkflowModal
+          businessName={business.name}
+          taxCase={workflowCase}
+          onClose={() => setWorkflowCase(null)}
+          onSubmit={handleWorkflowSubmit}
         />
       )}
 

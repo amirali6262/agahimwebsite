@@ -32,6 +32,7 @@ import {
 import {daysUntilJalaliDate, toPersianDigits} from './utils/jalali';
 import {
   deleteAttachmentBlob,
+  getTaxCaseDeletionGuard,
   loadAlertSettings,
   loadBusinesses,
   loadCustomers,
@@ -297,8 +298,14 @@ export default function App() {
 
   const handleDeleteTaxCase = (caseId: string) => {
     const target = taxCases.find((c) => c.id === caseId);
-    if (target?.attachment?.id) {
-      deleteAttachmentBlob(target.attachment.id).catch(() => {});
+    if (!target) return;
+    const guard = getTaxCaseDeletionGuard(target, taxCases);
+    if (!guard.allowed) return;
+    const attId = target.attachment?.id;
+    const stillReferenced =
+      attId && taxCases.some((c) => c.id !== caseId && c.attachment?.id === attId);
+    if (attId && !stillReferenced) {
+      deleteAttachmentBlob(attId).catch(() => {});
     }
     setTaxCases((prev) => prev.filter((c) => c.id !== caseId));
   };

@@ -36,6 +36,32 @@ export function formatRials(amount: number): string {
   return `${formatted} ریال`;
 }
 
+export function extractRawDigits(input: string | number): string {
+  return toEnglishDigits(input).replace(/[^\d]/g, '');
+}
+
+export function formatGroupedDigits(
+  input: string | number | undefined | null,
+  persianDigits = true,
+): string {
+  if (input === undefined || input === null || input === '') return '';
+  const digits = extractRawDigits(input);
+  if (!digits) return '';
+  const normalized = digits.replace(/^0+(?=\d)/, '');
+  const grouped = normalized.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return persianDigits ? toPersianDigits(grouped) : grouped;
+}
+
+export function parseGroupedNumber(
+  input: string | number | undefined | null,
+): number | undefined {
+  if (input === undefined || input === null) return undefined;
+  const digits = extractRawDigits(input);
+  if (!digits) return undefined;
+  const num = Number(digits);
+  return Number.isFinite(num) ? num : undefined;
+}
+
 export function div(a: number, b: number): number {
   return Math.trunc(a / b);
 }

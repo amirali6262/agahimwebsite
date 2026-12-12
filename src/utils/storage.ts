@@ -60,6 +60,47 @@ export function saveTaxCases(items: TaxCase[]): void {
   safeWrite(KEYS.taxCases, items);
 }
 
+const PROGRESSED_WORKFLOW_STATUSES = new Set([
+  'قبول برگ تشخیص و صدور برگ قطعی',
+  'اعتراض ماده ۲۳۸ ق.م.م',
+  'توافق ممیز کل - صدور برگ تشخیص جدید',
+  'عدم توافق - صدور برگ قطعی',
+  'عدم توافق - ثبت اعتراض به هیأت',
+]);
+
+export function getTaxCaseDeletionGuard(
+  target: TaxCase,
+  allCases: TaxCase[],
+): {allowed: boolean; reason?: string} {
+  const hasNextStageChild = allCases.some(
+    (c) =>
+      c.id !== target.id &&
+      (c.parentCaseId === target.id ||
+        c.previousAssessment?.sourceCaseId === target.id),
+  );
+  if (hasNextStageChild) {
+    return {
+      allowed: false,
+      reason:
+        'به دلیل ثبت مرحله بعدی در سلسله برگه‌های مالیاتی، امکان حذف این برگه وجود ندارد.',
+    };
+  }
+
+  if (
+    (target.workflowStatus &&
+      PROGRESSED_WORKFLOW_STATUSES.has(target.workflowStatus)) ||
+    Boolean(target.boardObjectionDate)
+  ) {
+    return {
+      allowed: false,
+      reason:
+        'به دلیل ارجاع این برگه به برگ قطعی، اعتراض ماده ۲۳۸ یا هیأت، امکان حذف آن وجود ندارد.',
+    };
+  }
+
+  return {allowed: true};
+}
+
 export function loadSmsMessages(): SmsMessage[] {
   return safeRead<SmsMessage[]>(KEYS.smsMessages, []);
 }
@@ -186,6 +227,17 @@ export function exportCasesToExcelCsv(
     'تاریخ ابلاغ',
     'آخرین مهلت اعتراض / اقدام',
     'مبلغ (ریال)',
+    'درآمد مشمول مالیات',
+    'مشوق تبصره ۷ ماده ۱۰۵ قانون مالیات‌های مستقیم',
+    'مالیات متعلق',
+    'جرائم مالیاتی تا تاریخ صدور برگه تشخیص',
+    'بخشودگی مالیاتی',
+    'مالیات پرداختی',
+    'جوائز خوش حسابی',
+    'بدهی مالیاتی',
+    'وضعیت',
+    'تاریخ اعتراض ماده ۲۳۸',
+    'تاریخ ثبت اعتراض به هیأت',
     'فایل پیوست',
     'توضیحات',
   ];
@@ -208,6 +260,22 @@ export function exportCasesToExcelCsv(
     toPersianDigits(item.notificationDate || item.issueDate || '—'),
     toPersianDigits(item.dueDate || '—'),
     item.amountRials,
+    item.taxableIncomeRials ?? '',
+    item.article105IncentiveRials ?? '',
+    item.assessedTaxRials ?? '',
+    item.taxPenaltiesRials ?? '',
+    item.taxExemptionRials ?? '',
+    item.paidTaxRials ?? '',
+    item.goodComplianceRewardRials ?? '',
+    item.taxDebtRials ?? '',
+    item.workflowStatus ||
+      (item.documentType === 'برگ تشخیص'
+        ? 'برگ تشخیص اولیه'
+        : item.documentType === 'برگ قطعی'
+          ? 'برگ قطعی صادره'
+          : 'ثبت‌شده'),
+    toPersianDigits(item.article238ObjectionDate || '—'),
+    toPersianDigits(item.boardObjectionDate || '—'),
     item.attachment?.fileName || 'ندارد',
     item.notes || '',
   ]);

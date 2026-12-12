@@ -62,6 +62,35 @@ export interface AttachmentMeta {
   uploadedAt: string;
 }
 
+export type TaxCaseWorkflowStatus =
+  | 'برگ تشخیص اولیه'
+  | 'قبول برگ تشخیص و صدور برگ قطعی'
+  | 'اعتراض ماده ۲۳۸ ق.م.م'
+  | 'توافق ممیز کل - صدور برگ تشخیص جدید'
+  | 'عدم توافق - صدور برگ قطعی'
+  | 'عدم توافق - ثبت اعتراض به هیأت'
+  | 'برگ قطعی صادره'
+  | 'ثبت‌شده';
+
+export interface TaxAssessmentSnapshot {
+  sourceCaseId: string;
+  documentNumber: string;
+  issueDate: string;
+  notificationDate: string;
+  dueDate: string;
+  amountRials: number;
+  taxableIncomeRials?: number;
+  article105IncentiveRials?: number;
+  assessedTaxRials?: number;
+  taxPenaltiesRials?: number;
+  taxExemptionRials?: number;
+  paidTaxRials?: number;
+  goodComplianceRewardRials?: number;
+  taxDebtRials?: number;
+  article238ObjectionDate?: string;
+  recordedAt: string;
+}
+
 export interface TaxCase {
   id: string;
   businessId: string;
@@ -74,6 +103,19 @@ export interface TaxCase {
   notificationDate: string; // تاریخ ابلاغ (YYYY/MM/DD Jalali)
   dueDate: string; // تاریخ سررسید / مهلت قانونی (YYYY/MM/DD Jalali)
   amountRials: number;
+  taxableIncomeRials?: number; // درآمد مشمول مالیات
+  article105IncentiveRials?: number; // مشوق تبصره ۷ ماده ۱۰۵ قانون مالیات‌های مستقیم
+  assessedTaxRials?: number; // مالیات متعلق
+  taxPenaltiesRials?: number; // اضافه می‌شود: جرائم مالیاتی تا تاریخ صدور برگه تشخیص
+  taxExemptionRials?: number; // کسر می‌شود: بخشودگی مالیاتی
+  paidTaxRials?: number; // کسر می‌شود: مالیات پرداختی
+  goodComplianceRewardRials?: number; // کسر می‌شود: جوائز خوش حسابی
+  taxDebtRials?: number; // بدهی مالیاتی
+  workflowStatus?: TaxCaseWorkflowStatus;
+  article238ObjectionDate?: string; // تاریخ اعتراض به ماده ۲۳۸ ق.م.م
+  boardObjectionDate?: string; // تاریخ ثبت اعتراض به هیأت
+  parentCaseId?: string;
+  previousAssessment?: TaxAssessmentSnapshot;
   notes: string;
   attachment?: AttachmentMeta;
   createdAt: string;
