@@ -60,6 +60,7 @@ export interface AttachmentMeta {
   mimeType: string;
   size: number;
   uploadedAt: string;
+  stageLabel?: string;
 }
 
 export type TaxCaseWorkflowStatus =
@@ -69,6 +70,11 @@ export type TaxCaseWorkflowStatus =
   | 'توافق ممیز کل - صدور برگ تشخیص جدید'
   | 'عدم توافق - صدور برگ قطعی'
   | 'عدم توافق - ثبت اعتراض به هیأت'
+  | 'ابلاغ دعوت به هیات بدوی'
+  | 'ابلاغ رای هیات - اجرای قرار کارشناسی'
+  | 'رای هیات بدوی - تایید عینی برگ تشخیص'
+  | 'رای هیات بدوی - تعدیل برگ تشخیص'
+  | 'برگ تشخیص تعدیل‌شده (رای هیات بدوی)'
   | 'برگ قطعی صادره'
   | 'ثبت‌شده';
 
@@ -114,10 +120,20 @@ export interface TaxCase {
   workflowStatus?: TaxCaseWorkflowStatus;
   article238ObjectionDate?: string; // تاریخ اعتراض به ماده ۲۳۸ ق.م.م
   boardObjectionDate?: string; // تاریخ ثبت اعتراض به هیأت
+  boardInviteNumber?: string; // شماره ابلاغ دعوت به هیات بدوی
+  boardInviteNotificationDate?: string; // تاریخ ابلاغ دعوت‌نامه هیات بدوی
+  boardHearingDate?: string; // تاریخ رسیدگی هیات بدوی
+  boardHearingTime?: string; // ساعت رسیدگی هیات بدوی
+  expertOrderNumber?: string; // شماره ابلاغ قرار کارشناسی
+  expertOrderDate?: string; // تاریخ ابلاغ قرار کارشناسی
+  expertName?: string; // نام کارشناس
+  boardVerdictNumber?: string; // شماره رای هیات بدوی
+  boardVerdictDate?: string; // تاریخ ابلاغ رای هیات بدوی
   parentCaseId?: string;
   previousAssessment?: TaxAssessmentSnapshot;
   notes: string;
   attachment?: AttachmentMeta;
+  stageAttachments?: AttachmentMeta[];
   createdAt: string;
   updatedAt: string;
 }

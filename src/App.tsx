@@ -54,8 +54,8 @@ export default function App() {
   const [appMode, setAppMode] = useState<'public' | 'portal'>('public');
   const [publicPage, setPublicPage] = useState<PublicPage>('home');
   const [dashboardTab, setDashboardTab] = useState<
-    'cases' | 'calendar' | 'reports'
-  >('cases');
+    'dashboard' | 'cases' | 'calendar' | 'reports'
+  >('dashboard');
 
   // Persistent state
   const [customers, setCustomers] = useState<CustomerProfile[]>(() =>
@@ -272,6 +272,9 @@ export default function App() {
       if (c.attachment?.id) {
         deleteAttachmentBlob(c.attachment.id).catch(() => {});
       }
+      c.stageAttachments?.forEach((att) => {
+        deleteAttachmentBlob(att.id).catch(() => {});
+      });
     });
     setTaxCases((prev) => prev.filter((c) => c.businessId !== businessId));
     setBusinesses((prev) => prev.filter((b) => b.id !== businessId));
@@ -301,12 +304,21 @@ export default function App() {
     if (!target) return;
     const guard = getTaxCaseDeletionGuard(target, taxCases);
     if (!guard.allowed) return;
-    const attId = target.attachment?.id;
-    const stillReferenced =
-      attId && taxCases.some((c) => c.id !== caseId && c.attachment?.id === attId);
-    if (attId && !stillReferenced) {
-      deleteAttachmentBlob(attId).catch(() => {});
-    }
+    const candidateIds = [
+      ...(target.attachment?.id ? [target.attachment.id] : []),
+      ...(target.stageAttachments?.map((att) => att.id) ?? []),
+    ];
+    candidateIds.forEach((attId) => {
+      const stillReferenced = taxCases.some(
+        (c) =>
+          c.id !== caseId &&
+          (c.attachment?.id === attId ||
+            c.stageAttachments?.some((att) => att.id === attId)),
+      );
+      if (!stillReferenced) {
+        deleteAttachmentBlob(attId).catch(() => {});
+      }
+    });
     setTaxCases((prev) => prev.filter((c) => c.id !== caseId));
   };
 
@@ -489,7 +501,7 @@ export default function App() {
             </div>
           </header>
 
-          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          <main className="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
             {!activeBusiness ? (
               <BusinessSelector
                 customer={activeCustomer}
@@ -500,7 +512,7 @@ export default function App() {
                     customerId: activeCustomer.id,
                     activeBusinessId: id,
                   });
-                  setDashboardTab('cases');
+                  setDashboardTab('dashboard');
                 }}
                 onAddBusiness={handleAddBusiness}
                 onUpdateBusiness={handleUpdateBusiness}
@@ -518,7 +530,7 @@ export default function App() {
                     customerId: activeCustomer.id,
                     activeBusinessId: id,
                   });
-                  setDashboardTab('cases');
+                  setDashboardTab('dashboard');
                 }}
                 onOpenBusinessList={() =>
                   setSession({

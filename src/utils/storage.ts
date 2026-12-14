@@ -66,6 +66,10 @@ const PROGRESSED_WORKFLOW_STATUSES = new Set([
   'توافق ممیز کل - صدور برگ تشخیص جدید',
   'عدم توافق - صدور برگ قطعی',
   'عدم توافق - ثبت اعتراض به هیأت',
+  'ابلاغ دعوت به هیات بدوی',
+  'ابلاغ رای هیات - اجرای قرار کارشناسی',
+  'رای هیات بدوی - تایید عینی برگ تشخیص',
+  'رای هیات بدوی - تعدیل برگ تشخیص',
 ]);
 
 export function getTaxCaseDeletionGuard(
@@ -89,7 +93,10 @@ export function getTaxCaseDeletionGuard(
   if (
     (target.workflowStatus &&
       PROGRESSED_WORKFLOW_STATUSES.has(target.workflowStatus)) ||
-    Boolean(target.boardObjectionDate)
+    Boolean(target.boardObjectionDate) ||
+    Boolean(target.boardInviteNumber) ||
+    Boolean(target.expertOrderNumber) ||
+    Boolean(target.boardVerdictNumber)
   ) {
     return {
       allowed: false,
@@ -110,10 +117,15 @@ export function saveSmsMessages(items: SmsMessage[]): void {
 }
 
 export function loadAlertSettings(): AlertSettings {
-  return safeRead<AlertSettings>(KEYS.alertSettings, {
+  const saved = safeRead<AlertSettings>(KEYS.alertSettings, {
     leadDays: 14,
     autoNotifyOnLogin: true,
   });
+  const allowedLeadDays = [14, 7, 3, 0];
+  return {
+    ...saved,
+    leadDays: allowedLeadDays.includes(saved.leadDays) ? saved.leadDays : 14,
+  };
 }
 
 export function saveAlertSettings(settings: AlertSettings): void {
@@ -238,6 +250,12 @@ export function exportCasesToExcelCsv(
     'وضعیت',
     'تاریخ اعتراض ماده ۲۳۸',
     'تاریخ ثبت اعتراض به هیأت',
+    'شماره دعوت به هیأت بدوی',
+    'تاریخ و ساعت رسیدگی هیأت',
+    'شماره قرار کارشناسی',
+    'نام کارشناس',
+    'شماره رای هیأت بدوی',
+    'تاریخ رای هیأت بدوی',
     'فایل پیوست',
     'توضیحات',
   ];
@@ -276,6 +294,14 @@ export function exportCasesToExcelCsv(
           : 'ثبت‌شده'),
     toPersianDigits(item.article238ObjectionDate || '—'),
     toPersianDigits(item.boardObjectionDate || '—'),
+    item.boardInviteNumber ? toPersianDigits(item.boardInviteNumber) : '—',
+    item.boardHearingDate
+      ? `${toPersianDigits(item.boardHearingDate)}${item.boardHearingTime ? ` (${toPersianDigits(item.boardHearingTime)})` : ''}`
+      : '—',
+    item.expertOrderNumber ? toPersianDigits(item.expertOrderNumber) : '—',
+    item.expertName || '—',
+    item.boardVerdictNumber ? toPersianDigits(item.boardVerdictNumber) : '—',
+    toPersianDigits(item.boardVerdictDate || '—'),
     item.attachment?.fileName || 'ندارد',
     item.notes || '',
   ]);

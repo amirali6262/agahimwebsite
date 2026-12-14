@@ -1,0 +1,519 @@
+import React, {useState} from 'react';
+import {
+  ArrowLeftRight,
+  CheckCircle2,
+  Edit3,
+  Eye,
+  FileText,
+  History,
+  Lock,
+  Paperclip,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {AttachmentMeta, TaxCase} from '../../types/tax';
+import {
+  getDueBadgeText,
+  getWorkflowBadgeInfo,
+  TaxCaseChain,
+} from '../../utils/caseChains';
+import {formatRials, toPersianDigits} from '../../utils/jalali';
+import {getTaxCaseDeletionGuard} from '../../utils/storage';
+
+interface TaxCaseTimelineModalProps {
+  businessName: string;
+  chain: TaxCaseChain;
+  allCases: TaxCase[];
+  leadDays: number;
+  onClose: () => void;
+  onOpenWorkflow: (taxCase: TaxCase) => void;
+  onEditCase: (taxCase: TaxCase) => void;
+  onDeleteCase: (caseId: string) => void;
+  onPreviewAttachment: (attachment: AttachmentMeta) => void;
+}
+
+export const TaxCaseTimelineModal: React.FC<TaxCaseTimelineModalProps> = ({
+  businessName,
+  chain,
+  allCases,
+  leadDays,
+  onClose,
+  onOpenWorkflow,
+  onEditCase,
+  onDeleteCase,
+  onPreviewAttachment,
+}) => {
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const {latestCase, nodes} = chain;
+  const latestDue = getDueBadgeText(latestCase.dueDate, leadDays);
+  const canStartWorkflow = latestCase.documentType === 'برگ تشخیص';
+
+  return (
+    <div
+      className="fixed inset-0 z-50 w-screen h-dvh bg-slate-100/95 dark:bg-slate-950 flex flex-col overflow-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="خط زمانی و جزئیات پرونده مالیاتی"
+    >
+      {/* Top Bar */}
+      <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 flex items-center justify-center shrink-0">
+            <History className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <span className="truncate">{businessName}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-semibold text-teal-700 dark:text-teal-400">
+                سال مالی {toPersianDigits(latestCase.fiscalYear)}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="truncate">
+                {latestCase.taxType}
+                {latestCase.season ? ` (فصل ${latestCase.season})` : ''}
+              </span>
+            </div>
+            <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">
+              خط زمانی و سوابق پرونده ({toPersianDigits(nodes.length)} مرحله)
+            </h2>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {canStartWorkflow && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenWorkflow(latestCase);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap min-h-[38px]"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+              <span>تعیین وضعیت / اقدام مرحله بعد</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 min-h-[38px]"
+          >
+            <X className="w-4 h-4" />
+            <span>بستن</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Scrollable Timeline Workspace */}
+      <div className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-5">
+        <div className="max-w-6xl mx-auto space-y-5">
+          {/* Executive Summary Row */}
+          <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                مرحله فعلی پرونده
+              </p>
+              <p className="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">
+                {latestCase.documentType}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                وضعیت قانونی
+              </p>
+              <p className="mt-1 text-sm font-bold text-teal-800 dark:text-teal-300">
+                {getWorkflowBadgeInfo(latestCase).label}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                بدهی / مبلغ نهایی فعلی
+              </p>
+              <p className="mt-1 text-sm font-extrabold text-slate-900 dark:text-white tabular-nums">
+                {formatRials(chain.currentDebtRials)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                آخرین مهلت اقدام
+              </p>
+              <p className="mt-1 text-sm font-bold font-mono-num text-slate-900 dark:text-white">
+                {toPersianDigits(latestCase.dueDate)}{' '}
+                <span className={`text-[11px] mr-1 ${latestDue.className}`}>
+                  ({latestDue.label})
+                </span>
+              </p>
+            </div>
+          </section>
+
+          {/* Horizontal Progression Stepper */}
+          <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+            <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-3">
+              سلسله‌مراتب مراحل ثبت‌شده
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {nodes.map((node, index) => {
+                const isLatest = index === nodes.length - 1;
+                const badge = getWorkflowBadgeInfo(node);
+                return (
+                  <React.Fragment key={node.id}>
+                    <div
+                      className={`rounded-xl border px-3 py-2 flex items-center gap-2 ${
+                        isLatest
+                          ? 'border-teal-600 bg-teal-50/70 dark:bg-teal-950/35'
+                          : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/60'
+                      }`}
+                    >
+                      <CheckCircle2
+                        className={`w-4 h-4 shrink-0 ${
+                          isLatest
+                            ? 'text-teal-700 dark:text-teal-400'
+                            : 'text-slate-400'
+                        }`}
+                      />
+                      <div>
+                        <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                          مرحله {toPersianDigits(index + 1)}: {node.documentType}
+                        </p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          {badge.label}
+                        </p>
+                      </div>
+                    </div>
+                    {index < nodes.length - 1 && (
+                      <span
+                        aria-hidden="true"
+                        className="text-slate-400 dark:text-slate-600 text-sm font-bold"
+                      >
+                        ←
+                      </span>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Detailed Stage Cards */}
+          <div className="space-y-4">
+            {nodes.map((node, index) => {
+              const isLatest = index === nodes.length - 1;
+              const statusInfo = getWorkflowBadgeInfo(node);
+              const guard = getTaxCaseDeletionGuard(node, allCases);
+              const debtValue = node.taxDebtRials ?? node.amountRials;
+              const nodeAttachments: AttachmentMeta[] = [
+                ...(node.attachment ? [node.attachment] : []),
+                ...(node.stageAttachments ?? []),
+              ];
+              const hasAssessmentBreakdown =
+                node.taxableIncomeRials !== undefined ||
+                node.assessedTaxRials !== undefined ||
+                node.taxPenaltiesRials !== undefined;
+
+              return (
+                <article
+                  key={node.id}
+                  className={`rounded-2xl bg-white dark:bg-slate-900 border p-5 space-y-4 ${
+                    isLatest
+                      ? 'border-teal-300 dark:border-teal-800'
+                      : 'border-slate-200 dark:border-slate-800 opacity-95'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-xs font-extrabold ${
+                          isLatest
+                            ? 'bg-teal-700 text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {toPersianDigits(index + 1)}
+                      </div>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                            {node.documentType}
+                          </h3>
+                          <span className="text-slate-400" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="font-mono-num text-slate-600 dark:text-slate-300">
+                            شماره:{' '}
+                            {node.documentNumber
+                              ? toPersianDigits(node.documentNumber)
+                              : '—'}
+                          </span>
+                          <span className="text-slate-400" aria-hidden="true">
+                            ·
+                          </span>
+                          <span
+                            className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${statusInfo.badgeClass}`}
+                          >
+                            {statusInfo.label}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 font-mono-num">
+                          صدور: {toPersianDigits(node.issueDate)} · ابلاغ:{' '}
+                          {toPersianDigits(
+                            node.notificationDate || node.issueDate,
+                          )}{' '}
+                          · مهلت اقدام: {toPersianDigits(node.dueDate)}
+                          {node.article238ObjectionDate
+                            ? ` · اعتراض ماده ۲۳۸: ${toPersianDigits(node.article238ObjectionDate)}`
+                            : ''}
+                          {node.boardObjectionDate
+                            ? ` · ثبت اعتراض هیأت: ${toPersianDigits(node.boardObjectionDate)}`
+                            : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {nodeAttachments.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onPreviewAttachment(
+                              nodeAttachments[nodeAttachments.length - 1],
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 px-2.5 py-1.5 text-xs font-semibold text-teal-800 dark:text-teal-300 hover:bg-teal-100/70"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>
+                            {nodeAttachments.length === 1
+                              ? 'پیوست'
+                              : `پیوست‌ها (${toPersianDigits(nodeAttachments.length)})`}
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onEditCase(node);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>مشاهده / ویرایش</span>
+                      </button>
+
+                      {guard.allowed ? (
+                        confirmDeleteId === node.id ? (
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onDeleteCase(node.id);
+                                setConfirmDeleteId(null);
+                                if (nodes.length <= 1) onClose();
+                              }}
+                              className="rounded-lg bg-rose-600 text-white px-2.5 py-1.5 text-xs font-semibold"
+                            >
+                              تایید حذف
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-xs"
+                            >
+                              لغو
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(node.id)}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                            aria-label="حذف این مرحله"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )
+                      ) : (
+                        <span
+                          title={guard.reason}
+                          className="p-1.5 rounded-lg text-slate-400 cursor-not-allowed inline-flex items-center"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {(node.boardInviteNumber ||
+                    node.expertOrderNumber ||
+                    node.boardVerdictNumber) && (
+                    <div className="rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 px-3 py-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-slate-700 dark:text-slate-300">
+                      {node.boardInviteNumber && (
+                        <div className="font-mono-num">
+                          <span className="font-bold text-amber-700 dark:text-amber-400">
+                            دعوت به هیأت بدوی:
+                          </span>{' '}
+                          شماره {toPersianDigits(node.boardInviteNumber)}
+                          {node.boardInviteNotificationDate
+                            ? ` · ابلاغ ${toPersianDigits(node.boardInviteNotificationDate)}`
+                            : ''}
+                          {node.boardHearingDate
+                            ? ` · رسیدگی ${toPersianDigits(node.boardHearingDate)}`
+                            : ''}
+                          {node.boardHearingTime
+                            ? ` ساعت ${toPersianDigits(node.boardHearingTime)}`
+                            : ''}
+                        </div>
+                      )}
+                      {node.expertOrderNumber && (
+                        <div className="font-mono-num">
+                          <span className="font-bold text-amber-700 dark:text-amber-400">
+                            قرار کارشناسی:
+                          </span>{' '}
+                          شماره {toPersianDigits(node.expertOrderNumber)}
+                          {node.expertOrderDate
+                            ? ` · ابلاغ ${toPersianDigits(node.expertOrderDate)}`
+                            : ''}
+                          {node.expertName
+                            ? ` · کارشناس: ${node.expertName}`
+                            : ''}
+                        </div>
+                      )}
+                      {node.boardVerdictNumber && (
+                        <div className="font-mono-num">
+                          <span className="font-bold text-teal-700 dark:text-teal-400">
+                            رای هیأت بدوی:
+                          </span>{' '}
+                          شماره {toPersianDigits(node.boardVerdictNumber)}
+                          {node.boardVerdictDate
+                            ? ` · ابلاغ ${toPersianDigits(node.boardVerdictDate)}`
+                            : ''}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Financial Breakdown */}
+                  {hasAssessmentBreakdown ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 text-xs">
+                      <div className="rounded-xl bg-slate-50 dark:bg-slate-950/60 px-2.5 py-2">
+                        <p className="text-[10px] text-slate-500">درآمد مشمول</p>
+                        <p className="mt-0.5 font-bold tabular-nums text-slate-900 dark:text-white">
+                          {node.taxableIncomeRials !== undefined
+                            ? formatRials(node.taxableIncomeRials)
+                            : '—'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 dark:bg-slate-950/60 px-2.5 py-2">
+                        <p className="text-[10px] text-slate-500">مشوق م ۱۰۵</p>
+                        <p className="mt-0.5 font-bold tabular-nums text-slate-900 dark:text-white">
+                          {node.article105IncentiveRials !== undefined
+                            ? formatRials(node.article105IncentiveRials)
+                            : '—'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 dark:bg-slate-950/60 px-2.5 py-2">
+                        <p className="text-[10px] text-slate-500">مالیات متعلق</p>
+                        <p className="mt-0.5 font-bold tabular-nums text-slate-900 dark:text-white">
+                          {node.assessedTaxRials !== undefined
+                            ? formatRials(node.assessedTaxRials)
+                            : '—'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 dark:bg-slate-950/60 px-2.5 py-2">
+                        <p className="text-[10px] text-slate-500">جرائم</p>
+                        <p className="mt-0.5 font-bold tabular-nums text-slate-900 dark:text-white">
+                          {node.taxPenaltiesRials !== undefined
+                            ? formatRials(node.taxPenaltiesRials)
+                            : '—'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 dark:bg-slate-950/60 px-2.5 py-2">
+                        <p className="text-[10px] text-slate-500">بخشودگی</p>
+                        <p className="mt-0.5 font-bold tabular-nums text-slate-900 dark:text-white">
+                          {node.taxExemptionRials !== undefined
+                            ? formatRials(node.taxExemptionRials)
+                            : '—'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 dark:bg-slate-950/60 px-2.5 py-2">
+                        <p className="text-[10px] text-slate-500">پرداختی</p>
+                        <p className="mt-0.5 font-bold tabular-nums text-slate-900 dark:text-white">
+                          {node.paidTaxRials !== undefined
+                            ? formatRials(node.paidTaxRials)
+                            : '—'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 dark:bg-slate-950/60 px-2.5 py-2">
+                        <p className="text-[10px] text-slate-500">جوائز</p>
+                        <p className="mt-0.5 font-bold tabular-nums text-slate-900 dark:text-white">
+                          {node.goodComplianceRewardRials !== undefined
+                            ? formatRials(node.goodComplianceRewardRials)
+                            : '—'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-teal-50/75 dark:bg-teal-950/35 border border-teal-200 dark:border-teal-900 px-2.5 py-2">
+                        <p className="text-[10px] font-semibold text-teal-800 dark:text-teal-300">
+                          بدهی مالیاتی
+                        </p>
+                        <p className="mt-0.5 font-extrabold tabular-nums text-teal-950 dark:text-teal-200">
+                          {formatRials(debtValue)}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-4 text-xs">
+                      <span className="text-slate-500 dark:text-slate-400">
+                        مبلغ ثبت‌شده:
+                      </span>
+                      <span className="font-extrabold text-slate-900 dark:text-white tabular-nums">
+                        {formatRials(debtValue)}
+                      </span>
+                    </div>
+                  )}
+
+                  {(node.notes || nodeAttachments.length > 0) && (
+                    <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs text-slate-600 dark:text-slate-300">
+                      {node.notes && (
+                        <div className="flex items-start gap-2 min-w-0">
+                          <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                          <span className="leading-relaxed">{node.notes}</span>
+                        </div>
+                      )}
+                      {nodeAttachments.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 inline-flex items-center gap-1">
+                            <Paperclip className="w-3 h-3" />
+                            <span>اسناد مراحل:</span>
+                          </span>
+                          {nodeAttachments.map((att) => (
+                            <button
+                              key={att.id}
+                              type="button"
+                              onClick={() => onPreviewAttachment(att)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 hover:border-teal-500 px-2.5 py-1 text-[11px] text-slate-700 dark:text-slate-200 transition-colors"
+                            >
+                              <Eye className="w-3 h-3 text-teal-700 dark:text-teal-400 shrink-0" />
+                              {att.stageLabel && (
+                                <span className="font-bold text-teal-800 dark:text-teal-300">
+                                  {att.stageLabel}:
+                                </span>
+                              )}
+                              <span className="truncate max-w-[180px]">
+                                {att.fileName}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

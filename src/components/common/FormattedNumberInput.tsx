@@ -10,6 +10,7 @@ interface FormattedNumberInputProps {
   unitLabel?: string;
   ariaLabel?: string;
   className?: string;
+  compact?: boolean;
 }
 
 export const FormattedNumberInput: React.FC<FormattedNumberInputProps> = ({
@@ -21,6 +22,7 @@ export const FormattedNumberInput: React.FC<FormattedNumberInputProps> = ({
   unitLabel = 'ریال',
   ariaLabel,
   className = '',
+  compact = false,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const formattedValue = formatGroupedDigits(value, true);
@@ -61,17 +63,19 @@ export const FormattedNumberInput: React.FC<FormattedNumberInputProps> = ({
     });
   };
 
+  const sizeClasses = compact ? 'py-1.5 min-h-[36px]' : 'py-2 min-h-[42px]';
+
   if (disabled) {
     return (
       <div
-        className={`w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 px-3.5 py-2.5 min-h-[46px] flex items-center justify-between gap-2 ${className}`}
+        className={`w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 px-3 ${sizeClasses} flex items-center justify-between gap-2 ${className}`}
       >
         <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
           {unitLabel}
         </span>
         <span
           dir="ltr"
-          className="text-sm font-bold text-slate-900 dark:text-white font-mono-num tabular-nums text-left truncate"
+          className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white font-mono-num tabular-nums text-left truncate"
         >
           {formattedValue || '—'}
         </span>
@@ -91,10 +95,10 @@ export const FormattedNumberInput: React.FC<FormattedNumberInputProps> = ({
         value={formattedValue}
         onChange={handleChange}
         placeholder={placeholder}
-        className={`w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-3.5 pr-12 py-2.5 text-sm text-slate-900 dark:text-white font-mono-num tabular-nums text-left focus:outline-none focus:ring-2 focus:ring-teal-600 min-h-[46px] ${className}`}
+        className={`w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-3 pr-11 ${sizeClasses} text-xs sm:text-sm text-slate-900 dark:text-white font-mono-num tabular-nums text-left focus:outline-none focus:ring-2 focus:ring-teal-600 ${className}`}
       />
       {unitLabel && (
-        <span className="pointer-events-none absolute right-3.5 text-[11px] font-medium text-slate-400 dark:text-slate-500 select-none">
+        <span className="pointer-events-none absolute right-3 text-[11px] font-medium text-slate-400 dark:text-slate-500 select-none">
           {unitLabel}
         </span>
       )}

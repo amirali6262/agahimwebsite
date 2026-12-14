@@ -17,6 +17,8 @@ interface JalaliDatePickerProps {
   onChange: (dateStr: string) => void;
   placeholder?: string;
   ariaLabel?: string;
+  compact?: boolean;
+  popoverAlign?: 'right' | 'left';
 }
 
 export const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
@@ -24,6 +26,8 @@ export const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
   onChange,
   placeholder = 'انتخاب تاریخ شمسی',
   ariaLabel,
+  compact = false,
+  popoverAlign = 'right',
 }) => {
   const today = getTodayJalali();
   const parsedValue = useMemo(() => parseJalaliString(value), [value]);
@@ -108,7 +112,9 @@ export const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
         aria-label={ariaLabel}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center justify-between gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white hover:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600 min-h-[44px]"
+        className={`w-full flex items-center justify-between gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs sm:text-sm text-slate-900 dark:text-white hover:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600 ${
+          compact ? 'py-1.5 min-h-[36px]' : 'py-2 min-h-[42px]'
+        }`}
       >
         <span className="font-mono-num font-medium truncate">
           {parsedValue
@@ -125,7 +131,11 @@ export const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
       </button>
 
       {open && (
-        <div className="absolute z-50 mt-1.5 right-0 w-[300px] sm:w-[320px] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-3.5 space-y-3">
+        <div
+          className={`absolute z-50 mt-1.5 ${
+            popoverAlign === 'left' ? 'left-0' : 'right-0'
+          } w-[290px] sm:w-[310px] max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-3.5 space-y-3`}
+        >
           {/* Header Controls: Prev/Next + Month Dropdown + Year Dropdown */}
           <div className="flex items-center justify-between gap-1.5">
             <button

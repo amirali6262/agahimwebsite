@@ -10,6 +10,7 @@ interface FiscalYearComboboxProps {
   allLabel?: string;
   onSelectAll?: () => void;
   placeholder?: string;
+  compact?: boolean;
 }
 
 export const FiscalYearCombobox: React.FC<FiscalYearComboboxProps> = ({
@@ -19,6 +20,7 @@ export const FiscalYearCombobox: React.FC<FiscalYearComboboxProps> = ({
   allLabel = 'همه سال‌های مالی',
   onSelectAll,
   placeholder = 'انتخاب سال مالی',
+  compact = false,
 }) => {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -66,7 +68,9 @@ export const FiscalYearCombobox: React.FC<FiscalYearComboboxProps> = ({
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="w-full flex items-center justify-between gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white hover:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600 min-h-[44px]"
+        className={`w-full flex items-center justify-between gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs sm:text-sm text-slate-900 dark:text-white hover:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600 ${
+          compact ? 'py-1.5 min-h-[36px]' : 'py-2 min-h-[42px]'
+        }`}
       >
         <span className="truncate font-medium">
           {value !== null
