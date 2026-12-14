@@ -40,17 +40,17 @@ export const SmsSimulatorOverlay: React.FC<SmsSimulatorDrawerProps> = ({
       {/* Live Simulated SMS Banner Toast */}
       {activeToast && (
         <div
-          className="fixed top-4 left-4 right-4 md:right-auto md:w-[400px] z-[60] rounded-2xl bg-slate-900 text-white border border-teal-500/40 shadow-2xl p-4"
+          className="fixed top-4 left-4 right-4 md:right-auto md:w-[400px] z-[60] rounded-2xl bg-[#1E3B2F] dark:bg-[#0E1630] text-[#F4EAD5] dark:text-white border border-[#2C5242] dark:border-[#2F6BFF]/50 shadow-2xl p-4"
           role="status"
           aria-live="polite"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-teal-600/25 border border-teal-400/30 flex items-center justify-center shrink-0">
-                <MessageSquare className="w-4 h-4 text-teal-300" />
+              <div className="w-9 h-9 rounded-xl bg-[#F4EAD5] dark:bg-[#2F6BFF] flex items-center justify-center shrink-0">
+                <MessageSquare className="w-4 h-4 text-[#1E3B2F] dark:text-white" />
               </div>
               <div>
-                <p className="text-xs text-teal-300 font-medium">
+                <p className="text-xs text-[#F4EAD5]/80 dark:text-[#90AEFF] font-medium">
                   پیامک شبیه‌سازی‌شده جدید
                 </p>
                 <p className="text-sm font-bold text-white">{activeToast.title}</p>
@@ -59,26 +59,26 @@ export const SmsSimulatorOverlay: React.FC<SmsSimulatorDrawerProps> = ({
             <button
               type="button"
               onClick={onDismissToast}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+              className="p-1.5 rounded-lg text-[#F4EAD5]/70 hover:text-white hover:bg-white/10"
               aria-label="بستن پیامک"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <p className="mt-2.5 text-xs leading-relaxed text-slate-200">
+          <p className="mt-2.5 text-xs leading-relaxed text-[#F4EAD5]/90 dark:text-[#F6F4EE]/90">
             {activeToast.body}
           </p>
 
-          <div className="mt-3 flex items-center justify-between gap-2 pt-2.5 border-t border-slate-800">
-            <span className="text-[11px] text-slate-400 font-mono-num">
+          <div className="mt-3 flex items-center justify-between gap-2 pt-2.5 border-t border-white/10">
+            <span className="text-[11px] text-[#F4EAD5]/70 dark:text-[#90AEFF] font-mono-num">
               گیرنده: {toPersianDigits(activeToast.phone)}
             </span>
             {activeToast.otpCode && (
               <button
                 type="button"
                 onClick={() => handleCopy(activeToast.id, activeToast.otpCode!)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] px-3 py-1.5 text-xs font-bold text-[#090A10] transition-colors"
               >
                 {copiedId === activeToast.id ? (
                   <>

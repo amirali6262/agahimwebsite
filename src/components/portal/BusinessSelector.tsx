@@ -125,10 +125,10 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
         <div>
-          <p className="text-xs font-semibold text-teal-700 dark:text-teal-400">
+          <p className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#EDE0C6] dark:bg-[#111B3D] border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/45 text-xs font-bold text-[#1E3B2F] dark:text-[#F6F4EE]">
             خوش آمدید، {customer.fullName}
           </p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+          <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE]">
             کسب‌وکارهای تعریف‌شده
           </h1>
           <p className="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
@@ -139,7 +139,7 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
         <button
           type="button"
           onClick={openCreateModal}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 px-5 py-3 text-sm font-semibold text-white transition-colors whitespace-nowrap shrink-0 min-h-[46px]"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] px-5 py-3 text-sm font-bold transition-colors whitespace-nowrap shrink-0 min-h-[46px] shadow-sm"
         >
           <Plus className="w-4 h-4" />
           <span>تعریف کسب‌وکار جدید</span>
@@ -147,9 +147,9 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
       </div>
 
       {businesses.length === 0 ? (
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 py-16 px-6 text-center">
-          <Building2 className="w-12 h-12 mx-auto text-slate-300 dark:text-slate-600" />
-          <h2 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">
+        <div className="rounded-3xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-dashed border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 py-16 px-6 text-center">
+          <Building2 className="w-12 h-12 mx-auto text-[#1E3B2F]/40 dark:text-[#2F6BFF]/60" />
+          <h2 className="mt-4 text-lg font-bold text-[#1E3B2F] dark:text-[#F6F4EE]">
             هنوز هیچ کسب‌وکاری ثبت نشده است
           </h2>
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
@@ -158,7 +158,7 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
           <button
             type="button"
             onClick={openCreateModal}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white px-5 py-2.5 text-sm font-semibold"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] px-5 py-2.5 text-sm font-bold shadow-sm"
           >
             <Plus className="w-4 h-4" />
             <span>افزودن اولین کسب‌وکار</span>
@@ -180,15 +180,15 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
             return (
               <div
                 key={biz.id}
-                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between hover:border-teal-500/60 transition-colors"
+                className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 p-6 flex flex-col justify-between hover:border-[#1E3B2F]/60 dark:hover:border-[#2F6BFF] transition-colors"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                       {biz.entityType === 'حقوقی' ? (
-                        <Building2 className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+                        <Building2 className="w-4 h-4 text-[#1E3B2F] dark:text-[#2F6BFF]" />
                       ) : (
-                        <UserCheck className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+                        <UserCheck className="w-4 h-4 text-[#1E3B2F] dark:text-[#749AFF]" />
                       )}
                       <span className="font-semibold text-slate-700 dark:text-slate-300">
                         شخص {biz.entityType}
@@ -241,14 +241,16 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                     </div>
                     <div>
                       <p className="text-slate-500 dark:text-slate-400">نزدیک موعد</p>
-                      <p
-                        className={`mt-1 text-base font-bold tabular-nums ${
-                          urgentCount > 0
-                            ? 'text-amber-600 dark:text-amber-400'
-                            : 'text-slate-900 dark:text-white'
-                        }`}
-                      >
-                        {toPersianDigits(urgentCount)}
+                      <p className="mt-1">
+                        <span
+                          className={`inline-block text-base font-bold tabular-nums ${
+                            urgentCount > 0
+                              ? 'px-2 py-0.5 rounded-lg bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#2F6BFF] dark:text-white'
+                              : 'text-[#1E3B2F] dark:text-[#749AFF]'
+                          }`}
+                        >
+                          {toPersianDigits(urgentCount)}
+                        </span>
                       </p>
                     </div>
                     <div>
@@ -289,7 +291,7 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectBusiness(biz.id)}
-                    className="mt-5 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 hover:bg-teal-700 dark:bg-slate-800 dark:hover:bg-teal-600 text-white py-2.5 text-sm font-semibold transition-colors min-h-[44px]"
+                    className="mt-5 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] py-2.5 text-sm font-bold transition-colors min-h-[44px] shadow-sm"
                   >
                     <span>ورود به داشبورد مالیاتی</span>
                     <ArrowLeft className="w-4 h-4" />
@@ -309,7 +311,7 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
           aria-modal="true"
           aria-label={editing ? 'ویرایش کسب‌وکار' : 'تعریف کسب‌وکار جدید'}
         >
-          <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-7 shadow-2xl max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-lg rounded-3xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/45 p-6 sm:p-7 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                 {editing ? 'ویرایش اطلاعات کسب‌وکار' : 'تعریف کسب‌وکار جدید'}
@@ -343,7 +345,7 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                       onClick={() => setEntityType(type)}
                       className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${
                         entityType === type
-                          ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300'
+                          ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
                           : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
                       }`}
                     >
@@ -438,7 +440,7 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
               <div className="pt-2 flex items-center gap-3">
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-teal-700 hover:bg-teal-800 text-white py-3 text-sm font-semibold transition-colors"
+                  className="flex-1 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] py-3 text-sm font-bold transition-colors shadow-sm"
                 >
                   {editing ? 'ذخیره تغییرات' : 'ایجاد کسب‌وکار'}
                 </button>

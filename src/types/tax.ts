@@ -21,6 +21,7 @@ export type TaxSeason = (typeof TAX_SEASONS)[number];
 
 export const TAX_DOCUMENT_TYPES = [
   'برگ تشخیص',
+  'برگ مطالبه',
   'برگ قطعی',
   'برگ استرداد',
   'برگ اجرایی',
@@ -28,6 +29,18 @@ export const TAX_DOCUMENT_TYPES = [
 ] as const;
 
 export type TaxDocumentType = (typeof TAX_DOCUMENT_TYPES)[number];
+
+export const REGISTRATION_DOCUMENT_TYPES = [
+  'برگ تشخیص',
+  'برگ مطالبه',
+] as const satisfies readonly TaxDocumentType[];
+
+export const NOTIFICATION_TYPES = ['واقعی', 'قانونی'] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+export function isAssessmentDocument(docType: TaxDocumentType): boolean {
+  return docType === 'برگ تشخیص' || docType === 'برگ مطالبه';
+}
 
 export const FISCAL_YEARS: number[] = Array.from(
   {length: 1500 - 1380 + 1},
@@ -65,18 +78,116 @@ export interface AttachmentMeta {
 
 export type TaxCaseWorkflowStatus =
   | 'برگ تشخیص اولیه'
+  | 'برگ مطالبه اولیه'
   | 'قبول برگ تشخیص و صدور برگ قطعی'
   | 'اعتراض ماده ۲۳۸ ق.م.م'
+  | 'قرار کارشناسی مجدد ماده ۲۳۸'
   | 'توافق ممیز کل - صدور برگ تشخیص جدید'
   | 'عدم توافق - صدور برگ قطعی'
   | 'عدم توافق - ثبت اعتراض به هیأت'
   | 'ابلاغ دعوت به هیات بدوی'
   | 'ابلاغ رای هیات - اجرای قرار کارشناسی'
+  | 'ابلاغ دعوت مجدد هیات بدوی (پس از قرار)'
   | 'رای هیات بدوی - تایید عینی برگ تشخیص'
   | 'رای هیات بدوی - تعدیل برگ تشخیص'
   | 'برگ تشخیص تعدیل‌شده (رای هیات بدوی)'
+  | 'اعتراض به هیأت تجدیدنظر'
+  | 'ابلاغ دعوت به هیات تجدیدنظر'
+  | 'قرار کارشناسی هیات تجدیدنظر'
+  | 'ابلاغ دعوت مجدد هیات تجدیدنظر (پس از قرار)'
+  | 'رای هیات تجدیدنظر - تایید عینی'
+  | 'رای هیات تجدیدنظر - تعدیل ارقام'
   | 'برگ قطعی صادره'
+  | 'اعتراض به شورای عالی مالیاتی'
+  | 'رای شورای عالی - عدم نقض'
+  | 'رای شورای عالی - نقض و ارجاع به همعرض'
+  | 'ابلاغ دعوت به هیات همعرض'
+  | 'قرار کارشناسی هیات همعرض'
+  | 'ابلاغ دعوت مجدد هیات همعرض (پس از قرار)'
+  | 'رای هیات همعرض - تایید عینی'
+  | 'رای هیات همعرض - تعدیل ارقام'
+  | 'دادخواست به دیوان عدالت اداری'
+  | 'رای دیوان عدالت - عدم نقض'
+  | 'رای دیوان عدالت - نقض و ارجاع به همعرض'
+  | 'شکایت مجدد دیوان - درخواست رای مستقیم'
+  | 'ارجاع به کارشناس رسمی دیوان عدالت'
+  | 'رای مستقیم و نهایی دیوان عدالت اداری'
+  | 'اعتراض ماده ۲۵۱ مکرر ق.م.م'
+  | 'رای نهایی هیات ماده ۲۵۱ مکرر'
   | 'ثبت‌شده';
+
+export type WorkflowStageId =
+  | 'initial_assessment'
+  | 'art238_objected'
+  | 'art238_expert_order'
+  | 'board_primary_objected'
+  | 'board_primary_invited'
+  | 'board_primary_expert_order'
+  | 'board_primary_expert_reinvited'
+  | 'board_primary_verdict'
+  | 'board_appeal_objected'
+  | 'board_appeal_invited'
+  | 'board_appeal_expert_order'
+  | 'board_appeal_expert_reinvited'
+  | 'supreme_council_objected'
+  | 'board_parallel_objected'
+  | 'board_parallel_invited'
+  | 'board_parallel_expert_order'
+  | 'board_parallel_expert_reinvited'
+  | 'board_parallel_verdict'
+  | 'divan_objected'
+  | 'divan_direct_requested'
+  | 'divan_direct_expert_order'
+  | 'art251_objected'
+  | 'finalized'
+  | 'closed_no_remand';
+
+export interface WorkflowEventSnapshot {
+  workflowStatus?: TaxCaseWorkflowStatus;
+  workflowStage?: WorkflowStageId;
+  dueDate?: string;
+  amountRials?: number;
+  taxableIncomeRials?: number;
+  article105IncentiveRials?: number;
+  assessedTaxRials?: number;
+  taxPenaltiesRials?: number;
+  taxExemptionRials?: number;
+  paidTaxRials?: number;
+  goodComplianceRewardRials?: number;
+  taxDebtRials?: number;
+  previousAssessment?: TaxAssessmentSnapshot;
+  article238ObjectionDate?: string;
+  boardObjectionDate?: string;
+  boardInviteNumber?: string;
+  boardInviteNotificationDate?: string;
+  boardHearingDate?: string;
+  boardHearingTime?: string;
+  boardHearingLocation?: string;
+  expertOrderNumber?: string;
+  expertOrderDate?: string;
+  expertName?: string;
+  boardVerdictNumber?: string;
+  boardVerdictDate?: string;
+  parallelOrigin?: 'supreme_council' | 'divan';
+}
+
+export interface WorkflowEvent {
+  id: string;
+  stageId: WorkflowStageId;
+  title: string;
+  authorityLabel: string;
+  date?: string;
+  referenceNumber?: string;
+  hearingDate?: string;
+  hearingTime?: string;
+  hearingLocation?: string;
+  expertName?: string;
+  outcomeSummary?: string;
+  notes?: string;
+  attachment?: AttachmentMeta;
+  snapshotBefore?: WorkflowEventSnapshot;
+  createdAt: string;
+}
 
 export interface TaxAssessmentSnapshot {
   sourceCaseId: string;
@@ -104,9 +215,12 @@ export interface TaxCase {
   taxType: TaxType;
   season?: TaxSeason; // برای مالیات بر ارزش افزوده و قانون پایانه‌های فروشگاهی
   documentType: TaxDocumentType;
+  isSupplementary?: boolean; // برگ تشخیص یا مطالبه متمم
+  supplementaryOfCaseId?: string; // شناسه پرونده اصلی مرتبط با برگ متمم
   documentNumber: string;
   issueDate: string; // تاریخ صدور (YYYY/MM/DD Jalali)
   notificationDate: string; // تاریخ ابلاغ (YYYY/MM/DD Jalali)
+  notificationType?: NotificationType; // نوع ابلاغ: واقعی یا قانونی
   dueDate: string; // تاریخ سررسید / مهلت قانونی (YYYY/MM/DD Jalali)
   amountRials: number;
   taxableIncomeRials?: number; // درآمد مشمول مالیات
@@ -118,22 +232,26 @@ export interface TaxCase {
   goodComplianceRewardRials?: number; // کسر می‌شود: جوائز خوش حسابی
   taxDebtRials?: number; // بدهی مالیاتی
   workflowStatus?: TaxCaseWorkflowStatus;
+  workflowStage?: WorkflowStageId;
+  parallelOrigin?: 'supreme_council' | 'divan';
   article238ObjectionDate?: string; // تاریخ اعتراض به ماده ۲۳۸ ق.م.م
   boardObjectionDate?: string; // تاریخ ثبت اعتراض به هیأت
-  boardInviteNumber?: string; // شماره ابلاغ دعوت به هیات بدوی
-  boardInviteNotificationDate?: string; // تاریخ ابلاغ دعوت‌نامه هیات بدوی
-  boardHearingDate?: string; // تاریخ رسیدگی هیات بدوی
-  boardHearingTime?: string; // ساعت رسیدگی هیات بدوی
+  boardInviteNumber?: string; // شماره ابلاغ دعوت به هیات
+  boardInviteNotificationDate?: string; // تاریخ ابلاغ دعوت‌نامه هیات
+  boardHearingDate?: string; // تاریخ رسیدگی هیات
+  boardHearingTime?: string; // ساعت رسیدگی هیات
+  boardHearingLocation?: string; // مکان رسیدگی هیات
   expertOrderNumber?: string; // شماره ابلاغ قرار کارشناسی
   expertOrderDate?: string; // تاریخ ابلاغ قرار کارشناسی
   expertName?: string; // نام کارشناس
-  boardVerdictNumber?: string; // شماره رای هیات بدوی
-  boardVerdictDate?: string; // تاریخ ابلاغ رای هیات بدوی
+  boardVerdictNumber?: string; // شماره رای هیات
+  boardVerdictDate?: string; // تاریخ ابلاغ رای هیات
   parentCaseId?: string;
   previousAssessment?: TaxAssessmentSnapshot;
   notes: string;
   attachment?: AttachmentMeta;
   stageAttachments?: AttachmentMeta[];
+  workflowEvents?: WorkflowEvent[];
   createdAt: string;
   updatedAt: string;
 }

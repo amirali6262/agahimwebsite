@@ -73,10 +73,10 @@ export const AttachmentPreviewModal: React.FC<AttachmentPreviewModalProps> = ({
       aria-modal="true"
       aria-label="پیش‌نمایش سند پیوست"
     >
-      <div className="w-full max-w-3xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+      <div className="w-full max-w-3xl rounded-3xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/45 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-[#2F6BFF]/30 flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+            <h3 className="text-sm sm:text-base font-bold text-[#1E3B2F] dark:text-[#F6F4EE] truncate">
               {meta.fileName}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 font-mono-num">
@@ -88,7 +88,7 @@ export const AttachmentPreviewModal: React.FC<AttachmentPreviewModalProps> = ({
               <button
                 type="button"
                 onClick={handleDownload}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white px-3.5 py-2 text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] px-3.5 py-2 text-xs font-bold shadow-sm"
               >
                 <Download className="w-4 h-4" />
                 <span>دانلود فایل</span>
@@ -97,7 +97,7 @@ export const AttachmentPreviewModal: React.FC<AttachmentPreviewModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="p-2 rounded-lg text-slate-500 hover:bg-[#EDE0C6] dark:hover:bg-[#111B3D]"
               aria-label="بستن"
             >
               <X className="w-5 h-5" />
@@ -105,7 +105,7 @@ export const AttachmentPreviewModal: React.FC<AttachmentPreviewModalProps> = ({
           </div>
         </div>
 
-        <div className="flex-1 overflow-auto p-4 bg-slate-100 dark:bg-slate-950 flex items-center justify-center min-h-[320px]">
+        <div className="flex-1 overflow-auto p-4 bg-[#F4EAD5] dark:bg-[#090A10] flex items-center justify-center min-h-[320px]">
           {loading && (
             <p className="text-sm text-slate-500 dark:text-slate-400">
               در حال بارگذاری سند...

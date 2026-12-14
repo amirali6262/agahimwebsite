@@ -1,11 +1,17 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Check, ChevronDown, Search} from 'lucide-react';
 import {FISCAL_YEARS} from '../../types/tax';
-import {toEnglishDigits, toPersianDigits} from '../../utils/jalali';
+import {
+  getTodayJalali,
+  toEnglishDigits,
+  toPersianDigits,
+} from '../../utils/jalali';
 
 interface FiscalYearComboboxProps {
   value: number | null;
   onChange: (year: number) => void;
+  years?: number[];
+  yearCounts?: Record<number, number>;
   includeAllOption?: boolean;
   allLabel?: string;
   onSelectAll?: () => void;
@@ -16,16 +22,20 @@ interface FiscalYearComboboxProps {
 export const FiscalYearCombobox: React.FC<FiscalYearComboboxProps> = ({
   value,
   onChange,
+  years,
+  yearCounts,
   includeAllOption = false,
   allLabel = 'همه سال‌های مالی',
   onSelectAll,
   placeholder = 'انتخاب سال مالی',
   compact = false,
 }) => {
+  const currentJalaliYear = useMemo(() => getTodayJalali().jy, []);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -49,17 +59,35 @@ export const FiscalYearCombobox: React.FC<FiscalYearComboboxProps> = ({
 
   useEffect(() => {
     if (open) {
-      setTimeout(() => searchInputRef.current?.focus(), 30);
+      setTimeout(() => {
+        searchInputRef.current?.focus();
+        if (listRef.current) {
+          listRef.current.scrollTop = 0;
+        }
+      }, 30);
     } else {
       setSearch('');
     }
   }, [open]);
 
+  const orderedYears = useMemo(() => {
+    if (years && years.length > 0) {
+      return [...years].sort((a, b) => b - a);
+    }
+    const pastAndCurrent = FISCAL_YEARS.filter(
+      (y) => y <= currentJalaliYear,
+    ).sort((a, b) => b - a);
+    const future = FISCAL_YEARS.filter((y) => y > currentJalaliYear).sort(
+      (a, b) => a - b,
+    );
+    return [...pastAndCurrent, ...future];
+  }, [currentJalaliYear, years]);
+
   const filteredYears = useMemo(() => {
     const q = toEnglishDigits(search).trim();
-    if (!q) return FISCAL_YEARS;
-    return FISCAL_YEARS.filter((y) => String(y).includes(q));
-  }, [search]);
+    if (!q) return orderedYears;
+    return orderedYears.filter((y) => String(y).includes(q));
+  }, [search, orderedYears]);
 
   return (
     <div ref={containerRef} className="relative">
@@ -68,7 +96,7 @@ export const FiscalYearCombobox: React.FC<FiscalYearComboboxProps> = ({
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`w-full flex items-center justify-between gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs sm:text-sm text-slate-900 dark:text-white hover:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600 ${
+        className={`w-full flex items-center justify-between gap-2 rounded-xl border border-slate-300 dark:border-[#2F6BFF]/40 bg-[#FAF4E6] dark:bg-[#090A10] px-2.5 text-xs sm:text-sm text-[#1E3B2F] dark:text-[#F6F4EE] hover:border-[#1E3B2F] dark:hover:border-[#2F6BFF] focus:outline-none focus:ring-2 focus:ring-[#1E3B2F] dark:focus:ring-[#2F6BFF] ${
           compact ? 'py-1.5 min-h-[36px]' : 'py-2 min-h-[42px]'
         }`}
       >
@@ -87,8 +115,8 @@ export const FiscalYearCombobox: React.FC<FiscalYearComboboxProps> = ({
       </button>
 
       {open && (
-        <div className="absolute z-40 mt-1.5 w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden">
-          <div className="p-2 border-b border-slate-100 dark:border-slate-800">
+        <div className="absolute z-40 mt-1.5 w-full min-w-[210px] rounded-2xl border border-slate-200 dark:border-[#2F6BFF]/45 bg-[#FAF4E6] dark:bg-[#0E1630] shadow-xl overflow-hidden">
+          <div className="p-2 border-b border-slate-200/80 dark:border-[#2F6BFF]/25">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -97,12 +125,13 @@ export const FiscalYearCombobox: React.FC<FiscalYearComboboxProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="جستجوی سال (مثلاً ۱۴۰۳ یا 1403)..."
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pr-9 pl-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 font-mono-num"
+                className="w-full rounded-lg border border-slate-200 dark:border-[#2F6BFF]/35 bg-[#F4EAD5] dark:bg-[#090A10] pr-9 pl-3 py-2 text-xs text-[#1E3B2F] dark:text-[#F6F4EE] focus:outline-none focus:ring-2 focus:ring-[#1E3B2F] dark:focus:ring-[#2F6BFF] font-mono-num"
               />
             </div>
           </div>
 
           <ul
+            ref={listRef}
             role="listbox"
             className="max-h-56 overflow-y-auto p-1.5 space-y-0.5"
           >
@@ -116,8 +145,8 @@ export const FiscalYearCombobox: React.FC<FiscalYearComboboxProps> = ({
                   }}
                   className={`w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
                     value === null
-                      ? 'bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300'
-                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      ? 'bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#2F6BFF] dark:text-white'
+                      : 'text-[#1E3B2F] dark:text-[#F6F4EE] hover:bg-[#EDE0C6] dark:hover:bg-[#111B3D]'
                   }`}
                 >
                   <span>{allLabel}</span>
@@ -128,11 +157,13 @@ export const FiscalYearCombobox: React.FC<FiscalYearComboboxProps> = ({
 
             {filteredYears.length === 0 ? (
               <li className="py-6 text-center text-xs text-slate-500">
-                سالی در بازه ۱۳۸۰ تا ۱۵۰۰ یافت نشد
+                سالی یافت نشد
               </li>
             ) : (
               filteredYears.map((year) => {
                 const selected = value === year;
+                const isCurrentYear = year === currentJalaliYear;
+                const count = yearCounts?.[year];
                 return (
                   <li key={year}>
                     <button
@@ -143,16 +174,36 @@ export const FiscalYearCombobox: React.FC<FiscalYearComboboxProps> = ({
                         onChange(year);
                         setOpen(false);
                       }}
-                      className={`w-full flex items-center justify-between rounded-lg px-3 py-2 text-sm transition-colors ${
+                      className={`w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs sm:text-sm transition-colors ${
                         selected
-                          ? 'bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 font-semibold'
-                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          ? 'bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#2F6BFF] dark:text-white font-semibold'
+                          : isCurrentYear
+                            ? 'bg-[#EDE0C6] dark:bg-[#111B3D] text-[#1E3B2F] dark:text-white font-semibold hover:bg-[#E2D2B2] dark:hover:bg-[#182654]'
+                            : 'text-[#1E3B2F] dark:text-[#F6F4EE] hover:bg-[#EDE0C6]/70 dark:hover:bg-[#111B3D]'
                       }`}
                     >
-                      <span className="font-mono-num">
-                        سال مالی {toPersianDigits(year)}
+                      <span className="flex items-center gap-2 font-mono-num">
+                        <span>سال مالی {toPersianDigits(year)}</span>
+                        {isCurrentYear && (
+                          <span
+                            className={`text-[10px] font-sans font-bold ${
+                              selected
+                                ? 'text-[#F4EAD5]/90 dark:text-white/90'
+                                : 'text-[#1E3B2F] dark:text-[#90AEFF]'
+                            }`}
+                          >
+                            (سال جاری)
+                          </span>
+                        )}
                       </span>
-                      {selected && <Check className="w-4 h-4 shrink-0" />}
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        {count !== undefined && (
+                          <span className="text-[11px] font-sans text-slate-500 dark:text-slate-400 tabular-nums">
+                            {toPersianDigits(count)} پرونده
+                          </span>
+                        )}
+                        {selected && <Check className="w-4 h-4 shrink-0" />}
+                      </span>
                     </button>
                   </li>
                 );

@@ -181,18 +181,18 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#F4EAD5] dark:bg-[#090A10] flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
       <div className="max-w-xl w-full mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <button
             type="button"
             onClick={onBackToWebsite}
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors min-h-[40px]"
+            className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[#1E3B2F]/80 dark:text-[#F6F4EE]/80 hover:text-[#1E3B2F] dark:hover:text-white transition-colors min-h-[40px]"
           >
             <ArrowRight className="w-4 h-4" />
             <span>بازگشت به وب‌سایت عمومی</span>
           </button>
-          <span className="inline-flex items-center rounded-xl bg-[#021024] px-2.5 py-1 border border-slate-800/30">
+          <span className="inline-flex items-center rounded-xl bg-[#1E3B2F] dark:bg-[#0E1630] px-2.5 py-1 border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/45">
             <img
               src="/assets/aistudio/download_4bf2ed15.png"
               alt="آگاهیم"
@@ -201,9 +201,9 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
           </span>
         </div>
 
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-sm">
-          <div className="pb-6 border-b border-slate-100 dark:border-slate-800">
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+        <div className="rounded-3xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 p-6 sm:p-8 shadow-sm">
+          <div className="pb-6 border-b border-slate-200/80 dark:border-[#2F6BFF]/25">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE]">
               {step === 'otp'
                 ? 'تایید کد پیامکی'
                 : mode === 'register'
@@ -218,17 +218,17 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
           </div>
 
           {step === 'form' && (
-            <div className="mt-5 grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-xl">
+            <div className="mt-5 grid grid-cols-2 gap-1 p-1 bg-[#F4EAD5] dark:bg-[#090A10] border border-slate-200 dark:border-[#2F6BFF]/35 rounded-xl">
               <button
                 type="button"
                 onClick={() => {
                   setMode('register');
                   setError('');
                 }}
-                className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+                className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
                   mode === 'register'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] shadow-sm'
+                    : 'text-[#1E3B2F]/75 dark:text-[#F6F4EE]/75 hover:text-[#1E3B2F] dark:hover:text-white'
                 }`}
               >
                 ثبت‌نام مشتری جدید
@@ -239,10 +239,10 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                   setMode('login');
                   setError('');
                 }}
-                className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+                className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
                   mode === 'login'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] shadow-sm'
+                    : 'text-[#1E3B2F]/75 dark:text-[#F6F4EE]/75 hover:text-[#1E3B2F] dark:hover:text-white'
                 }`}
               >
                 ورود با شماره موبایل
@@ -275,8 +275,8 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                             onClick={() => setEntityType(type)}
                             className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors min-h-[46px] ${
                               active
-                                ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300'
-                                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:border-slate-300'
+                                ? 'border-[#1E3B2F] dark:border-[#2F6BFF] bg-[#1E3B2F] dark:bg-[#2F6BFF] text-[#F4EAD5] dark:text-white'
+                                : 'border-slate-200 dark:border-slate-800 bg-[#F4EAD5]/60 dark:bg-[#090A10] text-slate-600 dark:text-slate-400 hover:border-slate-300'
                             }`}
                           >
                             {type === 'حقوقی' ? (
@@ -382,7 +382,7 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                   شماره موبایل جهت ارسال کد تایید پیامکی *
                 </label>
                 <div className="relative">
-                  <Phone className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Phone className="w-4 h-4 text-[#1E3B2F] dark:text-[#2F6BFF] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="tel"
                     dir="ltr"
@@ -396,7 +396,7 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
 
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white py-3 text-sm font-semibold transition-colors min-h-[48px]"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] py-3 text-sm font-bold transition-colors min-h-[48px] shadow-sm"
               >
                 <MessageSquare className="w-4 h-4" />
                 <span>ارسال کد تایید پیامکی</span>
@@ -404,7 +404,7 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
             </form>
           ) : (
             <form onSubmit={handleVerifyOtp} className="mt-6 space-y-5">
-              <div className="rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 p-4 text-xs text-teal-900 dark:text-teal-200 leading-relaxed">
+              <div className="rounded-xl bg-[#EDE0C6] dark:bg-[#111B3D] border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/45 p-4 text-xs text-[#1E3B2F] dark:text-[#F6F4EE] font-medium leading-relaxed">
                 پیامک شبیه‌سازی‌شده در بالای صفحه نمایش داده شد. می‌توانید کد ۵ رقمی را از اعلان بالا با یک کلیک درج کنید یا مستقیماً تایپ نمایید.
               </div>
 
@@ -413,7 +413,7 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                   کد تایید ۵ رقمی
                 </label>
                 <div className="relative">
-                  <KeyRound className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <KeyRound className="w-4 h-4 text-[#1E3B2F] dark:text-[#2F6BFF] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     dir="ltr"
@@ -455,7 +455,7 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white py-3 text-sm font-semibold transition-colors min-h-[48px]"
+                className="w-full rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] py-3 text-sm font-bold transition-colors min-h-[48px] shadow-sm"
               >
                 تایید کد و ورود به پرتال
               </button>

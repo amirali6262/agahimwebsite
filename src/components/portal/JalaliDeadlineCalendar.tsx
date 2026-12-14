@@ -1,6 +1,7 @@
 import React, {useMemo, useState} from 'react';
 import {ChevronLeft, ChevronRight} from 'lucide-react';
 import {FISCAL_YEARS, TaxCase} from '../../types/tax';
+import {formatDocumentTitle} from '../../utils/caseChains';
 import {
   daysUntilJalaliDate,
   formatJalaliDate,
@@ -77,10 +78,10 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
     : [];
 
   return (
-    <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+    <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 p-5 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-[#2F6BFF]/25">
         <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+          <h3 className="text-base font-bold text-[#1E3B2F] dark:text-[#F6F4EE]">
             تقویم سررسیدهای شمسی
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -188,10 +189,12 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
               onClick={() => setSelectedDay(day)}
               className={`h-12 rounded-xl flex flex-col items-center justify-center text-xs font-mono-num transition-colors relative ${
                 isSelected
-                  ? 'bg-teal-700 text-white font-bold'
-                  : isToday
-                    ? 'bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 font-bold border border-teal-300 dark:border-teal-800'
-                    : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                  ? 'bg-[#FF3EA5] text-[#090A10] dark:bg-[#FF7A1A] dark:text-[#090A10] font-bold shadow-sm'
+                  : dayCases.length > 0
+                    ? 'bg-[#1E3B2F] dark:bg-[#2F6BFF]/25 border border-[#1E3B2F] dark:border-[#2F6BFF] text-[#F4EAD5] dark:text-white font-bold hover:opacity-90'
+                    : isToday
+                      ? 'bg-[#EDE0C6] dark:bg-[#111B3D] text-[#1E3B2F] dark:text-[#90AEFF] font-bold border border-[#1E3B2F]/50 dark:border-[#2F6BFF]/60'
+                      : 'hover:bg-[#EDE0C6]/70 dark:hover:bg-[#111B3D] text-[#1E3B2F] dark:text-[#F6F4EE]'
               }`}
             >
               <span>{toPersianDigits(day)}</span>
@@ -199,10 +202,10 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
                 <span
                   className={`mt-0.5 text-[10px] leading-none font-semibold ${
                     isSelected
-                      ? 'text-teal-100'
+                      ? 'text-[#090A10]'
                       : hasUrgent
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-teal-700 dark:text-teal-400'
+                        ? 'text-[#FAF4E6] dark:text-[#FF9240]'
+                        : 'text-[#F4EAD5]/85 dark:text-[#90AEFF]'
                   }`}
                 >
                   {toPersianDigits(dayCases.length)} مورد
@@ -234,7 +237,7 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
                 >
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                      {c.documentType} · {c.taxType}
+                      {formatDocumentTitle(c)} · {c.taxType}
                       {c.season ? ` (فصل ${c.season})` : ''}
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-num mt-0.5">

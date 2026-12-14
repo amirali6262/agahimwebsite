@@ -70,7 +70,7 @@ export const RulesPage: React.FC<RulesPageProps> = ({onOpenPortal}) => {
         {RULES_SECTIONS.map((sec) => (
           <section
             key={sec.number}
-            className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8"
+            className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 p-6 sm:p-8"
           >
             <div className="flex items-baseline gap-3">
               <span className="text-sm font-bold text-teal-700 dark:text-teal-400 font-mono-num">
@@ -92,19 +92,19 @@ export const RulesPage: React.FC<RulesPageProps> = ({onOpenPortal}) => {
         ))}
       </div>
 
-      <div className="rounded-2xl bg-slate-900 dark:bg-slate-900 border border-slate-800 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="rounded-2xl bg-[#1E3B2F] dark:bg-[#0E1630] border border-[#2B5242] dark:border-[#2F6BFF]/45 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h3 className="text-base font-bold text-white">
+          <h3 className="text-base font-bold text-[#F4EAD5] dark:text-white">
             آماده ثبت کسب‌وکار و مدیریت پرونده‌های مالیاتی هستید؟
           </h3>
-          <p className="mt-1 text-xs sm:text-sm text-slate-300">
+          <p className="mt-1 text-xs sm:text-sm text-[#F4EAD5]/85 dark:text-[#F6F4EE]/85">
             با ورود به پرتال مشتریان و تایید شماره تماس، بلافاصله فضای کاری خود را ایجاد کنید.
           </p>
         </div>
         <button
           type="button"
           onClick={onOpenPortal}
-          className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
+          className="px-5 py-2.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] text-[#090A10] text-sm font-bold transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
         >
           ورود به پرتال مشتریان
         </button>

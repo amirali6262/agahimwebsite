@@ -252,3 +252,10 @@ export function addDaysToJalali(
   const res = d2j(jdn);
   return formatJalaliDate(res.jy, res.jm, res.jd);
 }
+
+export function compareJalaliDates(a: string, b: string): number | null {
+  const pa = parseJalaliString(a);
+  const pb = parseJalaliString(b);
+  if (!pa || !pb) return null;
+  return j2d(pa.jy, pa.jm, pa.jd) - j2d(pb.jy, pb.jm, pb.jd);
+}

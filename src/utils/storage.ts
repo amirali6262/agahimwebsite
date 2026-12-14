@@ -6,6 +6,7 @@ import {
   SmsMessage,
   TaxCase,
 } from '../types/tax';
+import {formatDocumentTitle} from './caseChains';
 import {toPersianDigits} from './jalali';
 
 const KEYS = {
@@ -60,18 +61,6 @@ export function saveTaxCases(items: TaxCase[]): void {
   safeWrite(KEYS.taxCases, items);
 }
 
-const PROGRESSED_WORKFLOW_STATUSES = new Set([
-  'قبول برگ تشخیص و صدور برگ قطعی',
-  'اعتراض ماده ۲۳۸ ق.م.م',
-  'توافق ممیز کل - صدور برگ تشخیص جدید',
-  'عدم توافق - صدور برگ قطعی',
-  'عدم توافق - ثبت اعتراض به هیأت',
-  'ابلاغ دعوت به هیات بدوی',
-  'ابلاغ رای هیات - اجرای قرار کارشناسی',
-  'رای هیات بدوی - تایید عینی برگ تشخیص',
-  'رای هیات بدوی - تعدیل برگ تشخیص',
-]);
-
 export function getTaxCaseDeletionGuard(
   target: TaxCase,
   allCases: TaxCase[],
@@ -86,22 +75,7 @@ export function getTaxCaseDeletionGuard(
     return {
       allowed: false,
       reason:
-        'به دلیل ثبت مرحله بعدی در سلسله برگه‌های مالیاتی، امکان حذف این برگه وجود ندارد.',
-    };
-  }
-
-  if (
-    (target.workflowStatus &&
-      PROGRESSED_WORKFLOW_STATUSES.has(target.workflowStatus)) ||
-    Boolean(target.boardObjectionDate) ||
-    Boolean(target.boardInviteNumber) ||
-    Boolean(target.expertOrderNumber) ||
-    Boolean(target.boardVerdictNumber)
-  ) {
-    return {
-      allowed: false,
-      reason:
-        'به دلیل ارجاع این برگه به برگ قطعی، اعتراض ماده ۲۳۸ یا هیأت، امکان حذف آن وجود ندارد.',
+        'برای حذف این برگه به‌صورت تکی، ابتدا مرحلهٔ بعدی آن را حذف کنید یا کل پرونده را از لیست حذف نمایید.',
     };
   }
 
@@ -237,6 +211,7 @@ export function exportCasesToExcelCsv(
     'شماره ابلاغ / پرونده',
     'تاریخ صدور',
     'تاریخ ابلاغ',
+    'نوع ابلاغ',
     'آخرین مهلت اعتراض / اقدام',
     'مبلغ (ریال)',
     'درآمد مشمول مالیات',
@@ -272,10 +247,11 @@ export function exportCasesToExcelCsv(
     toPersianDigits(item.fiscalYear),
     item.taxType,
     item.season || '—',
-    item.documentType,
+    formatDocumentTitle(item),
     item.documentNumber || '—',
     toPersianDigits(item.issueDate || '—'),
     toPersianDigits(item.notificationDate || item.issueDate || '—'),
+    item.notificationType || '—',
     toPersianDigits(item.dueDate || '—'),
     item.amountRials,
     item.taxableIncomeRials ?? '',
@@ -287,11 +263,13 @@ export function exportCasesToExcelCsv(
     item.goodComplianceRewardRials ?? '',
     item.taxDebtRials ?? '',
     item.workflowStatus ||
-      (item.documentType === 'برگ تشخیص'
-        ? 'برگ تشخیص اولیه'
-        : item.documentType === 'برگ قطعی'
-          ? 'برگ قطعی صادره'
-          : 'ثبت‌شده'),
+      (item.documentType === 'برگ مطالبه'
+        ? 'برگ مطالبه اولیه'
+        : item.documentType === 'برگ تشخیص'
+          ? 'برگ تشخیص اولیه'
+          : item.documentType === 'برگ قطعی'
+            ? 'برگ قطعی صادره'
+            : 'ثبت‌شده'),
     toPersianDigits(item.article238ObjectionDate || '—'),
     toPersianDigits(item.boardObjectionDate || '—'),
     item.boardInviteNumber ? toPersianDigits(item.boardInviteNumber) : '—',

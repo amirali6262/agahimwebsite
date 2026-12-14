@@ -52,8 +52,8 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
 
   if (cases.length === 0) {
     return (
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 py-14 px-6 text-center">
-        <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
+      <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 py-14 px-6 text-center">
+        <p className="text-sm font-bold text-[#1E3B2F] dark:text-[#F6F4EE]">
           هنوز داده‌ای برای ترسیم نمودارهای تحلیلی وجود ندارد
         </p>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -66,8 +66,8 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Chart 1: Amount by Tax Type */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
-        <h3 className="text-base font-bold text-slate-900 dark:text-white">
+      <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 p-6">
+        <h3 className="text-base font-bold text-[#1E3B2F] dark:text-[#F6F4EE]">
           توزیع تعهدات بر اساس نوع مالیات
         </h3>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -75,8 +75,9 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
         </p>
 
         <div className="mt-5 space-y-4">
-          {byTaxType.counts.map((row) => {
+          {byTaxType.counts.map((row, idx) => {
             const pct = Math.round((row.total / byTaxType.maxAmount) * 100);
+            const isWarm = idx % 2 === 1;
             return (
               <div key={row.label} className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
@@ -90,9 +91,13 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
                     </strong>
                   </span>
                 </div>
-                <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div className="h-2.5 w-full rounded-full bg-[#EDE0C6] dark:bg-[#090A10] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-teal-600 dark:bg-teal-500 transition-all duration-300"
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      isWarm
+                        ? 'bg-[#355E4C] dark:bg-[#5E8DFF]'
+                        : 'bg-[#1E3B2F] dark:bg-[#2F6BFF]'
+                    }`}
                     style={{width: `${row.total > 0 ? Math.max(4, pct) : 0}%`}}
                   />
                 </div>
@@ -104,20 +109,22 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
 
       {/* Chart 2: Fiscal Year Trend + Document Breakdown */}
       <div className="space-y-6">
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+        <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 p-6">
+          <h3 className="text-base font-bold text-[#1E3B2F] dark:text-[#F6F4EE]">
             روند سالانه پرونده‌های مالیاتی
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             جمع مبالغ ثبت‌شده به تفکیک سال مالی
           </p>
 
-          <div className="mt-6 flex items-end gap-3 h-44 pt-4 border-b border-slate-100 dark:border-slate-800 overflow-x-auto pb-2">
-            {byFiscalYear.sorted.map((item) => {
+          <div className="mt-6 flex items-end gap-3 h-44 pt-4 border-b border-slate-200 dark:border-[#2F6BFF]/30 overflow-x-auto pb-2 bg-[#F4EAD5]/75 dark:bg-[#090A10]/70 rounded-xl px-3">
+            {byFiscalYear.sorted.map((item, idx) => {
               const heightPct = Math.max(
                 10,
                 Math.round((item.total / byFiscalYear.maxTotal) * 100),
               );
+              const isLatest = idx === byFiscalYear.sorted.length - 1;
+              const isMax = item.total === byFiscalYear.maxTotal && !isLatest;
               return (
                 <div
                   key={item.year}
@@ -127,11 +134,17 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
                     {toPersianDigits(item.count)} مورد
                   </span>
                   <div
-                    className="w-full max-w-[40px] rounded-t-xl bg-slate-800 dark:bg-teal-600 transition-all"
+                    className={`w-full max-w-[40px] rounded-t-xl transition-all ${
+                      isLatest
+                        ? 'bg-[#1E3B2F] dark:bg-[#2F6BFF]'
+                        : isMax
+                          ? 'bg-[#2C5242] dark:bg-[#5E8DFF]'
+                          : 'bg-[#487561] dark:bg-[#1E44A8]'
+                    }`}
                     style={{height: `${heightPct}%`}}
                     title={formatRials(item.total)}
                   />
-                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300 font-mono-num">
+                  <span className="text-xs font-bold text-[#1E3B2F] dark:text-[#F6F4EE] font-mono-num">
                     {toPersianDigits(item.year)}
                   </span>
                 </div>
@@ -141,8 +154,8 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
         </div>
 
         {/* Document Type Breakdown */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+        <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 p-6">
+          <h3 className="text-base font-bold text-[#1E3B2F] dark:text-[#F6F4EE]">
             تفکیک بر اساس نوع اوراق مالیاتی
           </h3>
           <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">

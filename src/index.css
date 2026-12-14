@@ -1,6 +1,120 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ==========================================================================
+   60-30-10 Color System (60% backgrounds / 30% text & cards / 10% buttons only)
+   Palettes:
+     1. Light Mode : #F4EAD5 (bg) · #1E3B2F (text & cards) · #FF3EA5 (buttons only)
+     2. Brand Ref  : #2A3BF5 (bg) · #F6F4EE (text & cards) · #D6FF3D (buttons only)
+     3. Dark Mode  : #090A10 (bg) · #2F6BFF (text & cards) · #FF7A1A (buttons only)
+   ========================================================================== */
+:root {
+  --palette-1-bg: #F4EAD5;
+  --palette-1-surface: #1E3B2F;
+  --palette-1-btn: #FF3EA5;
+
+  --palette-2-bg: #2A3BF5;
+  --palette-2-surface: #F6F4EE;
+  --palette-2-btn: #D6FF3D;
+
+  --palette-3-bg: #090A10;
+  --palette-3-surface: #2F6BFF;
+  --palette-3-btn: #FF7A1A;
+}
+
+@theme {
+  /* Light Mode Default Scale anchored to Palette 1 (#F4EAD5 / #1E3B2F) */
+  --color-slate-50: #F4EAD5;
+  --color-slate-100: #EDE0C6;
+  --color-slate-200: #D7C7A8;
+  --color-slate-300: #BCA986;
+  --color-slate-400: #4A695B;
+  --color-slate-500: #355849;
+  --color-slate-600: #284A3C;
+  --color-slate-700: #214033;
+  --color-slate-800: #1E3B2F;
+  --color-slate-900: #1E3B2F;
+  --color-slate-950: #152B22;
+
+  /* Structural Accent Scale (kept in #1E3B2F family so 10% #FF3EA5 stays buttons-only) */
+  --color-teal-50: #EDE0C6;
+  --color-teal-100: #E3D2B1;
+  --color-teal-200: #C8B794;
+  --color-teal-300: #4B7361;
+  --color-teal-400: #365C4B;
+  --color-teal-500: #284D3E;
+  --color-teal-600: #1E3B2F;
+  --color-teal-700: #1E3B2F;
+  --color-teal-800: #152B22;
+  --color-teal-900: #0F2019;
+  --color-teal-950: #152B22;
+
+  /* Semantic Status Scales harmonized with Palette 1 */
+  --color-emerald-50: #EAE3CE;
+  --color-emerald-100: #DFD6BA;
+  --color-emerald-200: #C6BC9C;
+  --color-emerald-300: #3E6655;
+  --color-emerald-400: #2A5241;
+  --color-emerald-500: #1E3B2F;
+  --color-emerald-600: #1E3B2F;
+  --color-emerald-700: #1E3B2F;
+  --color-emerald-800: #152B22;
+  --color-emerald-900: #0F2019;
+  --color-emerald-950: #152B22;
+
+  --color-amber-50: #F8EFDC;
+  --color-amber-100: #EFE0C0;
+  --color-amber-200: #D8C094;
+  --color-amber-300: #A77A3E;
+  --color-amber-400: #8A5B1F;
+  --color-amber-500: #7A4E16;
+  --color-amber-600: #6B4210;
+  --color-amber-700: #57350B;
+  --color-amber-800: #422808;
+  --color-amber-900: #2E1B05;
+  --color-amber-950: #231505;
+}
+
+/* Dark Mode Override anchored to Palette 3 (#090A10 / #2F6BFF / #FF7A1A) */
+html.dark {
+  --color-slate-50: #0D1326;
+  --color-slate-100: #121B36;
+  --color-slate-200: #1D2D5C;
+  --color-slate-300: #DCE5FF;
+  --color-slate-400: #90AEFF;
+  --color-slate-500: #7A9BF7;
+  --color-slate-600: #2F6BFF;
+  --color-slate-700: #2349AD;
+  --color-slate-800: #182B61;
+  --color-slate-900: #0E1630;
+  --color-slate-950: #090A10;
+
+  --color-teal-50: #101B3E;
+  --color-teal-100: #162657;
+  --color-teal-200: #213C8A;
+  --color-teal-300: #8EADFF;
+  --color-teal-400: #749AFF;
+  --color-teal-500: #4A7EFF;
+  --color-teal-600: #2F6BFF;
+  --color-teal-700: #2F6BFF;
+  --color-teal-800: #2054DB;
+  --color-teal-900: #153899;
+  --color-teal-950: #0D1738;
+
+  --color-emerald-50: #101B3E;
+  --color-emerald-300: #8EADFF;
+  --color-emerald-400: #749AFF;
+  --color-emerald-500: #2F6BFF;
+  --color-emerald-700: #749AFF;
+
+  --color-amber-50: #141B36;
+  --color-amber-300: #B9CCF7;
+  --color-amber-400: #90AEFF;
+  --color-amber-500: #5E8DFF;
+  --color-amber-600: #749AFF;
+  --color-amber-700: #B9CCF7;
+}
+
 @layer base {
   html {
     font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
@@ -20,7 +134,7 @@
 @media print {
   body {
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #1E3B2F !important;
   }
 
   .no-print {

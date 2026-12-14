@@ -216,9 +216,9 @@ export const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
                   onClick={() => handleSelectDay(day)}
                   className={`h-9 rounded-lg text-xs font-mono-num flex items-center justify-center transition-colors ${
                     isSelected
-                      ? 'bg-teal-700 text-white font-bold'
+                      ? 'bg-[#FF3EA5] dark:bg-[#FF7A1A] text-[#090A10] font-bold'
                       : isToday
-                        ? 'bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300 border border-teal-400 dark:border-teal-700 font-bold'
+                        ? 'bg-[#F4EAD5] dark:bg-[#2F6BFF]/25 text-[#1E3B2F] dark:text-[#90AEFF] border border-[#1E3B2F] dark:border-[#2F6BFF] font-bold'
                         : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >

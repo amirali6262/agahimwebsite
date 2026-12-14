@@ -30,14 +30,14 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <header className="sticky top-0 z-40 bg-[#F4EAD5]/95 dark:bg-[#090A10]/95 backdrop-blur-md border-b border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Single Brand Wordmark / Logo */}
         <button
           type="button"
           onClick={() => handleSelect('home')}
           aria-label="صفحه نخست آگاهیم"
-          className="flex items-center shrink-0 rounded-xl bg-[#021024] px-2.5 py-1 border border-slate-800/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+          className="flex items-center shrink-0 rounded-xl bg-[#1E3B2F] dark:bg-[#0E1630] px-2.5 py-1 border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3EA5] dark:focus-visible:ring-[#FF7A1A]"
         >
           <img
             src="/assets/aistudio/download_4bf2ed15.png"
@@ -58,17 +58,17 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => handleSelect(item.id)}
-                className={`relative py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`relative py-2 text-sm transition-colors whitespace-nowrap shrink-0 ${
                   isActive
-                    ? 'text-teal-700 dark:text-teal-400'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'font-bold text-[#1E3B2F] dark:text-[#749AFF]'
+                    : 'font-medium text-[#1E3B2F]/75 dark:text-[#F6F4EE]/80 hover:text-[#1E3B2F] dark:hover:text-white'
                 }`}
               >
                 {item.label}
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute bottom-0 right-0 left-0 h-0.5 bg-teal-700 dark:bg-teal-400 rounded-full"
+                    className="absolute bottom-0 right-0 left-0 h-0.5 bg-[#FF3EA5] dark:bg-[#FF7A1A] rounded-full"
                   />
                 )}
               </button>
@@ -81,7 +81,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
           <button
             type="button"
             onClick={onOpenPortal}
-            className="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 rounded-xl transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
+            className="px-4 py-2 text-xs sm:text-sm font-bold text-[#090A10] bg-[#FF3EA5] hover:bg-[#E62B8F] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] rounded-xl transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
           >
             {isLoggedIn ? 'ورود به پرتال من' : 'پرتال مشتریان'}
           </button>
@@ -89,7 +89,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="md:hidden p-2 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 min-w-[40px] min-h-[40px] flex items-center justify-center"
+            className="md:hidden p-2 rounded-lg text-[#1E3B2F] dark:text-[#F6F4EE] hover:bg-[#1E3B2F]/10 dark:hover:bg-[#2F6BFF]/20 min-w-[40px] min-h-[40px] flex items-center justify-center"
             aria-label={mobileMenuOpen ? 'بستن منو' : 'باز کردن منو'}
           >
             {mobileMenuOpen ? (
@@ -104,7 +104,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
       {/* Mobile Dropdown for the 3 menus */}
       {mobileMenuOpen && (
         <nav
-          className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-3 space-y-1"
+          className="md:hidden border-t border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30 bg-[#F4EAD5] dark:bg-[#090A10] px-4 py-3 space-y-1"
           aria-label="منوی موبایل"
         >
           {navItems.map((item) => (
@@ -114,8 +114,8 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
               onClick={() => handleSelect(item.id)}
               className={`w-full text-right px-3 py-2.5 rounded-xl text-sm font-medium transition-colors min-h-[44px] flex items-center ${
                 activePage === item.id
-                  ? 'bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300'
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-900'
+                  ? 'bg-[#FF3EA5] dark:bg-[#FF7A1A] text-[#090A10] font-bold'
+                  : 'text-[#1E3B2F] dark:text-[#F6F4EE]/85 hover:bg-[#1E3B2F]/10 dark:hover:bg-[#2F6BFF]/20'
               }`}
             >
               {item.label}

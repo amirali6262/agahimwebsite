@@ -1,37 +1,56 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {AnimatePresence, motion} from 'motion/react';
 import {
+  AlertCircle,
+  AlertTriangle,
   Calculator,
   Check,
+  ChevronDown,
   Copy,
   Edit3,
   Eye,
   FileText,
   FolderOpen,
   History,
+  Info,
   Lock,
   Paperclip,
+  Plus,
   Save,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import {
+  DebtCalculationResult,
+  DEFAULT_OBJECTION_DEADLINE_DAYS,
+  FinancialFieldKey,
+  getTaxTypeFormConfig,
+} from '../../config/taxCaseFormConfig';
+import {
   AttachmentMeta,
-  SEASONAL_TAX_TYPES,
-  TAX_DOCUMENT_TYPES,
+  isAssessmentDocument,
+  NOTIFICATION_TYPES,
+  NotificationType,
+  REGISTRATION_DOCUMENT_TYPES,
   TAX_SEASONS,
   TAX_TYPES,
   TaxCase,
+  TaxCaseWorkflowStatus,
   TaxDocumentType,
   TaxSeason,
   TaxType,
+  WorkflowEvent,
+  WorkflowStageId,
 } from '../../types/tax';
 import {
+  findMatchingPrimaryCases,
+  formatTaxTypeLabel,
+} from '../../utils/caseChains';
+import {
   addDaysToJalali,
-  formatGroupedDigits,
+  compareJalaliDates,
   formatRials,
-  getTodayJalali,
   getTodayJalaliString,
   parseGroupedNumber,
   parseJalaliString,
@@ -46,28 +65,231 @@ import {FiscalYearCombobox} from './FiscalYearCombobox';
 interface TaxCaseFormModalProps {
   businessId: string;
   businessName: string;
+  existingCases?: TaxCase[];
   initialCase?: TaxCase | null;
   draftTemplate?: Partial<TaxCase> | null;
   initialEditMode?: boolean;
   deleteBlockedReason?: string;
   onClose: () => void;
-  onSave: (taxCase: TaxCase) => void;
+  onSave: (taxCaseOrList: TaxCase | TaxCase[]) => void;
   onDelete?: (caseId: string) => void;
   onPreviewAttachment?: (attachment: AttachmentMeta) => void;
 }
 
-function computeDuePlus30Days(notificationStr: string): string {
+type FieldErrorMap = Partial<Record<string, string>>;
+
+interface CaseRowDraft {
+  rowId: string;
+  season: TaxSeason | '';
+  isSupplementary: boolean;
+  documentNumber: string;
+  issueDate: string;
+  notificationDate: string;
+  fieldInputs: Record<FinancialFieldKey, string>;
+  legacyAmountInput: string;
+  deductionsOpen: boolean;
+  notes: string;
+  selectedFile: File | null;
+  existingAttachment?: AttachmentMeta;
+}
+
+interface AdvancedStageOption {
+  stage: WorkflowStageId;
+  label: string;
+  status: TaxCaseWorkflowStatus;
+  authorityLabel: string;
+  defaultDueDays: number;
+  needsRef?: boolean;
+  refLabel?: string;
+  needsInviteFields?: boolean;
+  needsExpertFields?: boolean;
+  needsVerdictOutcome?: boolean;
+  needsParallelOrigin?: boolean;
+}
+
+const ADVANCED_STAGE_OPTIONS: readonly AdvancedStageOption[] = [
+  {
+    stage: 'art238_objected',
+    label: 'اعتراض ماده ۲۳۸ ق.م.م (در انتظار رسیدگی ممیز کل)',
+    status: 'اعتراض ماده ۲۳۸ ق.م.م',
+    authorityLabel: 'ممیز کل (ماده ۲۳۸)',
+    defaultDueDays: 30,
+  },
+  {
+    stage: 'art238_expert_order',
+    label: 'قرار کارشناسی مجدد ماده ۲۳۸ ق.م.م',
+    status: 'قرار کارشناسی مجدد ماده ۲۳۸',
+    authorityLabel: 'ممیز کل (ماده ۲۳۸)',
+    defaultDueDays: 30,
+    needsRef: true,
+    refLabel: 'شماره قرار کارشناسی',
+    needsExpertFields: true,
+  },
+  {
+    stage: 'board_primary_objected',
+    label: 'ثبت اعتراض / ارجاع به هیأت حل اختلاف بدوی',
+    status: 'عدم توافق - ثبت اعتراض به هیأت',
+    authorityLabel: 'هیأت حل اختلاف بدوی',
+    defaultDueDays: 30,
+  },
+  {
+    stage: 'board_primary_invited',
+    label: 'ابلاغ دعوت به هیأت بدوی (جلسه تعیین شده)',
+    status: 'ابلاغ دعوت به هیات بدوی',
+    authorityLabel: 'هیأت حل اختلاف بدوی',
+    defaultDueDays: 15,
+    needsRef: true,
+    refLabel: 'شماره ابلاغ دعوت‌نامه',
+    needsInviteFields: true,
+  },
+  {
+    stage: 'board_primary_expert_order',
+    label: 'قرار کارشناسی هیأت حل اختلاف بدوی',
+    status: 'ابلاغ رای هیات - اجرای قرار کارشناسی',
+    authorityLabel: 'هیأت حل اختلاف بدوی',
+    defaultDueDays: 30,
+    needsRef: true,
+    refLabel: 'شماره قرار کارشناسی',
+    needsExpertFields: true,
+  },
+  {
+    stage: 'board_primary_verdict',
+    label: 'صدور رای هیأت حل اختلاف بدوی',
+    status: 'رای هیات بدوی - تایید عینی برگ تشخیص',
+    authorityLabel: 'هیأت حل اختلاف بدوی',
+    defaultDueDays: 20,
+    needsRef: true,
+    refLabel: 'شماره رای هیأت بدوی',
+    needsVerdictOutcome: true,
+  },
+  {
+    stage: 'board_appeal_objected',
+    label: 'اعتراض به هیأت حل اختلاف تجدیدنظر',
+    status: 'اعتراض به هیأت تجدیدنظر',
+    authorityLabel: 'هیأت حل اختلاف تجدیدنظر',
+    defaultDueDays: 30,
+  },
+  {
+    stage: 'board_appeal_invited',
+    label: 'ابلاغ دعوت به هیأت حل اختلاف تجدیدنظر',
+    status: 'ابلاغ دعوت به هیات تجدیدنظر',
+    authorityLabel: 'هیأت حل اختلاف تجدیدنظر',
+    defaultDueDays: 15,
+    needsRef: true,
+    refLabel: 'شماره ابلاغ دعوت‌نامه',
+    needsInviteFields: true,
+  },
+  {
+    stage: 'finalized',
+    label: 'صدور برگ قطعی (پرونده قطعی شده)',
+    status: 'برگ قطعی صادره',
+    authorityLabel: 'برگ قطعی مالیاتی',
+    defaultDueDays: 30,
+    needsRef: true,
+    refLabel: 'شماره برگ قطعی',
+  },
+  {
+    stage: 'supreme_council_objected',
+    label: 'اعتراض به شورای عالی مالیاتی',
+    status: 'اعتراض به شورای عالی مالیاتی',
+    authorityLabel: 'شورای عالی مالیاتی',
+    defaultDueDays: 30,
+  },
+  {
+    stage: 'board_parallel_objected',
+    label: 'ارجاع به هیأت حل اختلاف همعرض (نقض رای)',
+    status: 'رای شورای عالی - نقض و ارجاع به همعرض',
+    authorityLabel: 'هیأت حل اختلاف همعرض',
+    defaultDueDays: 30,
+    needsParallelOrigin: true,
+  },
+  {
+    stage: 'divan_objected',
+    label: 'شکایت به دیوان عدالت اداری',
+    status: 'دادخواست به دیوان عدالت اداری',
+    authorityLabel: 'دیوان عدالت اداری',
+    defaultDueDays: 30,
+  },
+  {
+    stage: 'art251_objected',
+    label: 'اعتراض ماده ۲۵۱ مکرر ق.م.م',
+    status: 'اعتراض ماده ۲۵۱ مکرر ق.م.م',
+    authorityLabel: 'هیأت ویژه ماده ۲۵۱ مکرر',
+    defaultDueDays: 30,
+  },
+];
+
+function createRowId(): string {
+  return `row_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function computeDueDate(
+  notificationStr: string,
+  deadlineDays: number,
+): string {
   const parsed = parseJalaliString(notificationStr);
-  if (!parsed) {
-    const today = getTodayJalali();
-    return addDaysToJalali(today.jy, today.jm, today.jd, 30);
-  }
-  return addDaysToJalali(parsed.jy, parsed.jm, parsed.jd, 30);
+  if (!parsed) return '';
+  return addDaysToJalali(parsed.jy, parsed.jm, parsed.jd, deadlineDays);
+}
+
+function fileMimeFallback(file: File): string {
+  if (file.type) return file.type;
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith('.pdf')) return 'application/pdf';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  return 'application/octet-stream';
+}
+
+function buildInitialFieldInputs(
+  source?: Partial<TaxCase> | null,
+): Record<FinancialFieldKey, string> {
+  const strOrEmpty = (val: number | undefined, fallback = '') =>
+    val !== undefined ? String(val) : fallback;
+
+  return {
+    taxableIncomeRials: strOrEmpty(source?.taxableIncomeRials, ''),
+    article105IncentiveRials: strOrEmpty(source?.article105IncentiveRials, ''),
+    assessedTaxRials: strOrEmpty(source?.assessedTaxRials, ''),
+    taxPenaltiesRials: strOrEmpty(source?.taxPenaltiesRials, ''),
+    taxExemptionRials: strOrEmpty(source?.taxExemptionRials, '0'),
+    paidTaxRials: strOrEmpty(source?.paidTaxRials, '0'),
+    goodComplianceRewardRials: strOrEmpty(source?.goodComplianceRewardRials, '0'),
+  };
+}
+
+function createRowDraft(source?: Partial<TaxCase> | null): CaseRowDraft {
+  const hasDeductions = Boolean(
+    source &&
+      ((source.taxExemptionRials ?? 0) > 0 ||
+        (source.paidTaxRials ?? 0) > 0 ||
+        (source.goodComplianceRewardRials ?? 0) > 0),
+  );
+  return {
+    rowId: createRowId(),
+    season: source?.season ?? '',
+    isSupplementary: Boolean(source?.isSupplementary),
+    documentNumber: source?.documentNumber ?? '',
+    issueDate: source?.issueDate ?? '',
+    notificationDate: source?.notificationDate ?? '',
+    fieldInputs: buildInitialFieldInputs(source),
+    legacyAmountInput:
+      source?.taxDebtRials !== undefined
+        ? String(source.taxDebtRials)
+        : source?.amountRials !== undefined
+          ? String(source.amountRials)
+          : '',
+    deductionsOpen: hasDeductions,
+    notes: source?.notes ?? '',
+    selectedFile: null,
+    existingAttachment: source?.attachment,
+  };
 }
 
 export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   businessId,
   businessName,
+  existingCases = [],
   initialCase,
   draftTemplate,
   initialEditMode = true,
@@ -77,441 +299,1496 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   onDelete,
   onPreviewAttachment,
 }) => {
-  const today = getTodayJalali();
   const todayStr = getTodayJalaliString();
-  const seed = initialCase ?? draftTemplate ?? undefined;
   const previousAssessment =
     initialCase?.previousAssessment ?? draftTemplate?.previousAssessment;
 
-  const initialNotification =
-    initialCase?.notificationDate ??
-    initialCase?.issueDate ??
-    draftTemplate?.notificationDate ??
-    todayStr;
+  const isLegacyNonRegistrationDoc = Boolean(
+    initialCase &&
+      !REGISTRATION_DOCUMENT_TYPES.includes(
+        initialCase.documentType as (typeof REGISTRATION_DOCUMENT_TYPES)[number],
+      ),
+  );
 
   const [isEditing, setIsEditing] = useState<boolean>(
     initialCase ? initialEditMode : true,
   );
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  // Section 1: Identity & Classification
-  const [fiscalYear, setFiscalYear] = useState<number>(
-    seed?.fiscalYear ?? Math.min(1500, Math.max(1380, today.jy)),
+  // Section 1 - Row 1: Shared Specifications (سال مالی، نوع مالیات، نوع برگه، نوع ابلاغ)
+  const [fiscalYear, setFiscalYear] = useState<number | null>(
+    initialCase?.fiscalYear ?? draftTemplate?.fiscalYear ?? null,
   );
-  const [taxType, setTaxType] = useState<TaxType>(
-    seed?.taxType ?? TAX_TYPES[0],
+  const [taxType, setTaxType] = useState<TaxType | ''>(
+    initialCase?.taxType ?? draftTemplate?.taxType ?? '',
   );
-  const [season, setSeason] = useState<TaxSeason>(
-    seed?.season ?? TAX_SEASONS[0],
-  );
-  const [documentType, setDocumentType] = useState<TaxDocumentType>(
-    seed?.documentType ?? TAX_DOCUMENT_TYPES[0],
-  );
-  const [documentNumber, setDocumentNumber] = useState(
-    initialCase?.documentNumber ?? draftTemplate?.documentNumber ?? '',
-  );
+  const [documentType, setDocumentType] = useState<TaxDocumentType | ''>(() => {
+    if (initialCase?.documentType) return initialCase.documentType;
+    if (draftTemplate?.documentType) return draftTemplate.documentType;
+    const draftCfg = getTaxTypeFormConfig(draftTemplate?.taxType);
+    return draftCfg?.defaultDocumentType ?? '';
+  });
+  const [notificationType, setNotificationType] = useState<
+    NotificationType | ''
+  >(initialCase?.notificationType ?? draftTemplate?.notificationType ?? '');
 
-  // Section 2: Dates (dueDate auto-calculated = notificationDate + 30 days)
-  const [issueDate, setIssueDate] = useState(
-    initialCase?.issueDate ?? draftTemplate?.issueDate ?? todayStr,
-  );
-  const [notificationDate, setNotificationDate] = useState(initialNotification);
-  const [dueDate, setDueDate] = useState(
-    computeDuePlus30Days(initialNotification),
-  );
+  // Section 1 - Row 2 & Row-level details (1 row for annual / edit; multi-row for seasonal new registration)
+  const [rows, setRows] = useState<CaseRowDraft[]>(() => [
+    createRowDraft(initialCase ?? draftTemplate),
+  ]);
+  const [lockedRowIds, setLockedRowIds] = useState<Record<string, boolean>>({});
 
-  // Section 4: Detailed Tax Assessment Calculation Fields (all mandatory, formatted 3-digit)
-  const [taxableIncomeInput, setTaxableIncomeInput] = useState(
-    initialCase?.taxableIncomeRials !== undefined
-      ? String(initialCase.taxableIncomeRials)
-      : '',
-  );
-  const [article105IncentiveInput, setArticle105IncentiveInput] = useState(
-    initialCase?.article105IncentiveRials !== undefined
-      ? String(initialCase.article105IncentiveRials)
-      : '',
-  );
-  const [assessedTaxInput, setAssessedTaxInput] = useState(
-    initialCase?.assessedTaxRials !== undefined
-      ? String(initialCase.assessedTaxRials)
-      : '',
-  );
-  const [taxPenaltiesInput, setTaxPenaltiesInput] = useState(
-    initialCase?.taxPenaltiesRials !== undefined
-      ? String(initialCase.taxPenaltiesRials)
-      : '',
-  );
-  const [taxExemptionInput, setTaxExemptionInput] = useState(
-    initialCase?.taxExemptionRials !== undefined
-      ? String(initialCase.taxExemptionRials)
-      : '',
-  );
-  const [paidTaxInput, setPaidTaxInput] = useState(
-    initialCase?.paidTaxRials !== undefined
-      ? String(initialCase.paidTaxRials)
-      : '',
-  );
-  const [goodComplianceRewardInput, setGoodComplianceRewardInput] = useState(
-    initialCase?.goodComplianceRewardRials !== undefined
-      ? String(initialCase.goodComplianceRewardRials)
-      : '',
-  );
-  const [taxDebtInput, setTaxDebtInput] = useState(
-    initialCase?.taxDebtRials !== undefined
-      ? String(initialCase.taxDebtRials)
-      : initialCase?.amountRials !== undefined
-        ? String(initialCase.amountRials)
-        : '',
-  );
-  const [taxDebtManualOverride, setTaxDebtManualOverride] = useState<boolean>(
-    initialCase?.taxDebtRials !== undefined,
-  );
+  // Active config per selected tax type
+  const activeConfig = useMemo(() => getTaxTypeFormConfig(taxType), [taxType]);
+  const isSeasonalTax = activeConfig?.periodType === 'seasonal';
+  const objectionDays =
+    activeConfig?.objectionDeadlineDays ?? DEFAULT_OBJECTION_DEADLINE_DAYS;
 
-  // Section 3: Notes & Attachment (optional)
-  const [notes, setNotes] = useState(initialCase?.notes ?? '');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [existingAttachment, setExistingAttachment] = useState<
-    AttachmentMeta | undefined
-  >(initialCase?.attachment);
+  // Tax-type switch confirmation state (only triggered when switching seasonal -> annual drops season/extra rows or drops custom fields)
+  const [pendingTaxTypeSwitch, setPendingTaxTypeSwitch] =
+    useState<TaxType | null>(null);
 
-  const [error, setError] = useState('');
+  // Field-level errors + save flight state
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap>({});
   const [saving, setSaving] = useState(false);
-  const [pendingSaveCase, setPendingSaveCase] = useState<TaxCase | null>(null);
+  const [pendingSavePayload, setPendingSavePayload] = useState<
+    TaxCase[] | null
+  >(null);
   const hasCompletedSaveRef = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Feature 4: "این پرونده قبلاً پیش رفته است" (start from current real-world stage)
+  const [isAdvancedStart, setIsAdvancedStart] = useState(false);
+  const [advancedStage, setAdvancedStage] =
+    useState<WorkflowStageId>('art238_objected');
+  const [advancedActionDate, setAdvancedActionDate] = useState('');
+  const [advancedDueDate, setAdvancedDueDate] = useState('');
+  const [advancedRefNumber, setAdvancedRefNumber] = useState('');
+  const [advancedHearingDate, setAdvancedHearingDate] = useState('');
+  const [advancedHearingTime, setAdvancedHearingTime] = useState('۱۰:۰۰');
+  const [advancedHearingLocation, setAdvancedHearingLocation] = useState('');
+  const [advancedExpertName, setAdvancedExpertName] = useState('');
+  const [advancedVerdictOutcome, setAdvancedVerdictOutcome] = useState<
+    'confirm' | 'adjust'
+  >('confirm');
+  const [advancedParallelOrigin, setAdvancedParallelOrigin] = useState<
+    'supreme_council' | 'divan'
+  >('supreme_council');
+
+  const selectedAdvancedMeta = useMemo(
+    () =>
+      ADVANCED_STAGE_OPTIONS.find((opt) => opt.stage === advancedStage) ??
+      ADVANCED_STAGE_OPTIONS[0],
+    [advancedStage],
+  );
 
   useEffect(() => {
-    if (!pendingSaveCase) return;
+    if (!pendingSavePayload) return;
     const timer = window.setTimeout(() => {
       if (!hasCompletedSaveRef.current) {
         hasCompletedSaveRef.current = true;
-        onSave(pendingSaveCase);
+        onSave(
+          pendingSavePayload.length === 1
+            ? pendingSavePayload[0]
+            : pendingSavePayload,
+        );
       }
     }, 2050);
     return () => window.clearTimeout(timer);
-  }, [pendingSaveCase, onSave]);
+  }, [pendingSavePayload, onSave]);
 
-  const isSeasonalTax = SEASONAL_TAX_TYPES.includes(taxType);
-  const isDetailedAssessmentDoc =
-    documentType === 'برگ تشخیص' || documentType === 'برگ قطعی';
-
-  const handleNotificationDateChange = (nextDate: string) => {
-    setNotificationDate(nextDate);
-    setDueDate(computeDuePlus30Days(nextDate));
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = {...prev};
+      delete next[key];
+      return next;
+    });
   };
 
-  const computeTaxDebtDigits = (vals: {
-    assessed: string;
-    penalties: string;
-    exemption: string;
-    paid: string;
-    reward: string;
-  }) => {
-    const hasAnyComponent = Boolean(
-      vals.assessed ||
-        vals.penalties ||
-        vals.exemption ||
-        vals.paid ||
-        vals.reward,
-    );
-    if (!hasAnyComponent) return '';
-    const total =
-      (parseGroupedNumber(vals.assessed) ?? 0) +
-      (parseGroupedNumber(vals.penalties) ?? 0) -
-      ((parseGroupedNumber(vals.exemption) ?? 0) +
-        (parseGroupedNumber(vals.paid) ?? 0) +
-        (parseGroupedNumber(vals.reward) ?? 0));
-    return String(Math.max(0, total));
-  };
+  const rowErrKey = (rowId: string, field: string) => `${rowId}:${field}`;
 
-  const updateDebtComponent = (
-    field: 'assessed' | 'penalties' | 'exemption' | 'paid' | 'reward',
-    nextVal: string,
+  const updateRow = (
+    rowId: string,
+    updater: (row: CaseRowDraft) => CaseRowDraft,
   ) => {
-    const nextState = {
-      assessed: field === 'assessed' ? nextVal : assessedTaxInput,
-      penalties: field === 'penalties' ? nextVal : taxPenaltiesInput,
-      exemption: field === 'exemption' ? nextVal : taxExemptionInput,
-      paid: field === 'paid' ? nextVal : paidTaxInput,
-      reward: field === 'reward' ? nextVal : goodComplianceRewardInput,
-    };
-    if (field === 'assessed') setAssessedTaxInput(nextVal);
-    if (field === 'penalties') setTaxPenaltiesInput(nextVal);
-    if (field === 'exemption') setTaxExemptionInput(nextVal);
-    if (field === 'paid') setPaidTaxInput(nextVal);
-    if (field === 'reward') setGoodComplianceRewardInput(nextVal);
-
-    if (!taxDebtManualOverride) {
-      setTaxDebtInput(computeTaxDebtDigits(nextState));
-    }
+    setRows((prev) => prev.map((r) => (r.rowId === rowId ? updater(r) : r)));
   };
 
-  const calculatedTaxDebtPreview = computeTaxDebtDigits({
-    assessed: assessedTaxInput,
-    penalties: taxPenaltiesInput,
-    exemption: taxExemptionInput,
-    paid: paidTaxInput,
-    reward: goodComplianceRewardInput,
-  });
+  // Condition to reveal Section 2 (always visible on view/edit so legacy data is never hidden)
+  const isSection2Visible = Boolean(
+    initialCase ||
+      (fiscalYear !== null &&
+        activeConfig !== null &&
+        (!isSeasonalTax || rows.some((r) => r.season !== ''))),
+  );
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const isLegacySimpleDoc = Boolean(
+    initialCase &&
+      documentType !== '' &&
+      !isAssessmentDocument(documentType) &&
+      documentType !== 'برگ قطعی',
+  );
+
+  // Per-row debt calculations
+  const rowDebtMap = useMemo(() => {
+    const map: Record<string, DebtCalculationResult> = {};
+    for (const row of rows) {
+      if (!activeConfig) {
+        map[row.rowId] = {
+          grossLiability: 0,
+          totalDeductions: 0,
+          rawDebt: 0,
+          finalDebt: 0,
+          deductionsExceedDebt: false,
+        };
+      } else {
+        const numericValues: Partial<Record<FinancialFieldKey, number>> = {};
+        for (const f of activeConfig.fields) {
+          const parsed = parseGroupedNumber(row.fieldInputs[f.key]);
+          numericValues[f.key] = parsed ?? f.defaultValue;
+        }
+        map[row.rowId] = activeConfig.calculateDebt(numericValues);
+      }
+    }
+    return map;
+  }, [rows, activeConfig]);
+
+  // Live duplicate document number check per row (against existingCases + sibling rows; non-blocking)
+  const getRowDuplicateDocWarning = (row: CaseRowDraft): boolean => {
+    const clean = toEnglishDigits(row.documentNumber).trim();
+    if (!clean) return false;
+    const existsInSaved = existingCases.some(
+      (c) =>
+        c.id !== initialCase?.id &&
+        c.businessId === businessId &&
+        toEnglishDigits(c.documentNumber).trim() === clean,
+    );
+    if (existsInSaved) return true;
+    return rows.some(
+      (other) =>
+        other.rowId !== row.rowId &&
+        toEnglishDigits(other.documentNumber).trim() === clean,
+    );
+  };
+
+  // Uniqueness & Supplementary lookup per row
+  const getRowPrimaryCases = (row: CaseRowDraft): TaxCase[] => {
+    if (fiscalYear === null || !taxType) return [];
+    if (isSeasonalTax && !row.season) return [];
+    return findMatchingPrimaryCases(existingCases, {
+      businessId,
+      fiscalYear,
+      taxType: taxType as TaxType,
+      season: isSeasonalTax ? (row.season as TaxSeason) : undefined,
+      isSeasonal: isSeasonalTax,
+      excludeCaseIds: [initialCase?.id, initialCase?.parentCaseId],
+    });
+  };
+
+  const getRowUniquenessState = (
+    row: CaseRowDraft,
+  ):
+    | {kind: 'duplicate_primary'; primaryCase: TaxCase}
+    | {kind: 'missing_primary'}
+    | {kind: 'linked_primary'; primaryCase: TaxCase}
+    | null => {
+    if (fiscalYear === null || !taxType) return null;
+    if (isSeasonalTax && !row.season) return null;
+    // Allow editing legacy child sheets without false blocking
+    if (initialCase?.parentCaseId) return null;
+
+    const matchingPrimaries = getRowPrimaryCases(row);
+    const hasSiblingPrimary = rows.some(
+      (other) =>
+        other.rowId !== row.rowId &&
+        !other.isSupplementary &&
+        (!isSeasonalTax || other.season === row.season),
+    );
+
+    if (!row.isSupplementary) {
+      if (matchingPrimaries.length > 0) {
+        return {kind: 'duplicate_primary', primaryCase: matchingPrimaries[0]};
+      }
+      return null;
+    }
+
+    if (matchingPrimaries.length > 0) {
+      return {kind: 'linked_primary', primaryCase: matchingPrimaries[0]};
+    }
+    if (hasSiblingPrimary) {
+      return null;
+    }
+    return {kind: 'missing_primary'};
+  };
+
+  // Live date relationship check helper
+  const validateNotificationDateValue = (
+    notifVal: string,
+    issueVal: string,
+  ): string | undefined => {
+    if (!notifVal) return 'انتخاب تاریخ ابلاغ الزامی است.';
+    const parsedNotif = parseJalaliString(notifVal);
+    if (!parsedNotif) return 'فرمت تاریخ ابلاغ معتبر نیست.';
+    const cmpToday = compareJalaliDates(notifVal, todayStr);
+    if (cmpToday !== null && cmpToday > 0) {
+      return 'تاریخ ابلاغ نمی‌تواند بعد از تاریخ امروز باشد.';
+    }
+    if (issueVal && parseJalaliString(issueVal)) {
+      const cmpIssue = compareJalaliDates(notifVal, issueVal);
+      if (cmpIssue !== null && cmpIssue < 0) {
+        return 'تاریخ ابلاغ نمی‌تواند قبل از تاریخ صدور باشد.';
+      }
+    }
+    return undefined;
+  };
+
+  // Tax-type switching logic: preserve common fields; auto-update documentType from config
+  const applyTaxTypeSwitch = (nextType: TaxType | '') => {
+    const nextConfig = getTaxTypeFormConfig(nextType);
+    if (nextConfig) {
+      setRows((prev) => {
+        let baseRows =
+          nextConfig.periodType === 'annual' ? [prev[0]] : [...prev];
+        baseRows = baseRows.map((r) => {
+          const nextFieldInputs = {...r.fieldInputs};
+          if (activeConfig) {
+            const nextKeys = new Set(nextConfig.fields.map((f) => f.key));
+            for (const f of activeConfig.fields) {
+              if (!nextKeys.has(f.key)) {
+                nextFieldInputs[f.key] = '';
+              }
+            }
+          }
+          return {
+            ...r,
+            season: nextConfig.periodType === 'annual' ? '' : r.season,
+            fieldInputs: nextFieldInputs,
+          };
+        });
+        return baseRows;
+      });
+
+      if (!isLegacyNonRegistrationDoc) {
+        setDocumentType(nextConfig.defaultDocumentType);
+      }
+    } else if (!isLegacyNonRegistrationDoc) {
+      setDocumentType('');
+    }
+
+    setTaxType(nextType);
+    clearFieldError('taxType');
+    setFieldErrors((prev) => {
+      const cleaned: FieldErrorMap = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (!k.endsWith(':season')) cleaned[k] = v;
+      }
+      return cleaned;
+    });
+    setPendingTaxTypeSwitch(null);
+  };
+
+  const handleTaxTypeSelect = (rawVal: string) => {
+    const nextType = rawVal as TaxType | '';
+    if (!nextType) {
+      applyTaxTypeSwitch('');
+      return;
+    }
+    const nextConfig = getTaxTypeFormConfig(nextType);
+    const willDropSeason = Boolean(
+      activeConfig?.periodType === 'seasonal' &&
+        nextConfig?.periodType === 'annual' &&
+        (rows.some((r) => r.season !== '') || rows.length > 1),
+    );
+    const willDropCustomFields = Boolean(
+      activeConfig &&
+        nextConfig &&
+        activeConfig.fields.some((f) => {
+          const existsInNext = nextConfig.fields.some((nf) => nf.key === f.key);
+          if (existsInNext) return false;
+          return rows.some((r) => {
+            const val = r.fieldInputs[f.key];
+            return val !== '' && val !== String(f.defaultValue);
+          });
+        }),
+    );
+
+    if (willDropSeason || willDropCustomFields) {
+      setPendingTaxTypeSwitch(nextType);
+      return;
+    }
+
+    applyTaxTypeSwitch(nextType);
+  };
+
+  const handleAddSeasonalRow = () => {
+    if (!isEditing || initialCase || !isSeasonalTax) return;
+    if (rows.length >= TAX_SEASONS.length * 2) return;
+    setRows((prev) => [...prev, createRowDraft()]);
+  };
+
+  const handleToggleRowEdit = (rowId: string) => {
+    if (initialCase && !isEditing) {
+      setIsEditing(true);
+      setLockedRowIds((prev) => ({...prev, [rowId]: false}));
+      return;
+    }
+    if (!isEditing) return;
+    setLockedRowIds((prev) => ({...prev, [rowId]: !prev[rowId]}));
+  };
+
+  const handleDeleteOrResetSeasonalRow = (rowId: string) => {
+    if (initialCase) {
+      if (!deleteBlockedReason && onDelete) {
+        setConfirmDelete(true);
+      }
+      return;
+    }
+    if (!isEditing) return;
+    if (rows.length <= 1) {
+      setRows([createRowDraft()]);
+      setLockedRowIds({});
+      setFieldErrors((prev) => {
+        const cleaned: FieldErrorMap = {};
+        for (const [k, v] of Object.entries(prev)) {
+          if (!k.startsWith(`${rowId}:`)) cleaned[k] = v;
+        }
+        return cleaned;
+      });
+      return;
+    }
+    setRows((prev) => prev.filter((r) => r.rowId !== rowId));
+    setLockedRowIds((prev) => {
+      const next = {...prev};
+      delete next[rowId];
+      return next;
+    });
+    setFieldErrors((prev) => {
+      const cleaned: FieldErrorMap = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (!k.startsWith(`${rowId}:`)) cleaned[k] = v;
+      }
+      return cleaned;
+    });
+  };
+
+  const handleRowFileChange = (
+    rowId: string,
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     if (!isEditing) return;
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 15 * 1024 * 1024) {
-      setError('حجم فایل پیوست نباید بیشتر از ۱۵ مگابایت باشد.');
+      setFieldErrors((prev) => ({
+        ...prev,
+        [rowErrKey(rowId, 'attachment')]:
+          'حجم فایل پیوست نباید بیشتر از ۱۵ مگابایت باشد.',
+      }));
       return;
     }
-    setError('');
-    setSelectedFile(file);
+    clearFieldError(rowErrKey(rowId, 'attachment'));
+    updateRow(rowId, (r) => ({...r, selectedFile: file}));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isEditing || saving || pendingSaveCase) return;
-    setError('');
+    if (!isEditing || saving || pendingSavePayload) return;
 
-    if (!fiscalYear || fiscalYear < 1380 || fiscalYear > 1500) {
-      setError('انتخاب سال مالی معتبر الزامی است.');
+    const errors: FieldErrorMap = {};
+
+    // Section 1 Row 1 common validations
+    if (fiscalYear === null || fiscalYear < 1380 || fiscalYear > 1500) {
+      errors.fiscalYear = 'انتخاب سال مالی معتبر الزامی است.';
+    }
+    if (!taxType || !activeConfig) {
+      errors.taxType = 'انتخاب نوع مالیات الزامی است.';
+    }
+    if (!notificationType) {
+      errors.notificationType =
+        'انتخاب نوع ابلاغ (واقعی یا قانونی) الزامی است.';
+    }
+
+    const effectiveDocType: TaxDocumentType = isLegacyNonRegistrationDoc
+      ? (initialCase!.documentType as TaxDocumentType)
+      : ((documentType ||
+          activeConfig?.defaultDocumentType ||
+          REGISTRATION_DOCUMENT_TYPES[0]) as TaxDocumentType);
+
+    // Per-row validations (Row 2 specs + Uniqueness/Supplementary + Row financials)
+    const seenKeys = new Set<string>();
+    const rowFinancialMaps: Record<
+      string,
+      Partial<Record<FinancialFieldKey, number>>
+    > = {};
+
+    for (const row of rows) {
+      if (activeConfig?.periodType === 'seasonal') {
+        if (!row.season) {
+          errors[rowErrKey(row.rowId, 'season')] =
+            'انتخاب فصل برای این سطر الزامی است.';
+        } else {
+          const batchKey = `${row.season}:${row.isSupplementary ? 'supp' : 'prim'}`;
+          if (!row.isSupplementary && seenKeys.has(batchKey)) {
+            errors[rowErrKey(row.rowId, 'season')] =
+              'ثبت دو برگهٔ اصلی هم‌زمان برای یک فصل مجاز نیست.';
+          } else {
+            seenKeys.add(batchKey);
+          }
+        }
+      }
+
+      // Fiscal-year uniqueness & supplementary validation
+      if (
+        fiscalYear !== null &&
+        taxType &&
+        (!isSeasonalTax || row.season !== '') &&
+        !initialCase?.parentCaseId
+      ) {
+        const uniq = getRowUniquenessState(row);
+        if (uniq?.kind === 'duplicate_primary') {
+          errors[rowErrKey(row.rowId, 'uniqueness')] =
+            `برای سال مالی ${toPersianDigits(fiscalYear)} و «${formatTaxTypeLabel(taxType as TaxType, isSeasonalTax ? (row.season as TaxSeason) : undefined)}» قبلاً برگهٔ اصلی ثبت شده است؛ در صورت صدور برگه جدید، گزینه «برگ متمم» را فعال کنید.`;
+        } else if (uniq?.kind === 'missing_primary') {
+          errors[rowErrKey(row.rowId, 'uniqueness')] =
+            `برای ثبت برگ متمم، ابتدا باید برگهٔ اصلی همان سال مالی${isSeasonalTax ? ' و فصل' : ''} ثبت شده باشد.`;
+        }
+      }
+
+      if (!toEnglishDigits(row.documentNumber).trim()) {
+        errors[rowErrKey(row.rowId, 'documentNumber')] =
+          'وارد کردن شماره برگه الزامی است.';
+      }
+
+      const parsedIssue = parseJalaliString(row.issueDate);
+      if (!row.issueDate) {
+        errors[rowErrKey(row.rowId, 'issueDate')] =
+          'انتخاب تاریخ صدور الزامی است.';
+      } else if (!parsedIssue) {
+        errors[rowErrKey(row.rowId, 'issueDate')] = 'تاریخ صدور معتبر نیست.';
+      }
+
+      const notifErr = validateNotificationDateValue(
+        row.notificationDate,
+        row.issueDate,
+      );
+      if (notifErr) {
+        errors[rowErrKey(row.rowId, 'notificationDate')] = notifErr;
+      }
+
+      // Financial field validations
+      const parsedFinancialValues: Partial<Record<FinancialFieldKey, number>> =
+        {};
+      if (activeConfig && (initialCase || fiscalYear !== null)) {
+        if (isLegacySimpleDoc) {
+          if (effectiveDocType !== 'دعوت‌نامه ارائه مدارک') {
+            const val = parseGroupedNumber(row.legacyAmountInput);
+            if (val === undefined) {
+              errors[rowErrKey(row.rowId, 'legacyAmount')] =
+                'وارد کردن مبلغ برگه الزامی است.';
+            }
+          }
+        } else if (!isSeasonalTax || row.season !== '' || initialCase) {
+          for (const f of activeConfig.fields) {
+            const raw = row.fieldInputs[f.key];
+            const parsed = parseGroupedNumber(raw);
+            if (f.required && parsed === undefined) {
+              errors[rowErrKey(row.rowId, f.key)] =
+                `وارد کردن «${f.label}» الزامی است (در صورت نداشتن، عدد ۰ وارد کنید).`;
+            } else {
+              parsedFinancialValues[f.key] = parsed ?? f.defaultValue;
+            }
+          }
+        }
+      }
+      rowFinancialMaps[row.rowId] = parsedFinancialValues;
+    }
+
+    // Advanced start validation (Feature 4)
+    if (!initialCase && isAdvancedStart) {
+      if (!parseJalaliString(advancedActionDate)) {
+        errors.advancedActionDate =
+          'لطفاً تاریخ ثبت / ابلاغ مرحلهٔ فعلی پرونده را انتخاب کنید.';
+      }
+      if (!parseJalaliString(advancedDueDate)) {
+        errors.advancedDueDate =
+          'لطفاً تاریخ مهلت / سررسید فعلی پرونده را مشخص کنید.';
+      }
+      if (
+        selectedAdvancedMeta.needsRef &&
+        !toEnglishDigits(advancedRefNumber).trim()
+      ) {
+        errors.advancedRefNumber = `وارد کردن ${selectedAdvancedMeta.refLabel || 'شماره ابلاغ / رای'} الزامی است.`;
+      }
+      if (selectedAdvancedMeta.needsInviteFields) {
+        if (!parseJalaliString(advancedHearingDate)) {
+          errors.advancedHearingDate = 'انتخاب تاریخ رسیدگی جلسه الزامی است.';
+        }
+        if (!toEnglishDigits(advancedHearingTime).trim()) {
+          errors.advancedHearingTime = 'وارد کردن ساعت رسیدگی الزامی است.';
+        }
+      }
+      if (
+        selectedAdvancedMeta.needsExpertFields &&
+        !advancedExpertName.trim()
+      ) {
+        errors.advancedExpertName = 'وارد کردن نام کارشناس الزامی است.';
+      }
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      requestAnimationFrame(() => {
+        const firstErr = formRef.current?.querySelector(
+          '[data-field-error="true"]',
+        );
+        firstErr?.scrollIntoView({behavior: 'smooth', block: 'center'});
+      });
       return;
     }
 
-    if (isSeasonalTax && !season) {
-      setError('انتخاب فصل برای این نوع مالیات الزامی است.');
-      return;
-    }
-
-    if (!toEnglishDigits(documentNumber).trim()) {
-      setError('وارد کردن شماره برگه / ابلاغیه الزامی است.');
-      return;
-    }
-
-    const parsedIssue = parseJalaliString(issueDate);
-    if (!parsedIssue) {
-      setError('تاریخ صدور معتبر انتخاب نشده است.');
-      return;
-    }
-
-    const parsedNotification = parseJalaliString(notificationDate);
-    if (!parsedNotification) {
-      setError('تاریخ ابلاغ معتبر انتخاب نشده است.');
-      return;
-    }
-
-    const computedDue = computeDuePlus30Days(notificationDate);
-    const parsedDue = parseJalaliString(computedDue);
-    if (!parsedDue) {
-      setError('تاریخ آخرین مهلت اعتراض / اقدام معتبر نیست.');
-      return;
-    }
-
-    let parsedIncome: number | undefined;
-    let parsedIncentive: number | undefined;
-    let parsedAssessed: number | undefined;
-    let parsedPenalties: number | undefined;
-    let parsedExemption: number | undefined;
-    let parsedPaid: number | undefined;
-    let parsedReward: number | undefined;
-    let parsedTaxDebt: number;
-
-    if (isDetailedAssessmentDoc) {
-      parsedIncome = parseGroupedNumber(taxableIncomeInput);
-      if (parsedIncome === undefined) {
-        setError(
-          'وارد کردن مبلغ درآمد مشمول مالیات الزامی است (در صورت نداشتن، عدد ۰ وارد کنید).',
-        );
-        return;
-      }
-
-      parsedIncentive = parseGroupedNumber(article105IncentiveInput);
-      if (parsedIncentive === undefined) {
-        setError(
-          'وارد کردن مبلغ مشوق تبصره ۷ ماده ۱۰۵ قانون مالیات‌های مستقیم الزامی است (در صورت نداشتن، عدد ۰ وارد کنید).',
-        );
-        return;
-      }
-
-      parsedAssessed = parseGroupedNumber(assessedTaxInput);
-      if (parsedAssessed === undefined) {
-        setError(
-          'وارد کردن مبلغ مالیات متعلق الزامی است (در صورت نداشتن، عدد ۰ وارد کنید).',
-        );
-        return;
-      }
-
-      parsedPenalties = parseGroupedNumber(taxPenaltiesInput);
-      if (parsedPenalties === undefined) {
-        setError(
-          'وارد کردن مبلغ جرائم مالیاتی تا تاریخ صدور برگه تشخیص الزامی است (در صورت نداشتن، عدد ۰ وارد کنید).',
-        );
-        return;
-      }
-
-      parsedExemption = parseGroupedNumber(taxExemptionInput);
-      if (parsedExemption === undefined) {
-        setError(
-          'وارد کردن مبلغ بخشودگی مالیاتی الزامی است (در صورت نداشتن، عدد ۰ وارد کنید).',
-        );
-        return;
-      }
-
-      parsedPaid = parseGroupedNumber(paidTaxInput);
-      if (parsedPaid === undefined) {
-        setError(
-          'وارد کردن مبلغ مالیات پرداختی الزامی است (در صورت نداشتن، عدد ۰ وارد کنید).',
-        );
-        return;
-      }
-
-      parsedReward = parseGroupedNumber(goodComplianceRewardInput);
-      if (parsedReward === undefined) {
-        setError(
-          'وارد کردن مبلغ جوائز خوش حسابی الزامی است (در صورت نداشتن، عدد ۰ وارد کنید).',
-        );
-        return;
-      }
-
-      const debtVal = parseGroupedNumber(taxDebtInput);
-      if (debtVal === undefined) {
-        setError(
-          'وارد کردن مبلغ بدهی مالیاتی الزامی است (در صورت نداشتن، عدد ۰ وارد کنید).',
-        );
-        return;
-      }
-      parsedTaxDebt = debtVal;
-    } else if (documentType === 'برگ استرداد') {
-      const refundVal = parseGroupedNumber(taxDebtInput);
-      if (refundVal === undefined) {
-        setError('وارد کردن مبلغ استرداد الزامی است.');
-        return;
-      }
-      parsedTaxDebt = refundVal;
-    } else if (documentType === 'برگ اجرایی') {
-      const execVal = parseGroupedNumber(taxDebtInput);
-      if (execVal === undefined) {
-        setError('وارد کردن مبلغ بدهی برگه اجرایی الزامی است.');
-        return;
-      }
-      parsedTaxDebt = execVal;
-      parsedPenalties = parseGroupedNumber(taxPenaltiesInput);
-    } else {
-      // دعوت‌نامه ارائه مدارک
-      parsedTaxDebt = parseGroupedNumber(taxDebtInput) ?? 0;
-    }
-
+    setFieldErrors({});
     setSaving(true);
+
     try {
-      let attachmentMeta = existingAttachment;
-      if (selectedFile) {
-        const attachmentId = `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        await saveAttachmentBlob(attachmentId, selectedFile);
-        attachmentMeta = {
-          id: attachmentId,
-          fileName: selectedFile.name,
-          mimeType: fileMimeFallback(selectedFile),
-          size: selectedFile.size,
-          uploadedAt: new Date().toISOString(),
-        };
-      }
-
       const nowIso = new Date().toISOString();
-      const formatParsed = (p: {jy: number; jm: number; jd: number}) =>
-        `${p.jy}/${String(p.jm).padStart(2, '0')}/${String(p.jd).padStart(2, '0')}`;
+      const builtCases: TaxCase[] = [];
 
-      const defaultStatus =
-        documentType === 'برگ تشخیص'
-          ? 'برگ تشخیص اولیه'
-          : documentType === 'برگ قطعی'
-            ? 'برگ قطعی صادره'
-            : 'ثبت‌شده';
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        let attachmentMeta = row.existingAttachment;
+        if (row.selectedFile) {
+          const attachmentId = `att_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}`;
+          await saveAttachmentBlob(attachmentId, row.selectedFile);
+          attachmentMeta = {
+            id: attachmentId,
+            fileName: row.selectedFile.name,
+            mimeType: fileMimeFallback(row.selectedFile),
+            size: row.selectedFile.size,
+            uploadedAt: new Date().toISOString(),
+          };
+        }
 
-      const builtCase: TaxCase = {
-        id:
-          initialCase?.id ??
-          `case_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        businessId,
-        fiscalYear,
-        taxType,
-        season: isSeasonalTax ? season : undefined,
-        documentType,
-        documentNumber: toEnglishDigits(documentNumber).trim(),
-        issueDate: formatParsed(parsedIssue),
-        notificationDate: formatParsed(parsedNotification),
-        dueDate: formatParsed(parsedDue),
-        amountRials: parsedTaxDebt,
-        taxableIncomeRials: parsedIncome,
-        article105IncentiveRials: parsedIncentive,
-        assessedTaxRials: parsedAssessed,
-        taxPenaltiesRials: parsedPenalties,
-        taxExemptionRials: parsedExemption,
-        paidTaxRials: parsedPaid,
-        goodComplianceRewardRials: parsedReward,
-        taxDebtRials: parsedTaxDebt,
-        workflowStatus:
+        const computedDue =
+          !initialCase && isAdvancedStart && advancedDueDate
+            ? advancedDueDate
+            : computeDueDate(row.notificationDate, objectionDays) ||
+              initialCase?.dueDate ||
+              '';
+
+        const defaultStatus =
+          effectiveDocType === 'برگ مطالبه'
+            ? 'برگ مطالبه اولیه'
+            : effectiveDocType === 'برگ تشخیص'
+              ? 'برگ تشخیص اولیه'
+              : effectiveDocType === 'برگ قطعی'
+                ? 'برگ قطعی صادره'
+                : 'ثبت‌شده';
+
+        const parsedFinancialValues = rowFinancialMaps[row.rowId] ?? {};
+        const finalDebt = isLegacySimpleDoc
+          ? (parseGroupedNumber(row.legacyAmountInput) ?? 0)
+          : activeConfig!.calculateDebt(parsedFinancialValues).finalDebt;
+
+        const matchingPrimaryForRow = row.isSupplementary
+          ? (getRowPrimaryCases(row)[0] ??
+            builtCases.find(
+              (b) => !b.isSupplementary && (!isSeasonalTax || b.season === row.season),
+            ))
+          : undefined;
+
+        // Compute workflow stage/status/meta (Feature 4: advanced-start override)
+        let resolvedWorkflowStatus: TaxCaseWorkflowStatus =
           initialCase?.workflowStatus ??
           draftTemplate?.workflowStatus ??
-          defaultStatus,
-        article238ObjectionDate:
+          defaultStatus;
+        let resolvedWorkflowStage: WorkflowStageId | undefined =
+          initialCase?.workflowStage ??
+          draftTemplate?.workflowStage ??
+          (isAssessmentDocument(effectiveDocType)
+            ? 'initial_assessment'
+            : effectiveDocType === 'برگ قطعی'
+              ? 'finalized'
+              : undefined);
+        let resolvedParallelOrigin =
+          initialCase?.parallelOrigin ?? draftTemplate?.parallelOrigin;
+        let resolvedArt238Date =
           initialCase?.article238ObjectionDate ??
-          draftTemplate?.article238ObjectionDate,
-        boardObjectionDate:
-          initialCase?.boardObjectionDate ?? draftTemplate?.boardObjectionDate,
-        boardInviteNumber:
-          initialCase?.boardInviteNumber ?? draftTemplate?.boardInviteNumber,
-        boardInviteNotificationDate:
+          draftTemplate?.article238ObjectionDate;
+        let resolvedBoardObjDate =
+          initialCase?.boardObjectionDate ?? draftTemplate?.boardObjectionDate;
+        let resolvedBoardInviteNum =
+          initialCase?.boardInviteNumber ?? draftTemplate?.boardInviteNumber;
+        let resolvedBoardInviteDate =
           initialCase?.boardInviteNotificationDate ??
-          draftTemplate?.boardInviteNotificationDate,
-        boardHearingDate:
-          initialCase?.boardHearingDate ?? draftTemplate?.boardHearingDate,
-        boardHearingTime:
-          initialCase?.boardHearingTime ?? draftTemplate?.boardHearingTime,
-        expertOrderNumber:
-          initialCase?.expertOrderNumber ?? draftTemplate?.expertOrderNumber,
-        expertOrderDate:
-          initialCase?.expertOrderDate ?? draftTemplate?.expertOrderDate,
-        expertName: initialCase?.expertName ?? draftTemplate?.expertName,
-        boardVerdictNumber:
-          initialCase?.boardVerdictNumber ?? draftTemplate?.boardVerdictNumber,
-        boardVerdictDate:
-          initialCase?.boardVerdictDate ?? draftTemplate?.boardVerdictDate,
-        parentCaseId:
-          initialCase?.parentCaseId ?? draftTemplate?.parentCaseId,
-        previousAssessment,
-        notes: notes.trim(),
-        attachment: attachmentMeta,
-        stageAttachments:
-          initialCase?.stageAttachments ?? draftTemplate?.stageAttachments,
-        createdAt: initialCase?.createdAt ?? nowIso,
-        updatedAt: nowIso,
-      };
+          draftTemplate?.boardInviteNotificationDate;
+        let resolvedHearingDate =
+          initialCase?.boardHearingDate ?? draftTemplate?.boardHearingDate;
+        let resolvedHearingTime =
+          initialCase?.boardHearingTime ?? draftTemplate?.boardHearingTime;
+        let resolvedHearingLocation =
+          initialCase?.boardHearingLocation ??
+          draftTemplate?.boardHearingLocation;
+        let resolvedExpertNum =
+          initialCase?.expertOrderNumber ?? draftTemplate?.expertOrderNumber;
+        let resolvedExpertDate =
+          initialCase?.expertOrderDate ?? draftTemplate?.expertOrderDate;
+        let resolvedExpertName =
+          initialCase?.expertName ?? draftTemplate?.expertName;
+        let resolvedVerdictNum =
+          initialCase?.boardVerdictNumber ?? draftTemplate?.boardVerdictNumber;
+        let resolvedVerdictDate =
+          initialCase?.boardVerdictDate ?? draftTemplate?.boardVerdictDate;
+        let resolvedEvents: WorkflowEvent[] | undefined =
+          initialCase?.workflowEvents ?? draftTemplate?.workflowEvents;
+
+        if (!initialCase && isAdvancedStart) {
+          const cleanRef = toEnglishDigits(advancedRefNumber).trim();
+          resolvedWorkflowStage = selectedAdvancedMeta.stage;
+          if (selectedAdvancedMeta.stage === 'board_primary_verdict') {
+            resolvedWorkflowStatus =
+              advancedVerdictOutcome === 'adjust'
+                ? 'رای هیات بدوی - تعدیل برگ تشخیص'
+                : 'رای هیات بدوی - تایید عینی برگ تشخیص';
+          } else if (selectedAdvancedMeta.stage === 'board_parallel_objected') {
+            resolvedParallelOrigin = advancedParallelOrigin;
+            resolvedWorkflowStatus =
+              advancedParallelOrigin === 'divan'
+                ? 'رای دیوان عدالت - نقض و ارجاع به همعرض'
+                : 'رای شورای عالی - نقض و ارجاع به همعرض';
+          } else {
+            resolvedWorkflowStatus = selectedAdvancedMeta.status;
+          }
+
+          if (resolvedWorkflowStage === 'art238_objected') {
+            resolvedArt238Date = advancedActionDate;
+          } else if (resolvedWorkflowStage === 'art238_expert_order') {
+            resolvedExpertNum = cleanRef;
+            resolvedExpertDate = advancedActionDate;
+            resolvedExpertName = advancedExpertName.trim();
+          } else if (
+            resolvedWorkflowStage === 'board_primary_objected' ||
+            resolvedWorkflowStage === 'board_appeal_objected' ||
+            resolvedWorkflowStage === 'board_parallel_objected'
+          ) {
+            resolvedBoardObjDate = advancedActionDate;
+          } else if (
+            resolvedWorkflowStage === 'board_primary_invited' ||
+            resolvedWorkflowStage === 'board_appeal_invited'
+          ) {
+            resolvedBoardInviteNum = cleanRef;
+            resolvedBoardInviteDate = advancedActionDate;
+            resolvedHearingDate = advancedHearingDate;
+            resolvedHearingTime = toEnglishDigits(advancedHearingTime).trim();
+            resolvedHearingLocation =
+              advancedHearingLocation.trim() || undefined;
+          } else if (resolvedWorkflowStage === 'board_primary_expert_order') {
+            resolvedExpertNum = cleanRef;
+            resolvedExpertDate = advancedActionDate;
+            resolvedExpertName = advancedExpertName.trim();
+          } else if (resolvedWorkflowStage === 'board_primary_verdict') {
+            resolvedVerdictNum = cleanRef;
+            resolvedVerdictDate = advancedActionDate;
+          }
+
+          resolvedEvents = [
+            {
+              id: `evt_init_${Date.now()}_${i}`,
+              stageId: resolvedWorkflowStage,
+              title: `ثبت پرونده با وضعیت پیش‌رفته: ${resolvedWorkflowStatus}`,
+              authorityLabel: selectedAdvancedMeta.authorityLabel,
+              date: advancedActionDate,
+              referenceNumber: cleanRef || undefined,
+              hearingDate: selectedAdvancedMeta.needsInviteFields
+                ? advancedHearingDate
+                : undefined,
+              hearingTime: selectedAdvancedMeta.needsInviteFields
+                ? toEnglishDigits(advancedHearingTime).trim()
+                : undefined,
+              hearingLocation: selectedAdvancedMeta.needsInviteFields
+                ? advancedHearingLocation.trim() || undefined
+                : undefined,
+              expertName: selectedAdvancedMeta.needsExpertFields
+                ? advancedExpertName.trim()
+                : undefined,
+              notes: 'این پرونده از مرحلهٔ قبلاً پیش‌رفته در سامانه آغاز شده است.',
+              createdAt: nowIso,
+            },
+          ];
+        }
+
+        builtCases.push({
+          id:
+            initialCase?.id ??
+            `case_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}`,
+          businessId,
+          fiscalYear: fiscalYear!,
+          taxType: taxType as TaxType,
+          season:
+            activeConfig!.periodType === 'seasonal'
+              ? (row.season as TaxSeason)
+              : undefined,
+          documentType: effectiveDocType,
+          isSupplementary: row.isSupplementary || undefined,
+          supplementaryOfCaseId: row.isSupplementary
+            ? (matchingPrimaryForRow?.id ?? initialCase?.supplementaryOfCaseId)
+            : undefined,
+          documentNumber: toEnglishDigits(row.documentNumber).trim(),
+          issueDate: row.issueDate,
+          notificationDate: row.notificationDate,
+          notificationType: notificationType as NotificationType,
+          dueDate: computedDue,
+          amountRials: finalDebt,
+          taxableIncomeRials: isLegacySimpleDoc
+            ? initialCase?.taxableIncomeRials
+            : parsedFinancialValues.taxableIncomeRials,
+          article105IncentiveRials: isLegacySimpleDoc
+            ? initialCase?.article105IncentiveRials
+            : parsedFinancialValues.article105IncentiveRials,
+          assessedTaxRials: isLegacySimpleDoc
+            ? initialCase?.assessedTaxRials
+            : parsedFinancialValues.assessedTaxRials,
+          taxPenaltiesRials: isLegacySimpleDoc
+            ? parseGroupedNumber(row.fieldInputs.taxPenaltiesRials)
+            : parsedFinancialValues.taxPenaltiesRials,
+          taxExemptionRials: isLegacySimpleDoc
+            ? initialCase?.taxExemptionRials
+            : parsedFinancialValues.taxExemptionRials,
+          paidTaxRials: isLegacySimpleDoc
+            ? initialCase?.paidTaxRials
+            : parsedFinancialValues.paidTaxRials,
+          goodComplianceRewardRials: isLegacySimpleDoc
+            ? initialCase?.goodComplianceRewardRials
+            : parsedFinancialValues.goodComplianceRewardRials,
+          taxDebtRials: finalDebt,
+          workflowStatus: resolvedWorkflowStatus,
+          workflowStage: resolvedWorkflowStage,
+          parallelOrigin: resolvedParallelOrigin,
+          article238ObjectionDate: resolvedArt238Date,
+          boardObjectionDate: resolvedBoardObjDate,
+          boardInviteNumber: resolvedBoardInviteNum,
+          boardInviteNotificationDate: resolvedBoardInviteDate,
+          boardHearingDate: resolvedHearingDate,
+          boardHearingTime: resolvedHearingTime,
+          boardHearingLocation: resolvedHearingLocation,
+          expertOrderNumber: resolvedExpertNum,
+          expertOrderDate: resolvedExpertDate,
+          expertName: resolvedExpertName,
+          boardVerdictNumber: resolvedVerdictNum,
+          boardVerdictDate: resolvedVerdictDate,
+          workflowEvents: resolvedEvents,
+          parentCaseId:
+            initialCase?.parentCaseId ?? draftTemplate?.parentCaseId,
+          previousAssessment,
+          notes: row.notes.trim(),
+          attachment: attachmentMeta,
+          stageAttachments:
+            initialCase?.stageAttachments ?? draftTemplate?.stageAttachments,
+          createdAt: initialCase?.createdAt ?? nowIso,
+          updatedAt: nowIso,
+        });
+      }
+
+      // Link any supplementary row that appeared before its sibling primary row in the same batch
+      for (const item of builtCases) {
+        if (item.isSupplementary && !item.supplementaryOfCaseId) {
+          const sibling = builtCases.find(
+            (b) =>
+              !b.isSupplementary &&
+              (!isSeasonalTax || b.season === item.season),
+          );
+          if (sibling) {
+            item.supplementaryOfCaseId = sibling.id;
+          }
+        }
+      }
 
       hasCompletedSaveRef.current = false;
-      setPendingSaveCase(builtCase);
+      setPendingSavePayload(builtCases);
     } catch {
-      setError('ذخیره‌سازی فایل پیوست با خطا مواجه شد.');
+      setFieldErrors((prev) => ({
+        ...prev,
+        form: 'ذخیره‌سازی فایل پیوست با خطا مواجه شد.',
+      }));
     } finally {
       setSaving(false);
     }
   };
 
+  const primaryFields =
+    activeConfig?.fields.filter((f) => f.group === 'primary') ?? [];
+  const deductionFields =
+    activeConfig?.fields.filter((f) => f.group === 'deductions') ?? [];
+
+  const renderFieldError = (key: string) => {
+    const msg = fieldErrors[key];
+    if (!msg) return null;
+    return (
+      <p
+        data-field-error="true"
+        className="mt-1 flex items-start gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400"
+      >
+        <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+        <span>{msg}</span>
+      </p>
+    );
+  };
+
+  const renderSeasonalTableSection = () => (
+    <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+      <table className="w-full text-right border-collapse">
+        <thead>
+          <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 text-[11px] font-bold text-slate-700 dark:text-slate-300">
+            <th className="py-2 px-2.5 whitespace-nowrap min-w-[92px]">فصل</th>
+            {primaryFields.map((field) => (
+              <th
+                key={field.key}
+                className="py-2 px-2 min-w-[126px] leading-snug"
+              >
+                <span>{field.label}</span>{' '}
+                {field.required && <span className="text-rose-600">*</span>}
+              </th>
+            ))}
+            <th className="py-2 px-2 whitespace-nowrap min-w-[132px]">
+              کسورات (اختیاری)
+            </th>
+            <th className="py-2 px-2 whitespace-nowrap min-w-[148px] text-teal-800 dark:text-teal-300">
+              بدهی مالیاتی (خودکار)
+            </th>
+            <th className="py-2 px-2 whitespace-nowrap min-w-[130px]">
+              توضیحات (اختیاری)
+            </th>
+            <th className="py-2 px-2 whitespace-nowrap min-w-[118px]">
+              پیوست (اختیاری)
+            </th>
+            <th className="py-2 px-2 text-center whitespace-nowrap min-w-[92px]">
+              عملیات
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+          {rows.map((row, idx) => {
+            const debtCalculation = rowDebtMap[row.rowId] ?? {
+              grossLiability: 0,
+              totalDeductions: 0,
+              rawDebt: 0,
+              finalDebt: 0,
+              deductionsExceedDebt: false,
+            };
+            const rowHasSeason = row.season !== '';
+            const rowLocked = Boolean(lockedRowIds[row.rowId]);
+            const rowActivelyEditing = isEditing && !rowLocked;
+            const inputsDisabled = !rowActivelyEditing || !rowHasSeason;
+
+            return (
+              <React.Fragment key={`tbl-${row.rowId}`}>
+                <tr className="align-top bg-[#FAF4E6] dark:bg-[#0E1630] hover:bg-[#F4EAD5]/70 dark:hover:bg-[#111B3D]/50">
+                  {/* Season Label Cell */}
+                  <td className="py-2.5 px-2.5 whitespace-nowrap">
+                    {rowHasSeason ? (
+                      <div className="space-y-0.5">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#EDE0C6] dark:bg-[#111B3D] border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 px-2 py-1 text-[11px] font-extrabold text-[#1E3B2F] dark:text-[#90AEFF]">
+                          <span>فصل {row.season}</span>
+                          {row.isSupplementary && (
+                            <span className="text-[#1E3B2F]/80 dark:text-[#FF9240]">
+                              · متمم
+                            </span>
+                          )}
+                        </span>
+                        {row.documentNumber && (
+                          <div className="text-[10px] text-slate-500 font-mono-num">
+                            {toPersianDigits(row.documentNumber)}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 leading-snug">
+                        سطر {toPersianDigits(idx + 1)}
+                        <div className="text-[10px] font-normal">
+                          فصل را انتخاب کنید
+                        </div>
+                      </div>
+                    )}
+                  </td>
+
+                  {/* Primary Financial Columns */}
+                  {primaryFields.map((field) => {
+                    const errKey = rowErrKey(row.rowId, field.key);
+                    return (
+                      <td key={field.key} className="py-2 px-1.5">
+                        <FormattedNumberInput
+                          compact
+                          unitLabel=""
+                          value={row.fieldInputs[field.key]}
+                          onChange={(val) => {
+                            updateRow(row.rowId, (r) => ({
+                              ...r,
+                              fieldInputs: {
+                                ...r.fieldInputs,
+                                [field.key]: val,
+                              },
+                            }));
+                            clearFieldError(errKey);
+                          }}
+                          disabled={inputsDisabled}
+                          ariaLabel={`${field.label} - سطر ${toPersianDigits(idx + 1)}`}
+                          className={
+                            fieldErrors[errKey] ? 'border-rose-500' : ''
+                          }
+                        />
+                        {renderFieldError(errKey)}
+                      </td>
+                    );
+                  })}
+
+                  {/* Deductions Toggle Cell */}
+                  <td className="py-2 px-1.5">
+                    <button
+                      type="button"
+                      disabled={!rowHasSeason}
+                      onClick={() =>
+                        updateRow(row.rowId, (r) => ({
+                          ...r,
+                          deductionsOpen: !r.deductionsOpen,
+                        }))
+                      }
+                      aria-expanded={row.deductionsOpen}
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 disabled:opacity-55 px-2.5 py-1.5 min-h-[36px] flex items-center justify-between gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors"
+                    >
+                      <span className="truncate tabular-nums">
+                        {debtCalculation.totalDeductions > 0
+                          ? formatRials(debtCalculation.totalDeductions)
+                          : '۰ ریال (جزئیات)'}
+                      </span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 text-slate-500 shrink-0 transition-transform ${
+                          row.deductionsOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  </td>
+
+                  {/* Read-only Auto Tax Debt Cell */}
+                  <td className="py-2 px-1.5">
+                    <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/75 dark:bg-teal-950/35 px-2.5 py-1.5 min-h-[36px] flex items-center justify-between gap-1.5">
+                      <span className="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums truncate">
+                        {formatRials(debtCalculation.finalDebt)}
+                      </span>
+                      <Lock
+                        className="w-3 h-3 text-teal-700 dark:text-teal-400 shrink-0"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    {debtCalculation.deductionsExceedDebt && (
+                      <p className="mt-1 flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                        <AlertTriangle className="w-3 h-3 shrink-0" />
+                        <span>کسورات بیشتر از بدهی است</span>
+                      </p>
+                    )}
+                  </td>
+
+                  {/* Optional Notes Cell */}
+                  <td className="py-2 px-1.5">
+                    <input
+                      type="text"
+                      disabled={inputsDisabled}
+                      value={row.notes}
+                      onChange={(e) =>
+                        updateRow(row.rowId, (r) => ({
+                          ...r,
+                          notes: e.target.value,
+                        }))
+                      }
+                      placeholder="توضیحات..."
+                      aria-label={`توضیحات سطر ${toPersianDigits(idx + 1)}`}
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 min-h-[36px] text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:bg-slate-100 dark:disabled:bg-slate-900"
+                    />
+                  </td>
+
+                  {/* Optional Attachment Cell */}
+                  <td className="py-2 px-1.5">
+                    {row.selectedFile || row.existingAttachment ? (
+                      <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 px-2 py-1 min-h-[36px] flex items-center justify-between gap-1">
+                        <span className="text-[11px] font-semibold text-teal-900 dark:text-teal-200 truncate max-w-[70px]">
+                          {row.selectedFile
+                            ? row.selectedFile.name
+                            : row.existingAttachment?.fileName}
+                        </span>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {row.existingAttachment &&
+                            !row.selectedFile &&
+                            onPreviewAttachment && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onPreviewAttachment(row.existingAttachment!)
+                                }
+                                className="p-0.5 rounded text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/40"
+                                aria-label="مشاهده فایل پیوست"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          {rowActivelyEditing && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateRow(row.rowId, (r) => ({
+                                  ...r,
+                                  selectedFile: null,
+                                  existingAttachment: undefined,
+                                }))
+                              }
+                              className="p-0.5 rounded text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-950/40 shrink-0"
+                              aria-label="حذف فایل پیوست"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <label
+                        className={`w-full rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 px-2 py-1.5 min-h-[36px] flex items-center justify-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 ${
+                          !inputsDisabled
+                            ? 'cursor-pointer hover:border-teal-600'
+                            : 'opacity-55 cursor-not-allowed'
+                        }`}
+                      >
+                        <Upload className="w-3.5 h-3.5 shrink-0" />
+                        <span>انتخاب فایل</span>
+                        <input
+                          type="file"
+                          disabled={inputsDisabled}
+                          accept="image/*,.pdf,.doc,.docx"
+                          onChange={(e) => handleRowFileChange(row.rowId, e)}
+                          className="sr-only"
+                        />
+                      </label>
+                    )}
+                    {renderFieldError(rowErrKey(row.rowId, 'attachment'))}
+                  </td>
+
+                  {/* Row Actions: Edit / Lock + Delete / Clear */}
+                  <td className="py-2 px-1.5 whitespace-nowrap">
+                    <div className="flex items-center justify-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleRowEdit(row.rowId)}
+                        title={
+                          rowActivelyEditing
+                            ? 'تأیید و قفل موقت سطر'
+                            : 'ویرایش سطر'
+                        }
+                        aria-label={
+                          rowActivelyEditing
+                            ? `تأیید سطر ${toPersianDigits(idx + 1)}`
+                            : `ویرایش سطر ${toPersianDigits(idx + 1)}`
+                        }
+                        className={`inline-flex items-center justify-center rounded-lg border px-2 py-1.5 min-h-[36px] text-[11px] font-semibold transition-colors ${
+                          rowActivelyEditing
+                            ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 hover:bg-teal-100'
+                            : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-teal-600 hover:text-teal-700'
+                        }`}
+                      >
+                        {rowActivelyEditing ? (
+                          <Check className="w-3.5 h-3.5" />
+                        ) : (
+                          <Edit3 className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={
+                          initialCase
+                            ? Boolean(deleteBlockedReason) || !onDelete
+                            : !isEditing
+                        }
+                        onClick={() =>
+                          handleDeleteOrResetSeasonalRow(row.rowId)
+                        }
+                        title={
+                          initialCase && deleteBlockedReason
+                            ? deleteBlockedReason
+                            : !initialCase && rows.length === 1
+                              ? 'پاک کردن سطر'
+                              : 'حذف سطر'
+                        }
+                        aria-label={`حذف سطر ${toPersianDigits(idx + 1)}`}
+                        className="inline-flex items-center justify-center rounded-lg border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-950 px-2 py-1.5 min-h-[36px] text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+
+                {/* Expandable Inline Deductions Sub-row */}
+                {row.deductionsOpen && rowHasSeason && (
+                  <tr className="bg-slate-50/90 dark:bg-slate-950/60">
+                    <td
+                      colSpan={primaryFields.length + 6}
+                      className="px-3 py-2.5 border-t border-dashed border-slate-200 dark:border-slate-800"
+                    >
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 shrink-0">
+                          کسورات فصل {row.season} (در صورت وجود — پیش‌فرض صفر):
+                        </span>
+                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-w-[260px]">
+                          {deductionFields.map((field) => {
+                            const errKey = rowErrKey(row.rowId, field.key);
+                            return (
+                              <div key={field.key} className="min-w-0">
+                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                                  {field.label}
+                                </label>
+                                <FormattedNumberInput
+                                  compact
+                                  unitLabel="ریال"
+                                  value={row.fieldInputs[field.key]}
+                                  onChange={(val) => {
+                                    updateRow(row.rowId, (r) => ({
+                                      ...r,
+                                      fieldInputs: {
+                                        ...r.fieldInputs,
+                                        [field.key]: val === '' ? '0' : val,
+                                      },
+                                    }));
+                                    clearFieldError(errKey);
+                                  }}
+                                  disabled={inputsDisabled}
+                                  ariaLabel={`${field.label} - فصل ${row.season}`}
+                                />
+                                {renderFieldError(errKey)}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  const renderSingleRowFinancialSection = (row: CaseRowDraft) => {
+    const debtCalculation = rowDebtMap[row.rowId] ?? {
+      grossLiability: 0,
+      totalDeductions: 0,
+      rawDebt: 0,
+      finalDebt: 0,
+      deductionsExceedDebt: false,
+    };
+
+    return (
+      <div className="space-y-3">
+        {isLegacySimpleDoc ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                مبلغ برگه ({documentType}) (ریال){' '}
+                {documentType !== 'دعوت‌نامه ارائه مدارک' && (
+                  <span className="text-rose-600">*</span>
+                )}
+              </label>
+              <FormattedNumberInput
+                compact
+                value={row.legacyAmountInput}
+                onChange={(val) => {
+                  updateRow(row.rowId, (r) => ({
+                    ...r,
+                    legacyAmountInput: val,
+                  }));
+                  clearFieldError(rowErrKey(row.rowId, 'legacyAmount'));
+                }}
+                disabled={!isEditing}
+                ariaLabel="مبلغ برگه"
+              />
+              {renderFieldError(rowErrKey(row.rowId, 'legacyAmount'))}
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Config-Driven Primary Financial Fields */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
+              {primaryFields.map((field) => {
+                const errKey = rowErrKey(row.rowId, field.key);
+                return (
+                  <div key={field.key} className="min-w-0">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 leading-snug">
+                      {field.label}{' '}
+                      {field.required && (
+                        <span className="text-rose-600">*</span>
+                      )}
+                    </label>
+                    <FormattedNumberInput
+                      compact
+                      value={row.fieldInputs[field.key]}
+                      onChange={(val) => {
+                        updateRow(row.rowId, (r) => ({
+                          ...r,
+                          fieldInputs: {
+                            ...r.fieldInputs,
+                            [field.key]: val,
+                          },
+                        }));
+                        clearFieldError(errKey);
+                      }}
+                      disabled={!isEditing}
+                      ariaLabel={field.label}
+                      className={fieldErrors[errKey] ? 'border-rose-500' : ''}
+                    />
+                    {renderFieldError(errKey)}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Collapsible Deductions Accordion + Read-Only Debt Result */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+              <div className="lg:col-span-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateRow(row.rowId, (r) => ({
+                      ...r,
+                      deductionsOpen: !r.deductionsOpen,
+                    }))
+                  }
+                  aria-expanded={row.deductionsOpen}
+                  className="w-full px-3 py-2 flex items-center justify-between gap-2 text-right hover:bg-slate-100/70 dark:hover:bg-slate-900/60 transition-colors"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                      کسورات (در صورت وجود)
+                    </span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      اختیاری · پیش‌فرض صفر
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 tabular-nums">
+                      جمع: {formatRials(debtCalculation.totalDeductions)}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-slate-500 transition-transform ${
+                        row.deductionsOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </div>
+                </button>
+
+                {row.deductionsOpen && (
+                  <div className="px-3 pb-3 pt-2 border-t border-slate-200/70 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                    {deductionFields.map((field) => {
+                      const errKey = rowErrKey(row.rowId, field.key);
+                      return (
+                        <div key={field.key} className="min-w-0">
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            {field.label}
+                          </label>
+                          <FormattedNumberInput
+                            compact
+                            value={row.fieldInputs[field.key]}
+                            onChange={(val) => {
+                              updateRow(row.rowId, (r) => ({
+                                ...r,
+                                fieldInputs: {
+                                  ...r.fieldInputs,
+                                  [field.key]: val === '' ? '0' : val,
+                                },
+                              }));
+                              clearFieldError(errKey);
+                            }}
+                            disabled={!isEditing}
+                            ariaLabel={field.label}
+                          />
+                          {renderFieldError(errKey)}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="lg:col-span-4 rounded-xl border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 bg-[#EDE0C6]/75 dark:bg-[#111B3D] px-3 py-2 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-[#1E3B2F] dark:text-[#90AEFF]">
+                    بدهی مالیاتی (محاسبه خودکار)
+                  </span>
+                  <Lock
+                    className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-[#90AEFF] shrink-0"
+                    aria-hidden="true"
+                  />
+                </div>
+
+                <div className="rounded-lg bg-[#FAF4E6] dark:bg-[#090A10] border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/35 px-3 py-1.5 flex items-center justify-between gap-2">
+                  <span className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tabular-nums">
+                    {formatRials(debtCalculation.finalDebt)}
+                  </span>
+                  {debtCalculation.deductionsExceedDebt && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-400 shrink-0">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <span>کسورات بیشتر از بدهی است</span>
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-[10px] text-teal-900/80 dark:text-teal-400">
+                  فرمول: {activeConfig?.formulaDescription}
+                </p>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Optional Notes & File Attachment */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 items-stretch">
+          <div className="flex flex-col min-w-0">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              توضیحات{' '}
+              <span className="text-[11px] font-normal text-slate-400">
+                (اختیاری)
+              </span>
+            </label>
+            <textarea
+              rows={2}
+              disabled={!isEditing}
+              value={row.notes}
+              onChange={(e) =>
+                updateRow(row.rowId, (r) => ({...r, notes: e.target.value}))
+              }
+              placeholder="نام ممیز، شماره کلاسه یا توضیحات تکمیلی..."
+              className="w-full flex-1 min-h-[54px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:bg-slate-100 dark:disabled:bg-slate-900 resize-none"
+            />
+          </div>
+
+          <div className="flex flex-col min-w-0">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              تصویر یا فایل برگه{' '}
+              <span className="text-[11px] font-normal text-slate-400">
+                (اختیاری)
+              </span>
+            </label>
+
+            {row.selectedFile || row.existingAttachment ? (
+              <div className="flex-1 min-h-[54px] flex items-center justify-between gap-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 px-3 py-1.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Paperclip className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                      {row.selectedFile
+                        ? row.selectedFile.name
+                        : row.existingAttachment?.fileName}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-num">
+                      {toPersianDigits(
+                        (
+                          (row.selectedFile?.size ??
+                            row.existingAttachment?.size ??
+                            0) / 1024
+                        ).toFixed(1),
+                      )}{' '}
+                      کیلوبایت
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {row.existingAttachment &&
+                    !row.selectedFile &&
+                    onPreviewAttachment && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onPreviewAttachment(row.existingAttachment!)
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-900 border border-teal-200 dark:border-teal-800 px-2.5 py-1 text-[11px] font-semibold text-teal-700 dark:text-teal-400 hover:bg-teal-50"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>مشاهده</span>
+                      </button>
+                    )}
+                  {isEditing && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateRow(row.rowId, (r) => ({
+                          ...r,
+                          selectedFile: null,
+                          existingAttachment: undefined,
+                        }))
+                      }
+                      className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-950/40"
+                      aria-label="حذف فایل پیوست"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <label
+                className={`flex-1 min-h-[54px] flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 px-3 py-1.5 transition-colors ${
+                  isEditing
+                    ? 'cursor-pointer hover:border-teal-600'
+                    : 'opacity-70 cursor-not-allowed'
+                }`}
+              >
+                <Upload className="w-4 h-4 text-slate-400 shrink-0" />
+                <div className="text-right">
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    {isEditing
+                      ? 'انتخاب تصویر یا PDF (اختیاری)'
+                      : 'فایلی ضمیمه نشده'}
+                  </p>
+                  {isEditing && (
+                    <p className="text-[10px] text-slate-500">
+                      حداکثر ۱۵ مگابایت
+                    </p>
+                  )}
+                </div>
+                <input
+                  type="file"
+                  disabled={!isEditing}
+                  accept="image/*,.pdf,.doc,.docx"
+                  onChange={(e) => handleRowFileChange(row.rowId, e)}
+                  className="sr-only"
+                />
+              </label>
+            )}
+            {renderFieldError(rowErrKey(row.rowId, 'attachment'))}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div
-      className="fixed inset-0 z-50 w-screen h-dvh bg-slate-100/95 dark:bg-slate-950 flex flex-col overflow-hidden"
+      dir="rtl"
+      className="fixed inset-0 z-50 w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] flex flex-col overflow-hidden"
       role="dialog"
       aria-modal="true"
-      aria-label={initialCase ? 'پرونده مالیاتی' : 'ثبت پرونده مالیاتی جدید'}
+      aria-label={initialCase ? 'مدیریت پرونده مالیاتی' : 'ثبت پرونده مالیاتی جدید'}
     >
-      {/* Full-Width Ultra-Compact Header (44px) */}
-      <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 lg:px-6 h-11 flex items-center justify-between gap-3">
+      {/* Header */}
+      <header className="shrink-0 bg-[#FAF4E6] dark:bg-[#0E1630] border-b border-slate-200 dark:border-[#2F6BFF]/35 px-3 sm:px-5 h-11 flex items-center justify-between gap-3">
         <div className="w-full flex items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 flex items-center justify-center shrink-0">
-              <FileText className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+            <div className="w-7 h-7 rounded-lg bg-[#1E3B2F] dark:bg-[#2F6BFF]/25 border border-[#1E3B2F] dark:border-[#2F6BFF]/45 flex items-center justify-center shrink-0">
+              <FileText className="w-3.5 h-3.5 text-[#F4EAD5] dark:text-[#90AEFF]" />
             </div>
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0 min-w-0">
-              <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
+            <div className="flex flex-wrap items-baseline gap-x-2 min-w-0">
+              <h2 className="text-xs sm:text-sm font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] truncate">
                 {initialCase
-                  ? 'مدیریت پرونده و اوراق مالیاتی'
-                  : 'ثبت پرونده و اوراق مالیاتی جدید'}
+                  ? 'مشاهده و ویرایش پرونده مالیاتی'
+                  : 'ثبت پرونده مالیاتی جدید'}
               </h2>
               <span className="hidden sm:inline text-slate-300 dark:text-slate-700">
                 |
@@ -523,108 +1800,107 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     ? isEditing
                       ? 'در حال ویرایش'
                       : 'حالت مشاهده'
-                    : 'پرونده جدید'}
+                    : 'پرونده مستقل جدید'}
                 </span>
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            {isEditing && (
-              <span className="hidden md:inline-block text-[11px] text-slate-500 dark:text-slate-400">
-                تکمیل تمامی فیلدهای ستاره‌دار (<span className="text-rose-600">*</span>) الزامی است
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 h-7"
-              aria-label="بستن صفحه ثبت پرونده"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span>بستن</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 h-8 shrink-0"
+            aria-label="بستن صفحه ثبت پرونده"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>بستن</span>
+          </button>
         </div>
       </header>
 
-      {/* Single-Page Full-Width Cockpit Workspace (All fields visible without vertical scroll on desktop) */}
+      {/* Main Form Body - Full Viewport Width */}
       <form
+        ref={formRef}
         id="full-screen-tax-case-form"
         onSubmit={handleSubmit}
-        className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col"
+        noValidate
+        className="flex-1 overflow-y-auto overflow-x-hidden"
       >
         <div
-          className={`w-full flex-1 px-3 sm:px-5 lg:px-6 py-2 flex flex-col gap-2 ${
+          className={`w-full px-3 sm:px-5 py-2.5 space-y-2.5 ${
             !isEditing ? 'opacity-95' : ''
           }`}
         >
-          {error && (
-            <div className="shrink-0 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 px-3.5 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300">
-              {error}
+          {/* Independent Case Rule Hint */}
+          {!initialCase && (
+            <div className="rounded-xl border border-slate-200 dark:border-[#2F6BFF]/35 bg-[#FAF4E6]/90 dark:bg-[#0E1630] px-3 py-1.5 flex items-center gap-2 text-[11px] text-[#1E3B2F]/85 dark:text-slate-300">
+              <Info className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-[#90AEFF] shrink-0" />
+              <span>
+                هر برگ تشخیص یا برگ مطالبه به عنوان یک پروندهٔ مستقل ثبت می‌شود؛ مراحل بعدی (اعتراض، توافق، هیأت و برگ قطعی) در ادامه روی همین پرونده ثبت خواهند شد.
+              </span>
             </div>
           )}
 
+          {/* Preserved Previous Assessment Snapshot */}
           {previousAssessment && (
-            <div className="shrink-0 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/25 px-3 py-1.5 space-y-1">
+            <div className="rounded-xl border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 bg-[#EDE0C6] dark:bg-[#111B3D] px-3 py-1.5 space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
-                  <History className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
-                  <h3 className="text-[11px] font-extrabold text-slate-900 dark:text-white">
-                    ارقام حفظ‌شده برگ تشخیص قبلی (شماره:{' '}
+                  <History className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-[#90AEFF] shrink-0" />
+                  <h3 className="text-[11px] font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE]">
+                    ارقام حفظ‌شده برگه قبلی (شماره:{' '}
                     {previousAssessment.documentNumber
                       ? toPersianDigits(previousAssessment.documentNumber)
                       : '—'}
                     {' · '}صدور: {toPersianDigits(previousAssessment.issueDate)})
                   </h3>
                 </div>
-
                 {isEditing && !initialCase && (
                   <button
                     type="button"
                     onClick={() => {
-                      if (previousAssessment.taxableIncomeRials !== undefined) {
-                        setTaxableIncomeInput(
-                          String(previousAssessment.taxableIncomeRials),
-                        );
-                      }
-                      if (
-                        previousAssessment.article105IncentiveRials !== undefined
-                      ) {
-                        setArticle105IncentiveInput(
-                          String(previousAssessment.article105IncentiveRials),
-                        );
-                      }
-                      if (previousAssessment.assessedTaxRials !== undefined) {
-                        setAssessedTaxInput(
-                          String(previousAssessment.assessedTaxRials),
-                        );
-                      }
-                      if (previousAssessment.taxPenaltiesRials !== undefined) {
-                        setTaxPenaltiesInput(
-                          String(previousAssessment.taxPenaltiesRials),
-                        );
-                      }
-                      if (previousAssessment.taxExemptionRials !== undefined) {
-                        setTaxExemptionInput(
-                          String(previousAssessment.taxExemptionRials),
-                        );
-                      }
-                      if (previousAssessment.paidTaxRials !== undefined) {
-                        setPaidTaxInput(String(previousAssessment.paidTaxRials));
-                      }
-                      if (
-                        previousAssessment.goodComplianceRewardRials !==
-                        undefined
-                      ) {
-                        setGoodComplianceRewardInput(
-                          String(previousAssessment.goodComplianceRewardRials),
-                        );
-                      }
-                      if (previousAssessment.taxDebtRials !== undefined) {
-                        setTaxDebtManualOverride(false);
-                        setTaxDebtInput(String(previousAssessment.taxDebtRials));
-                      }
+                      const firstRow = rows[0];
+                      if (!firstRow) return;
+                      updateRow(firstRow.rowId, (r) => ({
+                        ...r,
+                        fieldInputs: {
+                          ...r.fieldInputs,
+                          taxableIncomeRials:
+                            previousAssessment.taxableIncomeRials !== undefined
+                              ? String(previousAssessment.taxableIncomeRials)
+                              : r.fieldInputs.taxableIncomeRials,
+                          article105IncentiveRials:
+                            previousAssessment.article105IncentiveRials !==
+                            undefined
+                              ? String(
+                                  previousAssessment.article105IncentiveRials,
+                                )
+                              : r.fieldInputs.article105IncentiveRials,
+                          assessedTaxRials:
+                            previousAssessment.assessedTaxRials !== undefined
+                              ? String(previousAssessment.assessedTaxRials)
+                              : r.fieldInputs.assessedTaxRials,
+                          taxPenaltiesRials:
+                            previousAssessment.taxPenaltiesRials !== undefined
+                              ? String(previousAssessment.taxPenaltiesRials)
+                              : r.fieldInputs.taxPenaltiesRials,
+                          taxExemptionRials:
+                            previousAssessment.taxExemptionRials !== undefined
+                              ? String(previousAssessment.taxExemptionRials)
+                              : r.fieldInputs.taxExemptionRials,
+                          paidTaxRials:
+                            previousAssessment.paidTaxRials !== undefined
+                              ? String(previousAssessment.paidTaxRials)
+                              : r.fieldInputs.paidTaxRials,
+                          goodComplianceRewardRials:
+                            previousAssessment.goodComplianceRewardRials !==
+                            undefined
+                              ? String(
+                                  previousAssessment.goodComplianceRewardRials,
+                                )
+                              : r.fieldInputs.goodComplianceRewardRials,
+                        },
+                      }));
                     }}
                     className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100/60"
                   >
@@ -633,67 +1909,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                   </button>
                 )}
               </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-x-2 gap-y-0.5 text-[10px]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-[10px]">
                 <div>
-                  <span className="text-slate-500 dark:text-slate-400">درآمد مشمول: </span>
-                  <span className="font-bold text-slate-900 dark:text-white tabular-nums">
-                    {previousAssessment.taxableIncomeRials !== undefined
-                      ? formatRials(previousAssessment.taxableIncomeRials)
-                      : '—'}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-slate-400">مشوق م ۱۰۵: </span>
-                  <span className="font-bold text-slate-900 dark:text-white tabular-nums">
-                    {previousAssessment.article105IncentiveRials !== undefined
-                      ? formatRials(previousAssessment.article105IncentiveRials)
-                      : '—'}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-slate-400">مالیات متعلق: </span>
-                  <span className="font-bold text-slate-900 dark:text-white tabular-nums">
-                    {previousAssessment.assessedTaxRials !== undefined
-                      ? formatRials(previousAssessment.assessedTaxRials)
-                      : '—'}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-slate-400">جرائم: </span>
-                  <span className="font-bold text-slate-900 dark:text-white tabular-nums">
-                    {previousAssessment.taxPenaltiesRials !== undefined
-                      ? formatRials(previousAssessment.taxPenaltiesRials)
-                      : '—'}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-slate-400">بخشودگی: </span>
-                  <span className="font-bold text-slate-900 dark:text-white tabular-nums">
-                    {previousAssessment.taxExemptionRials !== undefined
-                      ? formatRials(previousAssessment.taxExemptionRials)
-                      : '—'}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-slate-400">پرداختی: </span>
-                  <span className="font-bold text-slate-900 dark:text-white tabular-nums">
-                    {previousAssessment.paidTaxRials !== undefined
-                      ? formatRials(previousAssessment.paidTaxRials)
-                      : '—'}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-slate-400">جوائز: </span>
-                  <span className="font-bold text-slate-900 dark:text-white tabular-nums">
-                    {previousAssessment.goodComplianceRewardRials !== undefined
-                      ? formatRials(previousAssessment.goodComplianceRewardRials)
-                      : '—'}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-slate-400">بدهی قبلی: </span>
-                  <span className="font-extrabold text-amber-800 dark:text-amber-300 tabular-nums">
+                  <span className="text-slate-500">بدهی قبلی: </span>
+                  <span className="font-bold text-amber-800 dark:text-amber-300 tabular-nums">
                     {formatRials(
                       previousAssessment.taxDebtRials ??
                         previousAssessment.amountRials,
@@ -704,554 +1923,966 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
             </div>
           )}
 
-          {/* BAND 1: Unified Classification & Legal Dates in a Single 7-Column Row (~96px height) */}
-          <section className="shrink-0 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2.5 space-y-2 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <FolderOpen className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
-                <h3 className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                  ۱. مشخصات پایه، طبقه‌بندی پرونده و تاریخ‌های قانونی
-                </h3>
+          {/* Tax-Type Switch Confirmation Prompt */}
+          {pendingTaxTypeSwitch && (
+            <div className="rounded-xl border border-[#1E3B2F]/35 bg-[#EDE0C6] dark:border-[#2F6BFF]/55 dark:bg-[#111B3D] px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2 text-xs text-[#1E3B2F] dark:text-[#F6F4EE]">
+                <AlertTriangle className="w-4 h-4 text-[#1E3B2F] dark:text-[#FF9240] shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold">
+                    تغییر نوع مالیات به «{pendingTaxTypeSwitch}»
+                  </p>
+                  <p className="text-[11px] mt-0.5 text-[#1E3B2F]/80 dark:text-[#90AEFF]">
+                    {rows.length > 1
+                      ? 'نوع مالیات جدید سالانه است؛ سطرهای فصلی اضافی و انتخاب فصل پاک می‌شوند و اطلاعات سطر اول بدون تغییر حفظ می‌گردد. ادامه می‌دهید؟'
+                      : 'فیلد «فصل» در نوع مالیات جدید وجود ندارد و مقدار انتخاب‌شدهٔ آن پاک می‌شود؛ سایر فیلدهای مشترک بدون تغییر حفظ می‌شوند. ادامه می‌دهید؟'}
+                  </p>
+                </div>
               </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                {isSeasonalTax && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                      انتخاب فصل <span className="text-rose-600">*</span>:
-                    </span>
-                    <div className="grid grid-cols-4 gap-1">
-                      {TAX_SEASONS.map((s) => {
-                        const active = season === s;
-                        return (
-                          <button
-                            key={s}
-                            type="button"
-                            disabled={!isEditing}
-                            onClick={() => setSeason(s)}
-                            className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
-                              active
-                                ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300'
-                                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:border-slate-300'
-                            } disabled:opacity-75`}
-                          >
-                            {s}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-                <span className="hidden sm:inline text-[10px] font-semibold text-teal-700 dark:text-teal-400">
-                  مهلت خودکار: ۳۰ روز پس از تاریخ ابلاغ
-                </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => applyTaxTypeSwitch(pendingTaxTypeSwitch)}
+                  className="rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] px-3 py-1.5 text-xs font-bold shadow-sm"
+                >
+                  تأیید و تغییر نوع
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingTaxTypeSwitch(null)}
+                  className="rounded-lg border border-slate-300 dark:border-[#2F6BFF]/40 bg-[#FAF4E6] dark:bg-[#090A10] px-3 py-1.5 text-xs font-semibold text-[#1E3B2F] dark:text-[#F6F4EE]"
+                >
+                  انصراف
+                </button>
               </div>
             </div>
+          )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2">
+          {/* ==================== SECTION 1: مشخصات برگه ==================== */}
+          <section className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 p-3 sm:p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-[#2F6BFF]/25">
+              <div className="flex items-center gap-2">
+                <FolderOpen className="w-4 h-4 text-[#1E3B2F] dark:text-[#2F6BFF] shrink-0" />
+                <h3 className="text-xs sm:text-sm font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE]">
+                  بخش ۱: مشخصات برگه
+                </h3>
+              </div>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                فیلدهای ستاره‌دار (<span className="text-rose-600">*</span>) اجباری هستند
+              </span>
+            </div>
+
+            {/* Row 1: ۱) سال مالی | ۲) نوع مالیات | ۳) نوع برگه (خودکار و قفل) | ۴) نوع ابلاغ */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
+              {/* 1) Fiscal Year */}
               <div
                 className={`min-w-0 ${!isEditing ? 'pointer-events-none opacity-80' : ''}`}
               >
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1 truncate">
-                  انتخاب سال مالی <span className="text-rose-600">*</span>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  ۱) سال مالی <span className="text-rose-600">*</span>
                 </label>
                 <FiscalYearCombobox
                   compact
                   value={fiscalYear}
-                  onChange={(yr) => setFiscalYear(yr)}
+                  placeholder="انتخاب سال مالی..."
+                  onChange={(yr) => {
+                    setFiscalYear(yr);
+                    clearFieldError('fiscalYear');
+                  }}
                 />
+                {renderFieldError('fiscalYear')}
               </div>
 
+              {/* 2) Tax Type */}
               <div className="min-w-0">
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1 truncate">
-                  نوع مالیات <span className="text-rose-600">*</span>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  ۲) نوع مالیات <span className="text-rose-600">*</span>
                 </label>
                 <select
                   disabled={!isEditing}
                   value={taxType}
-                  onChange={(e) => setTaxType(e.target.value as TaxType)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:bg-slate-100 dark:disabled:bg-slate-900 min-h-[36px]"
+                  onChange={(e) => handleTaxTypeSelect(e.target.value)}
+                  className={`w-full rounded-xl border bg-white dark:bg-slate-950 px-3 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:bg-slate-100 dark:disabled:bg-slate-900 min-h-[36px] ${
+                    fieldErrors.taxType
+                      ? 'border-rose-500'
+                      : 'border-slate-300 dark:border-slate-700'
+                  }`}
                 >
+                  <option value="">انتخاب نوع مالیات...</option>
                   {TAX_TYPES.map((t) => (
                     <option key={t} value={t}>
                       {t}
                     </option>
                   ))}
                 </select>
+                {renderFieldError('taxType')}
               </div>
 
+              {/* 3) Document Type (Auto-assigned & Locked by Tax Type; legacy preserved) */}
               <div className="min-w-0">
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1 truncate">
-                  نوع اوراق مالیاتی <span className="text-rose-600">*</span>
-                </label>
-                <select
-                  disabled={!isEditing}
-                  value={documentType}
-                  onChange={(e) =>
-                    setDocumentType(e.target.value as TaxDocumentType)
-                  }
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:bg-slate-100 dark:disabled:bg-slate-900 min-h-[36px]"
-                >
-                  {TAX_DOCUMENT_TYPES.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="min-w-0">
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1 truncate">
-                  شماره برگه / ابلاغیه <span className="text-rose-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  disabled={!isEditing}
-                  value={documentNumber}
-                  onChange={(e) => setDocumentNumber(e.target.value)}
-                  placeholder="1405-98241"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-white font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:bg-slate-100 dark:disabled:bg-slate-900 min-h-[36px]"
-                />
-              </div>
-
-              <div
-                className={`min-w-0 ${!isEditing ? 'pointer-events-none opacity-80' : ''}`}
-              >
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1 truncate">
-                  تاریخ صدور <span className="text-rose-600">*</span>
-                </label>
-                <JalaliDatePicker
-                  compact
-                  value={issueDate}
-                  onChange={setIssueDate}
-                  ariaLabel="انتخاب تاریخ صدور شمسی"
-                />
-              </div>
-
-              <div
-                className={`min-w-0 ${!isEditing ? 'pointer-events-none opacity-80' : ''}`}
-              >
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1 truncate">
-                  تاریخ ابلاغ <span className="text-rose-600">*</span>
-                </label>
-                <JalaliDatePicker
-                  compact
-                  popoverAlign="left"
-                  value={notificationDate}
-                  onChange={handleNotificationDateChange}
-                  ariaLabel="انتخاب تاریخ ابلاغ شمسی"
-                />
-              </div>
-
-              <div className="min-w-0">
-                <label
-                  title="آخرین مهلت اعتراض / اقدام"
-                  className="block text-[11px] font-semibold text-teal-800 dark:text-teal-300 mb-1 truncate"
-                >
-                  آخرین مهلت اعتراض / اقدام <span className="text-rose-600">*</span>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  ۳) نوع برگه <span className="text-rose-600">*</span>
                 </label>
                 <div
-                  aria-label="آخرین مهلت اعتراض یا اقدام محاسبه شده"
-                  className="w-full rounded-xl border border-teal-300 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/35 px-2.5 py-1.5 min-h-[36px] flex items-center justify-between gap-1.5"
+                  aria-label="نوع برگه خودکار و غیرقابل ویرایش"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900/90 px-3 py-1.5 min-h-[36px] flex items-center justify-between gap-2"
                 >
-                  <span className="font-mono-num text-xs sm:text-sm font-extrabold text-teal-950 dark:text-teal-200 tabular-nums truncate">
-                    {toPersianDigits(dueDate)}
+                  <span
+                    className={`text-xs sm:text-sm font-semibold truncate ${
+                      documentType
+                        ? 'text-slate-900 dark:text-white'
+                        : 'text-slate-400 dark:text-slate-500 font-normal'
+                    }`}
+                  >
+                    {documentType
+                      ? !isSeasonalTax && rows[0]?.isSupplementary
+                        ? `${documentType} متمم`
+                        : isSeasonalTax &&
+                            rows.length > 0 &&
+                            rows.every((r) => r.isSupplementary)
+                          ? `${documentType} متمم`
+                          : documentType
+                      : 'تعیین خودکار پس از انتخاب نوع مالیات'}
                   </span>
-                  <span className="hidden xl:inline text-[10px] font-bold text-teal-700 dark:text-teal-400 shrink-0">
-                    ۳۰ روزه
-                  </span>
+                  <Lock
+                    className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0"
+                    aria-hidden="true"
+                  />
                 </div>
+                {!isSeasonalTax &&
+                  !isLegacySimpleDoc &&
+                  documentType &&
+                  rows[0] &&
+                  !initialCase?.parentCaseId && (
+                    <label className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        disabled={!isEditing}
+                        checked={rows[0].isSupplementary}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          updateRow(rows[0].rowId, (r) => ({
+                            ...r,
+                            isSupplementary: checked,
+                          }));
+                          clearFieldError(
+                            rowErrKey(rows[0].rowId, 'uniqueness'),
+                          );
+                        }}
+                        className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                      />
+                      <span>ثبت به‌عنوان برگ متمم</span>
+                    </label>
+                  )}
+                {isLegacyNonRegistrationDoc && (
+                  <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                    نوع برگهٔ پروندهٔ قدیمی حفظ شده است.
+                  </p>
+                )}
               </div>
+
+              {/* 4) Notification Type (Moved to Row 1) */}
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  ۴) نوع ابلاغ <span className="text-rose-600">*</span>
+                </label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {NOTIFICATION_TYPES.map((nt) => {
+                    const active = notificationType === nt;
+                    return (
+                      <button
+                        key={nt}
+                        type="button"
+                        disabled={!isEditing}
+                        onClick={() => {
+                          setNotificationType(nt);
+                          clearFieldError('notificationType');
+                        }}
+                        className={`rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors min-h-[36px] ${
+                          active
+                            ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
+                            : fieldErrors.notificationType
+                              ? 'border-rose-400 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300'
+                              : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:border-slate-400'
+                        } disabled:opacity-75`}
+                      >
+                        ابلاغ {nt}
+                      </button>
+                    );
+                  })}
+                </div>
+                {renderFieldError('notificationType')}
+                {notificationType === 'قانونی' && (
+                  <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>آثار ابلاغ قانونی بر مهلت و قطعیت را بررسی کنید</span>
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Row 2 Header & Items */}
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+              {isSeasonalTax && !initialCase && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
+                    <span>سطرهای فصلی برگه</span>
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      ({toPersianDigits(rows.length)} سطر فصلی)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!isEditing || rows.length >= TAX_SEASONS.length * 2}
+                    onClick={handleAddSeasonalRow}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-teal-600 dark:border-teal-500 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-950/70 disabled:opacity-45 disabled:cursor-not-allowed px-3 py-1 text-xs font-semibold text-teal-800 dark:text-teal-300 transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>افزودن سطر فصل</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Shared Desktop Column Labels for seasonal layout */}
+              {isSeasonalTax && (
+                <div className="hidden lg:grid lg:grid-cols-12 gap-2.5 px-2.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  <div className="lg:col-span-2">
+                    فصل <span className="text-rose-600">*</span>
+                  </div>
+                  <div className="lg:col-span-3">
+                    شماره برگه <span className="text-rose-600">*</span>
+                  </div>
+                  <div className="lg:col-span-2">
+                    تاریخ صدور <span className="text-rose-600">*</span>
+                  </div>
+                  <div className="lg:col-span-2">
+                    تاریخ ابلاغ <span className="text-rose-600">*</span>
+                  </div>
+                  <div className="lg:col-span-2">
+                    مهلت اعتراض ({toPersianDigits(objectionDays)} روزه)
+                  </div>
+                  <div className="lg:col-span-1 text-center">عملیات</div>
+                </div>
+              )}
+
+              {/* Row 2 Items */}
+              <div className="space-y-2">
+                {rows.map((row, idx) => {
+                  const rowDue =
+                    computeDueDate(row.notificationDate, objectionDays) ||
+                    (initialCase && idx === 0 ? initialCase.dueDate : '');
+                  const isDupDoc = getRowDuplicateDocWarning(row);
+                  const seasonErrKey = rowErrKey(row.rowId, 'season');
+                  const docNumErrKey = rowErrKey(row.rowId, 'documentNumber');
+                  const issueErrKey = rowErrKey(row.rowId, 'issueDate');
+                  const notifErrKey = rowErrKey(row.rowId, 'notificationDate');
+                  const showPerRowLabels = !isSeasonalTax;
+                  const rowLocked = Boolean(lockedRowIds[row.rowId]);
+                  const rowActivelyEditing = isEditing && !rowLocked;
+
+                  return (
+                    <div
+                      key={row.rowId}
+                      className={
+                        isSeasonalTax
+                          ? 'rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-2.5'
+                          : ''
+                      }
+                    >
+                      <div
+                        className={`grid grid-cols-1 md:grid-cols-2 ${
+                          isSeasonalTax ? 'lg:grid-cols-12' : 'lg:grid-cols-4'
+                        } gap-2.5 items-start`}
+                      >
+                        {/* Season Dropdown Column (ONLY when seasonal tax type is active) */}
+                        {isSeasonalTax && (
+                          <div className="min-w-0 lg:col-span-2">
+                            <label
+                              className={`${showPerRowLabels ? 'block' : 'block lg:hidden'} text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1`}
+                            >
+                              فصل{' '}
+                              {!initialCase && rows.length > 1
+                                ? `(سطر ${toPersianDigits(idx + 1)})`
+                                : ''}{' '}
+                              <span className="text-rose-600">*</span>
+                            </label>
+                            <select
+                              disabled={!rowActivelyEditing}
+                              value={row.season}
+                              onChange={(e) => {
+                                const nextSeason = e.target.value as
+                                  | TaxSeason
+                                  | '';
+                                updateRow(row.rowId, (r) => ({
+                                  ...r,
+                                  season: nextSeason,
+                                }));
+                                clearFieldError(seasonErrKey);
+                              }}
+                              aria-label={`فصل سطر ${toPersianDigits(idx + 1)}`}
+                              className={`w-full rounded-xl border bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:bg-slate-100 dark:disabled:bg-slate-900 min-h-[36px] ${
+                                fieldErrors[seasonErrKey]
+                                  ? 'border-rose-500'
+                                  : 'border-slate-300 dark:border-slate-700'
+                              }`}
+                            >
+                              <option value="">انتخاب فصل...</option>
+                              {TAX_SEASONS.map((s) => {
+                                const usedByOther = rows.some(
+                                  (other) =>
+                                    other.rowId !== row.rowId &&
+                                    other.season === s &&
+                                    other.isSupplementary ===
+                                      row.isSupplementary,
+                                );
+                                return (
+                                  <option
+                                    key={s}
+                                    value={s}
+                                    disabled={usedByOther}
+                                  >
+                                    {usedByOther
+                                      ? `${s} (انتخاب‌شده)`
+                                      : s}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                            {!initialCase?.parentCaseId && (
+                              <label className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                                <input
+                                  type="checkbox"
+                                  disabled={!rowActivelyEditing}
+                                  checked={row.isSupplementary}
+                                  onChange={(e) => {
+                                    const checked = e.target.checked;
+                                    updateRow(row.rowId, (r) => ({
+                                      ...r,
+                                      isSupplementary: checked,
+                                    }));
+                                    clearFieldError(
+                                      rowErrKey(row.rowId, 'uniqueness'),
+                                    );
+                                    clearFieldError(seasonErrKey);
+                                  }}
+                                  className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                                />
+                                <span>برگ متمم</span>
+                              </label>
+                            )}
+                            {renderFieldError(seasonErrKey)}
+                          </div>
+                        )}
+
+                        {/* Document Number */}
+                        <div
+                          className={`min-w-0 ${isSeasonalTax ? 'lg:col-span-3' : ''}`}
+                        >
+                          <label
+                            className={`${showPerRowLabels ? 'block' : 'block lg:hidden'} text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1`}
+                          >
+                            شماره برگه <span className="text-rose-600">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            dir="ltr"
+                            disabled={!rowActivelyEditing}
+                            value={row.documentNumber}
+                            onChange={(e) => {
+                              updateRow(row.rowId, (r) => ({
+                                ...r,
+                                documentNumber: e.target.value,
+                              }));
+                              clearFieldError(docNumErrKey);
+                            }}
+                            placeholder="1405-98241"
+                            className={`w-full rounded-xl border bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-white font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:bg-slate-100 dark:disabled:bg-slate-900 min-h-[36px] ${
+                              fieldErrors[docNumErrKey]
+                                ? 'border-rose-500'
+                                : isDupDoc
+                                  ? 'border-amber-500'
+                                  : 'border-slate-300 dark:border-slate-700'
+                            }`}
+                          />
+                          {renderFieldError(docNumErrKey)}
+                          {isDupDoc && (
+                            <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                              <span>
+                                هشدار: این شماره برگه تکراری است (ذخیره همچنان مجاز است).
+                              </span>
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Issue Date */}
+                        <div
+                          className={`min-w-0 ${isSeasonalTax ? 'lg:col-span-2' : ''} ${!rowActivelyEditing ? 'pointer-events-none opacity-80' : ''}`}
+                        >
+                          <label
+                            className={`${showPerRowLabels ? 'block' : 'block lg:hidden'} text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1`}
+                          >
+                            تاریخ صدور <span className="text-rose-600">*</span>
+                          </label>
+                          <JalaliDatePicker
+                            compact
+                            value={row.issueDate}
+                            placeholder="تاریخ صدور..."
+                            onChange={(nextIssue) => {
+                              updateRow(row.rowId, (r) => ({
+                                ...r,
+                                issueDate: nextIssue,
+                              }));
+                              clearFieldError(issueErrKey);
+                              if (row.notificationDate) {
+                                const err = validateNotificationDateValue(
+                                  row.notificationDate,
+                                  nextIssue,
+                                );
+                                setFieldErrors((prev) => {
+                                  const next = {...prev};
+                                  if (err) next[notifErrKey] = err;
+                                  else delete next[notifErrKey];
+                                  return next;
+                                });
+                              }
+                            }}
+                            ariaLabel="انتخاب تاریخ صدور شمسی"
+                          />
+                          {renderFieldError(issueErrKey)}
+                        </div>
+
+                        {/* Notification Date */}
+                        <div
+                          className={`min-w-0 ${isSeasonalTax ? 'lg:col-span-2' : ''} ${!rowActivelyEditing ? 'pointer-events-none opacity-80' : ''}`}
+                        >
+                          <label
+                            className={`${showPerRowLabels ? 'block' : 'block lg:hidden'} text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1`}
+                          >
+                            تاریخ ابلاغ <span className="text-rose-600">*</span>
+                          </label>
+                          <JalaliDatePicker
+                            compact
+                            value={row.notificationDate}
+                            placeholder="تاریخ ابلاغ..."
+                            onChange={(nextNotif) => {
+                              updateRow(row.rowId, (r) => ({
+                                ...r,
+                                notificationDate: nextNotif,
+                              }));
+                              const err = validateNotificationDateValue(
+                                nextNotif,
+                                row.issueDate,
+                              );
+                              setFieldErrors((prev) => {
+                                const next = {...prev};
+                                if (err) next[notifErrKey] = err;
+                                else delete next[notifErrKey];
+                                return next;
+                              });
+                            }}
+                            ariaLabel="انتخاب تاریخ ابلاغ شمسی"
+                          />
+                          {renderFieldError(notifErrKey)}
+                        </div>
+
+                        {/* Read-only Calculated Objection Deadline */}
+                        <div
+                          className={`min-w-0 ${isSeasonalTax ? 'lg:col-span-2' : ''}`}
+                        >
+                          <label
+                            className={`${showPerRowLabels ? 'block' : 'block lg:hidden'} text-xs font-semibold text-teal-800 dark:text-teal-300 mb-1`}
+                          >
+                            مهلت اعتراض ({toPersianDigits(objectionDays)} روزه)
+                          </label>
+                          <div
+                            aria-label="مهلت اعتراض فقط خواندنی"
+                            className="w-full rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/35 px-2.5 py-1.5 min-h-[36px] flex items-center justify-between gap-2"
+                          >
+                            <span className="font-mono-num text-xs sm:text-sm font-extrabold text-teal-950 dark:text-teal-200 tabular-nums truncate">
+                              {rowDue
+                                ? toPersianDigits(rowDue)
+                                : 'پس از تاریخ ابلاغ'}
+                            </span>
+                            <Lock
+                              className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0"
+                              aria-hidden="true"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Row-level Edit / Delete Controls for Seasonal Rows */}
+                        {isSeasonalTax && (
+                          <div className="min-w-0 lg:col-span-1 flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleRowEdit(row.rowId)}
+                              title={
+                                rowActivelyEditing
+                                  ? 'تأیید و قفل موقت سطر'
+                                  : 'ویرایش سطر'
+                              }
+                              aria-label={
+                                rowActivelyEditing
+                                  ? `تأیید سطر ${toPersianDigits(idx + 1)}`
+                                  : `ویرایش سطر ${toPersianDigits(idx + 1)}`
+                              }
+                              className={`inline-flex items-center justify-center rounded-xl border px-2 py-1.5 min-h-[36px] text-xs font-semibold transition-colors ${
+                                rowActivelyEditing
+                                  ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 hover:bg-teal-100'
+                                  : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-teal-600 hover:text-teal-700'
+                              }`}
+                            >
+                              {rowActivelyEditing ? (
+                                <Check className="w-3.5 h-3.5" />
+                              ) : (
+                                <Edit3 className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                initialCase
+                                  ? Boolean(deleteBlockedReason) || !onDelete
+                                  : !isEditing
+                              }
+                              onClick={() =>
+                                handleDeleteOrResetSeasonalRow(row.rowId)
+                              }
+                              title={
+                                initialCase && deleteBlockedReason
+                                  ? deleteBlockedReason
+                                  : !initialCase && rows.length === 1
+                                    ? 'پاک کردن سطر'
+                                    : 'حذف سطر'
+                              }
+                              aria-label={`حذف سطر ${toPersianDigits(idx + 1)}`}
+                              className="inline-flex items-center justify-center rounded-xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900 px-2 py-1.5 min-h-[36px] text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Uniqueness & Supplementary Live Feedback Per Row */}
+                      {(() => {
+                        const uniq = getRowUniquenessState(row);
+                        const uniqErrKey = rowErrKey(row.rowId, 'uniqueness');
+                        if (!uniq && !fieldErrors[uniqErrKey]) return null;
+
+                        if (uniq?.kind === 'duplicate_primary') {
+                          return (
+                            <div
+                              data-field-error="true"
+                              className="mt-2 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800 dark:text-rose-200"
+                            >
+                              <div className="flex items-start gap-1.5">
+                                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                                <span>
+                                  برای سال مالی {toPersianDigits(fiscalYear!)} و «
+                                  {formatTaxTypeLabel(
+                                    taxType as TaxType,
+                                    isSeasonalTax
+                                      ? (row.season as TaxSeason)
+                                      : undefined,
+                                  )}
+                                  » قبلاً برگهٔ اصلی ثبت شده است (شماره{' '}
+                                  <span className="font-mono-num font-bold">
+                                    {uniq.primaryCase.documentNumber
+                                      ? toPersianDigits(
+                                          uniq.primaryCase.documentNumber,
+                                        )
+                                      : '—'}
+                                  </span>
+                                  ) و ثبت مجدد برگهٔ اصلی مجاز نیست.
+                                </span>
+                              </div>
+                              {isEditing && !initialCase?.parentCaseId && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    updateRow(row.rowId, (r) => ({
+                                      ...r,
+                                      isSupplementary: true,
+                                    }));
+                                    clearFieldError(uniqErrKey);
+                                  }}
+                                  className="rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] px-2.5 py-1 text-[11px] font-bold shrink-0"
+                                >
+                                  تبدیل به برگ متمم
+                                </button>
+                              )}
+                            </div>
+                          );
+                        }
+
+                        if (uniq?.kind === 'missing_primary') {
+                          return (
+                            <div
+                              data-field-error="true"
+                              className="mt-2 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800 dark:text-rose-200"
+                            >
+                              <div className="flex items-start gap-1.5">
+                                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                                <span>
+                                  برای ثبت برگ متمم، ابتدا باید برگهٔ اصلی همین
+                                  سال مالی{isSeasonalTax ? ' و فصل' : ''} ثبت شده
+                                  باشد.
+                                </span>
+                              </div>
+                              {isEditing && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    updateRow(row.rowId, (r) => ({
+                                      ...r,
+                                      isSupplementary: false,
+                                    }));
+                                    clearFieldError(uniqErrKey);
+                                  }}
+                                  className="rounded-lg border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300 shrink-0"
+                                >
+                                  تغییر به برگه اصلی
+                                </button>
+                              )}
+                            </div>
+                          );
+                        }
+
+                        if (uniq?.kind === 'linked_primary') {
+                          return (
+                            <div className="mt-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 px-3 py-1.5 flex items-center gap-1.5 text-[11px] font-medium text-teal-800 dark:text-teal-300">
+                              <Info className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                این برگه به‌عنوان <strong>متمم</strong> به برگهٔ
+                                اصلی شماره{' '}
+                                <span className="font-mono-num font-bold">
+                                  {uniq.primaryCase.documentNumber
+                                    ? toPersianDigits(
+                                        uniq.primaryCase.documentNumber,
+                                      )
+                                    : '—'}
+                                </span>{' '}
+                                متصل می‌شود.
+                              </span>
+                            </div>
+                          );
+                        }
+
+                        return renderFieldError(uniqErrKey);
+                      })()}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Feature 4: Optional "این پرونده قبلاً پیش رفته است" (start from a real-world stage) */}
+              {!initialCase && !isLegacySimpleDoc && (
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                  <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={isAdvancedStart}
+                      onChange={(e) => setIsAdvancedStart(e.target.checked)}
+                      className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                    />
+                    <span>
+                      این پرونده قبلاً پیش رفته است (شروع مستقیم از مرحلهٔ فعلی
+                      پرونده)
+                    </span>
+                  </label>
+
+                  {isAdvancedStart && (
+                    <div className="rounded-xl border border-teal-200 dark:border-teal-800/80 bg-teal-50/40 dark:bg-teal-950/20 p-3 space-y-3">
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                        اگر این برگه در واقعیت از مراحل اولیه گذشته است، مرحلهٔ
+                        فعلی آن را انتخاب کنید تا پرونده مستقیماً از همان نقطه در
+                        سامانه ادامه یابد:
+                      </p>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            مرحلهٔ فعلی پرونده{' '}
+                            <span className="text-rose-600">*</span>
+                          </label>
+                          <select
+                            value={advancedStage}
+                            onChange={(e) => {
+                              const nextStage = e.target
+                                .value as WorkflowStageId;
+                              setAdvancedStage(nextStage);
+                              const meta = ADVANCED_STAGE_OPTIONS.find(
+                                (o) => o.stage === nextStage,
+                              );
+                              if (meta && parseJalaliString(advancedActionDate)) {
+                                const p = parseJalaliString(advancedActionDate)!;
+                                setAdvancedDueDate(
+                                  addDaysToJalali(
+                                    p.jy,
+                                    p.jm,
+                                    p.jd,
+                                    meta.defaultDueDays,
+                                  ),
+                                );
+                              }
+                            }}
+                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-white min-h-[36px]"
+                          >
+                            {ADVANCED_STAGE_OPTIONS.map((opt) => (
+                              <option key={opt.stage} value={opt.stage}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            تاریخ ثبت / ابلاغ مرحلهٔ فعلی{' '}
+                            <span className="text-rose-600">*</span>
+                          </label>
+                          <JalaliDatePicker
+                            compact
+                            value={advancedActionDate}
+                            placeholder="تاریخ مرحله..."
+                            onChange={(nextDate) => {
+                              setAdvancedActionDate(nextDate);
+                              clearFieldError('advancedActionDate');
+                              const p = parseJalaliString(nextDate);
+                              if (p && !selectedAdvancedMeta.needsInviteFields) {
+                                setAdvancedDueDate(
+                                  addDaysToJalali(
+                                    p.jy,
+                                    p.jm,
+                                    p.jd,
+                                    selectedAdvancedMeta.defaultDueDays,
+                                  ),
+                                );
+                                clearFieldError('advancedDueDate');
+                              }
+                            }}
+                            ariaLabel="تاریخ ثبت یا ابلاغ مرحله فعلی"
+                          />
+                          {renderFieldError('advancedActionDate')}
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            مهلت اقدام / سررسید فعلی{' '}
+                            <span className="text-rose-600">*</span>
+                          </label>
+                          <JalaliDatePicker
+                            compact
+                            value={advancedDueDate}
+                            placeholder="تاریخ مهلت فعلی..."
+                            onChange={(nextDue) => {
+                              setAdvancedDueDate(nextDue);
+                              clearFieldError('advancedDueDate');
+                            }}
+                            ariaLabel="تاریخ مهلت فعلی پرونده"
+                          />
+                          {renderFieldError('advancedDueDate')}
+                        </div>
+
+                        {selectedAdvancedMeta.needsRef && (
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                              {selectedAdvancedMeta.refLabel ||
+                                'شماره ابلاغ / رای'}{' '}
+                              <span className="text-rose-600">*</span>
+                            </label>
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={advancedRefNumber}
+                              onChange={(e) => {
+                                setAdvancedRefNumber(e.target.value);
+                                clearFieldError('advancedRefNumber');
+                              }}
+                              placeholder="شماره ابلاغیه..."
+                              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm font-mono-num text-left min-h-[36px]"
+                            />
+                            {renderFieldError('advancedRefNumber')}
+                          </div>
+                        )}
+
+                        {selectedAdvancedMeta.needsExpertFields && (
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                              نام کارشناس <span className="text-rose-600">*</span>
+                            </label>
+                            <input
+                              type="text"
+                              value={advancedExpertName}
+                              onChange={(e) => {
+                                setAdvancedExpertName(e.target.value);
+                                clearFieldError('advancedExpertName');
+                              }}
+                              placeholder="نام کارشناس..."
+                              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm min-h-[36px]"
+                            />
+                            {renderFieldError('advancedExpertName')}
+                          </div>
+                        )}
+
+                        {selectedAdvancedMeta.needsInviteFields && (
+                          <>
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                تاریخ جلسه رسیدگی{' '}
+                                <span className="text-rose-600">*</span>
+                              </label>
+                              <JalaliDatePicker
+                                compact
+                                value={advancedHearingDate}
+                                placeholder="تاریخ جلسه..."
+                                onChange={(d) => {
+                                  setAdvancedHearingDate(d);
+                                  clearFieldError('advancedHearingDate');
+                                  if (parseJalaliString(d)) {
+                                    setAdvancedDueDate(d);
+                                    clearFieldError('advancedDueDate');
+                                  }
+                                }}
+                                ariaLabel="تاریخ جلسه رسیدگی هیأت"
+                              />
+                              {renderFieldError('advancedHearingDate')}
+                            </div>
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                ساعت رسیدگی{' '}
+                                <span className="text-rose-600">*</span>
+                              </label>
+                              <input
+                                type="text"
+                                dir="ltr"
+                                value={advancedHearingTime}
+                                onChange={(e) => {
+                                  setAdvancedHearingTime(e.target.value);
+                                  clearFieldError('advancedHearingTime');
+                                }}
+                                placeholder="10:00"
+                                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm font-mono-num text-left min-h-[36px]"
+                              />
+                              {renderFieldError('advancedHearingTime')}
+                            </div>
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                محل تشکیل جلسه (اختیاری)
+                              </label>
+                              <input
+                                type="text"
+                                value={advancedHearingLocation}
+                                onChange={(e) =>
+                                  setAdvancedHearingLocation(e.target.value)
+                                }
+                                placeholder="مثلاً هیأت بدوی شماره ۳"
+                                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm min-h-[36px]"
+                              />
+                            </div>
+                          </>
+                        )}
+
+                        {selectedAdvancedMeta.needsVerdictOutcome && (
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                              نتیجه رای هیأت بدوی
+                            </label>
+                            <select
+                              value={advancedVerdictOutcome}
+                              onChange={(e) =>
+                                setAdvancedVerdictOutcome(
+                                  e.target.value as 'confirm' | 'adjust',
+                                )
+                              }
+                              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm min-h-[36px]"
+                            >
+                              <option value="confirm">
+                                تایید عینی برگ تشخیص/مطالبه
+                              </option>
+                              <option value="adjust">
+                                تعدیل ارقام برگ تشخیص/مطالبه
+                              </option>
+                            </select>
+                          </div>
+                        )}
+
+                        {selectedAdvancedMeta.needsParallelOrigin && (
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                              مرجع نقض‌کننده
+                            </label>
+                            <select
+                              value={advancedParallelOrigin}
+                              onChange={(e) =>
+                                setAdvancedParallelOrigin(
+                                  e.target.value as 'supreme_council' | 'divan',
+                                )
+                              }
+                              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm min-h-[36px]"
+                            >
+                              <option value="supreme_council">
+                                شورای عالی مالیاتی
+                              </option>
+                              <option value="divan">دیوان عدالت اداری</option>
+                            </select>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </section>
 
-          {/* BAND 2: Financials (9 cols) + Notes & Attachment (3 cols) Side by Side (~215px height) */}
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch w-full min-h-0">
-            {/* Group 2: Smart Progressive Financial Panel by Document Type (9 cols on lg) */}
-            <section className="lg:col-span-9 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2.5 flex flex-col justify-between gap-2 min-w-0">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-1.5">
-                  <Calculator className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
-                  <h3 className="text-xs font-extrabold text-slate-900 dark:text-white">
-                    {isDetailedAssessmentDoc
-                      ? '۲. اقلام مالی و جدول محاسبه بدهی مالیاتی'
-                      : `۲. اطلاعات مالی مختص «${documentType}»`}
+          {/* ==================== SECTION 2: ارقام و پیوست (Conditional) ==================== */}
+          {!isSection2Visible ? (
+            <section className="rounded-2xl border border-dashed border-[#1E3B2F]/25 dark:border-[#2F6BFF]/40 bg-[#FAF4E6]/70 dark:bg-[#0E1630]/60 px-4 py-5 text-center space-y-1">
+              <p className="text-xs sm:text-sm font-bold text-[#1E3B2F] dark:text-[#F6F4EE]">
+                بخش ۲ (ارقام و پیوست) پس از تکمیل مشخصات دوره نمایش داده می‌شود
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                لطفاً ابتدا «سال مالی»، «نوع مالیات»
+                {isSeasonalTax
+                  ? ' و «فصل» را در سطر دوم بخش اول'
+                  : ' را در بخش اول'}{' '}
+                انتخاب نمایید.
+              </p>
+            </section>
+          ) : (
+            <section className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 p-3 sm:p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-[#2F6BFF]/25">
+                <div className="flex items-center gap-2">
+                  <Calculator className="w-4 h-4 text-[#1E3B2F] dark:text-[#2F6BFF] shrink-0" />
+                  <h3 className="text-xs sm:text-sm font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE]">
+                    بخش ۲: ارقام و پیوست
                   </h3>
                 </div>
-                <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">
-                  {isDetailedAssessmentDoc
-                    ? 'مبالغ به ریال با جداکننده سه‌رقمی (در صورت نداشتن، عدد ۰ وارد کنید)'
-                    : 'فقط اقلام مرتبط با این نوع برگه نمایش داده می‌شوند'}
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  مبالغ به ریال با جداکننده سه‌رقمی
+                  {activeConfig && ` · فرمول بدهی: ${activeConfig.formulaDescription}`}
                 </span>
               </div>
 
-              {isDetailedAssessmentDoc ? (
-                <>
-                  {/* Row A: All 4 Primary Assessment & Additions in a single 4-column row */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                    <div className="min-w-0">
-                      <label className="flex items-end min-h-[26px] text-[11px] leading-tight font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        <span>
-                          درآمد مشمول مالیات{' '}
-                          <span className="text-rose-600">*</span>
-                        </span>
-                      </label>
-                      <FormattedNumberInput
-                        compact
-                        value={taxableIncomeInput}
-                        onChange={setTaxableIncomeInput}
-                        disabled={!isEditing}
-                        ariaLabel="درآمد مشمول مالیات"
-                      />
-                    </div>
+              {renderFieldError('form')}
 
-                    <div className="min-w-0">
-                      <label className="flex items-end min-h-[26px] text-[11px] leading-tight font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        <span>
-                          مشوق تبصره ۷ ماده ۱۰۵ قانون مالیات‌های مستقیم{' '}
-                          <span className="text-rose-600">*</span>
-                        </span>
-                      </label>
-                      <FormattedNumberInput
-                        compact
-                        value={article105IncentiveInput}
-                        onChange={setArticle105IncentiveInput}
-                        disabled={!isEditing}
-                        ariaLabel="مشوق تبصره ۷ ماده ۱۰۵ قانون مالیات‌های مستقیم"
-                      />
-                    </div>
-
-                    <div className="min-w-0">
-                      <label className="flex items-end min-h-[26px] text-[11px] leading-tight font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        <span>
-                          مالیات متعلق <span className="text-rose-600">*</span>
-                        </span>
-                      </label>
-                      <FormattedNumberInput
-                        compact
-                        value={assessedTaxInput}
-                        onChange={(val) => updateDebtComponent('assessed', val)}
-                        disabled={!isEditing}
-                        ariaLabel="مالیات متعلق"
-                      />
-                    </div>
-
-                    <div className="min-w-0">
-                      <label className="flex items-end min-h-[26px] text-[11px] leading-tight font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        <span>
-                          اضافه می‌شود: جرائم مالیاتی تا تاریخ صدور برگه تشخیص{' '}
-                          <span className="text-rose-600">*</span>
-                        </span>
-                      </label>
-                      <FormattedNumberInput
-                        compact
-                        value={taxPenaltiesInput}
-                        onChange={(val) =>
-                          updateDebtComponent('penalties', val)
-                        }
-                        disabled={!isEditing}
-                        ariaLabel="اضافه می‌شود جرائم مالیاتی تا تاریخ صدور برگه تشخیص"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Row B: Deductions (8 cols) + Final Tax Debt (4 cols) Side by Side */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-stretch">
-                    {/* Deductions Group: کسر می‌شود */}
-                    <div className="lg:col-span-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 px-2.5 py-2 flex flex-col justify-between gap-1.5 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-extrabold text-rose-700 dark:text-rose-400">
-                          کسر می‌شود:
-                        </span>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                          مجموع اقلام کاهنده مالیات
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <div className="min-w-0">
-                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1 truncate">
-                            بخشودگی مالیاتی{' '}
-                            <span className="text-rose-600">*</span>
-                          </label>
-                          <FormattedNumberInput
-                            compact
-                            value={taxExemptionInput}
-                            onChange={(val) =>
-                              updateDebtComponent('exemption', val)
-                            }
-                            disabled={!isEditing}
-                            ariaLabel="بخشودگی مالیاتی"
-                          />
-                        </div>
-
-                        <div className="min-w-0">
-                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1 truncate">
-                            مالیات پرداختی{' '}
-                            <span className="text-rose-600">*</span>
-                          </label>
-                          <FormattedNumberInput
-                            compact
-                            value={paidTaxInput}
-                            onChange={(val) => updateDebtComponent('paid', val)}
-                            disabled={!isEditing}
-                            ariaLabel="مالیات پرداختی"
-                          />
-                        </div>
-
-                        <div className="min-w-0">
-                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1 truncate">
-                            جوائز خوش حسابی{' '}
-                            <span className="text-rose-600">*</span>
-                          </label>
-                          <FormattedNumberInput
-                            compact
-                            value={goodComplianceRewardInput}
-                            onChange={(val) =>
-                              updateDebtComponent('reward', val)
-                            }
-                            disabled={!isEditing}
-                            ariaLabel="جوائز خوش حسابی"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Final Tax Debt Card */}
-                    <div className="lg:col-span-4 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/75 dark:bg-teal-950/35 px-2.5 py-2 flex flex-col justify-between gap-1.5 min-w-0">
-                      <div className="flex flex-wrap items-center justify-between gap-1">
-                        <label className="text-xs font-extrabold text-teal-950 dark:text-teal-200">
-                          بدهی مالیاتی <span className="text-rose-600">*</span>
-                        </label>
-                        {isEditing && calculatedTaxDebtPreview !== '' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setTaxDebtManualOverride(false);
-                              setTaxDebtInput(calculatedTaxDebtPreview);
-                            }}
-                            className="rounded-md bg-white dark:bg-slate-900 border border-teal-300 dark:border-teal-700 px-1.5 py-0.5 text-[10px] font-bold text-teal-800 dark:text-teal-300 hover:bg-teal-100/60"
-                          >
-                            خودکار (
-                            {formatGroupedDigits(calculatedTaxDebtPreview)})
-                          </button>
-                        )}
-                      </div>
-
-                      <FormattedNumberInput
-                        compact
-                        value={taxDebtInput}
-                        onChange={(val) => {
-                          setTaxDebtManualOverride(val !== '');
-                          setTaxDebtInput(val);
-                        }}
-                        disabled={!isEditing}
-                        ariaLabel="بدهی مالیاتی"
-                        className="font-extrabold border-teal-300 dark:border-teal-800"
-                      />
-
-                      <p className="text-[10px] text-teal-800/80 dark:text-teal-400 truncate">
-                        مالیات متعلق + جرائم − (بخشودگی + پرداختی + جوائز)
-                      </p>
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <div className="flex-1 flex flex-col justify-center gap-3 py-2">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 px-3.5 py-3 space-y-1.5">
-                      <label className="block text-xs font-extrabold text-teal-950 dark:text-teal-200">
-                        {documentType === 'برگ استرداد'
-                          ? 'مبلغ درخواستی استرداد (ریال)'
-                          : documentType === 'برگ اجرایی'
-                            ? 'مبلغ بدهی موضوع برگه اجرایی (ریال)'
-                            : 'مبلغ برآوردی / مورد بررسی (ریال)'}{' '}
-                        {documentType !== 'دعوت‌نامه ارائه مدارک' ? (
-                          <span className="text-rose-600">*</span>
-                        ) : (
-                          <span className="text-[10px] font-normal text-slate-500">
-                            (اختیاری)
-                          </span>
-                        )}
-                      </label>
-                      <FormattedNumberInput
-                        compact
-                        value={taxDebtInput}
-                        onChange={(val) => {
-                          setTaxDebtManualOverride(val !== '');
-                          setTaxDebtInput(val);
-                        }}
-                        disabled={!isEditing}
-                        ariaLabel="مبلغ برگه مالیاتی"
-                        className="font-extrabold border-teal-300 dark:border-teal-800"
-                      />
-                    </div>
-
-                    {documentType === 'برگ اجرایی' ? (
-                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 px-3.5 py-3 space-y-1.5">
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          هزینه و جرائم اجرایی{' '}
-                          <span className="text-[10px] font-normal text-slate-400">
-                            (اختیاری)
-                          </span>
-                        </label>
-                        <FormattedNumberInput
-                          compact
-                          value={taxPenaltiesInput}
-                          onChange={(val) => setTaxPenaltiesInput(val)}
-                          disabled={!isEditing}
-                          ariaLabel="هزینه و جرائم اجرایی"
-                        />
-                      </div>
-                    ) : (
-                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 px-3.5 py-3 flex flex-col justify-center">
-                        <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          {documentType === 'برگ استرداد'
-                            ? 'ثبت سریع مطالبه استرداد مالیات'
-                            : 'یادآور خودکار مهلت ارائه مدارک'}
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                          {documentType === 'برگ استرداد'
-                            ? 'فیلدهای غیرمرتبط با استرداد به‌صورت هوشمند پنهان شده‌اند تا ثبت برگه سریع‌تر انجام شود.'
-                            : 'تاریخ حضور یا مهلت قانونی ۳۰ روزه بر اساس تاریخ ابلاغ محاسبه شده و در کارتابل هشدار نمایش داده می‌شود.'}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
+              {isSeasonalTax && !isLegacySimpleDoc
+                ? renderSeasonalTableSection()
+                : renderSingleRowFinancialSection(rows[0])}
             </section>
-
-            {/* Group 3: Notes & Optional File Attachment (3 cols on lg) */}
-            <section className="lg:col-span-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2.5 flex flex-col justify-between gap-2 min-w-0">
-              <div className="flex items-center gap-1.5 pb-1 border-b border-slate-100 dark:border-slate-800 shrink-0">
-                <Paperclip className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
-                <h3 className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                  ۳. توضیحات و پیوست اوراق
-                </h3>
-              </div>
-
-              <div className="flex-1 flex flex-col min-w-0">
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  توضیحات و اقدامات لازم{' '}
-                  <span className="text-[10px] font-normal text-slate-400">
-                    (اختیاری)
-                  </span>
-                </label>
-                <textarea
-                  rows={2}
-                  disabled={!isEditing}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="نام ممیز، شماره پرونده یا مدارک مورد نیاز..."
-                  className="w-full flex-1 min-h-[60px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:bg-slate-100 dark:disabled:bg-slate-900 resize-none"
-                />
-              </div>
-
-              <div className="shrink-0 flex flex-col min-w-0">
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  ضمیمه تصویر یا فایل اوراق{' '}
-                  <span className="text-[10px] font-normal text-slate-400">
-                    (اختیاری)
-                  </span>
-                </label>
-
-                {selectedFile || existingAttachment ? (
-                  <div className="min-h-[56px] flex items-center justify-between gap-1.5 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 px-2.5 py-1.5">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <Paperclip className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-semibold text-slate-900 dark:text-white truncate">
-                          {selectedFile
-                            ? selectedFile.name
-                            : existingAttachment?.fileName}
-                        </p>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono-num">
-                          {toPersianDigits(
-                            (
-                              (selectedFile?.size ??
-                                existingAttachment?.size ??
-                                0) / 1024
-                            ).toFixed(1),
-                          )}{' '}
-                          کیلوبایت
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      {existingAttachment &&
-                        !selectedFile &&
-                        onPreviewAttachment && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onPreviewAttachment(existingAttachment)
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-900 border border-teal-200 dark:border-teal-800 px-2 py-1 text-[10px] font-semibold text-teal-700 dark:text-teal-400 hover:bg-teal-50"
-                          >
-                            <Eye className="w-3 h-3" />
-                            <span>مشاهده</span>
-                          </button>
-                        )}
-                      {isEditing && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedFile(null);
-                            setExistingAttachment(undefined);
-                          }}
-                          className="p-1 rounded-lg text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-950/40"
-                          aria-label="حذف فایل پیوست"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <label
-                    className={`min-h-[56px] flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 px-2.5 py-1.5 transition-colors ${
-                      isEditing
-                        ? 'cursor-pointer hover:border-teal-600'
-                        : 'opacity-70 cursor-not-allowed'
-                    }`}
-                  >
-                    <Upload className="w-4 h-4 text-slate-400 shrink-0" />
-                    <div className="min-w-0 text-right">
-                      <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 truncate">
-                        {isEditing
-                          ? 'انتخاب تصویر یا PDF (اختیاری)'
-                          : 'فایلی ضمیمه نشده'}
-                      </p>
-                      {isEditing && (
-                        <p className="text-[10px] text-slate-500 truncate">
-                          حداکثر ۱۵ مگابایت
-                        </p>
-                      )}
-                    </div>
-                    <input
-                      type="file"
-                      disabled={!isEditing}
-                      accept="image/*,.pdf,.doc,.docx"
-                      onChange={handleFileChange}
-                      className="sr-only"
-                    />
-                  </label>
-                )}
-              </div>
-            </section>
-          </div>
+          )}
         </div>
       </form>
 
-      {/* Full-Width Compact Sticky Bottom Action Bar (48px) */}
-      <footer className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 sm:px-5 lg:px-6 py-1.5">
+      {/* Sticky Bottom Action Bar - Full Width */}
+      <footer className="shrink-0 bg-[#FAF4E6] dark:bg-[#0E1630] border-t border-slate-200 dark:border-[#2F6BFF]/35 px-3 sm:px-5 py-2">
         <div className="w-full flex flex-wrap items-center justify-between gap-2">
-          {/* Delete Action (only when allowed by tax chain rules) */}
           <div className="flex items-center gap-2">
             {initialCase && deleteBlockedReason ? (
-              <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-1 text-xs text-slate-500 dark:text-slate-400">
+              <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400">
                 <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span>{deleteBlockedReason}</span>
               </div>
@@ -1269,7 +2900,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     className="inline-flex items-center gap-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 text-xs font-semibold"
                   >
                     <Check className="w-3.5 h-3.5" />
-                    <span>تایید حذف</span>
+                    <span>تأیید حذف</span>
                   </button>
                   <button
                     type="button"
@@ -1283,7 +2914,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition-colors min-h-[36px]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition-colors min-h-[38px]"
                 >
                   <Trash2 className="w-4 h-4" />
                   <span>حذف پرونده</span>
@@ -1292,13 +2923,12 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
             )}
           </div>
 
-          {/* Save / Edit / Cancel Actions */}
           <div className="flex items-center gap-2 mr-auto">
             {initialCase && !isEditing ? (
               <button
                 type="button"
                 onClick={() => setIsEditing(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white px-5 py-1.5 text-xs sm:text-sm font-semibold transition-colors min-h-[36px]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] px-5 py-1.5 text-xs sm:text-sm font-bold transition-colors min-h-[38px] shadow-sm"
               >
                 <Edit3 className="w-4 h-4" />
                 <span>ویرایش پرونده</span>
@@ -1309,7 +2939,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsEditing(false)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 min-h-[36px]"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 min-h-[38px]"
                   >
                     <Edit3 className="w-4 h-4" />
                     <span>حالت مشاهده</span>
@@ -1317,16 +2947,11 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 )}
                 <div className="relative inline-flex items-center">
                   <AnimatePresence>
-                    {pendingSaveCase && (
+                    {pendingSavePayload && (
                       <motion.div
                         key="save-logo-flight"
                         aria-hidden="true"
-                        initial={{
-                          opacity: 0,
-                          scale: 0.45,
-                          y: 12,
-                          x: 0,
-                        }}
+                        initial={{opacity: 0, scale: 0.45, y: 12, x: 0}}
                         animate={{
                           opacity: [0, 1, 1, 0],
                           scale: [0.45, 0.95, 0.95, 0.6],
@@ -1339,63 +2964,62 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                           ease: 'easeInOut',
                         }}
                         onAnimationComplete={() => {
-                          if (!hasCompletedSaveRef.current && pendingSaveCase) {
+                          if (
+                            !hasCompletedSaveRef.current &&
+                            pendingSavePayload
+                          ) {
                             hasCompletedSaveRef.current = true;
-                            onSave(pendingSaveCase);
+                            onSave(
+                              pendingSavePayload.length === 1
+                                ? pendingSavePayload[0]
+                                : pendingSavePayload,
+                            );
                           }
                         }}
-                        className="pointer-events-none absolute bottom-full inset-x-0 mx-auto w-fit mb-1 z-[70]"
+                        className="pointer-events-none fixed bottom-16 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[#1E3B2F] border border-[#F4EAD5]/35 dark:bg-[#0E1630] dark:border-[#2F6BFF]/55 px-4 py-2.5 shadow-2xl flex items-center gap-2.5"
                       >
-                        <div className="rounded-xl bg-[#021024] border border-teal-400/70 shadow-xl px-3 py-2 flex items-center justify-center">
-                          <img
-                            src="/assets/aistudio/download_4bf2ed15.png"
-                            alt="آگاهیم"
-                            className="h-6 w-auto object-contain"
-                          />
-                        </div>
+                        <img
+                          src="/agahim-logo.jpg"
+                          alt="آگاهیم"
+                          className="h-8 w-auto object-contain rounded"
+                        />
+                        <span className="text-xs font-bold text-[#FAF4E6] dark:text-white whitespace-nowrap">
+                          {pendingSavePayload.length > 1
+                            ? `تعداد ${toPersianDigits(pendingSavePayload.length)} پرونده با موفقیت ثبت شد`
+                            : 'پرونده با موفقیت ثبت شد'}
+                        </span>
                       </motion.div>
                     )}
                   </AnimatePresence>
-
+                  {Object.keys(fieldErrors).length > 0 && (
+                    <span className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-rose-600 dark:text-rose-400 ml-2">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>لطفاً خطاهای مشخص‌شده در فرم را برطرف کنید.</span>
+                    </span>
+                  )}
                   <button
                     type="submit"
                     form="full-screen-tax-case-form"
-                    disabled={saving || Boolean(pendingSaveCase)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white px-5 py-1.5 text-xs sm:text-sm font-semibold transition-colors min-h-[36px]"
+                    disabled={saving || !!pendingSavePayload}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] disabled:opacity-60 px-5 py-1.5 text-xs sm:text-sm font-bold transition-colors min-h-[38px] shadow-sm"
                   >
                     <Save className="w-4 h-4" />
                     <span>
-                      {saving || pendingSaveCase
-                        ? 'در حال ذخیره...'
+                      {saving || pendingSavePayload
+                        ? 'در حال ثبت...'
                         : initialCase
                           ? 'ذخیره تغییرات'
-                          : 'ذخیره پرونده'}
+                          : rows.length > 1
+                            ? `ثبت ${toPersianDigits(rows.length)} پرونده مالیاتی`
+                            : 'ثبت پرونده مالیاتی'}
                     </span>
                   </button>
                 </div>
               </>
             )}
-
-            <button
-              type="button"
-              disabled={Boolean(pendingSaveCase)}
-              onClick={onClose}
-              className="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-1.5 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 min-h-[36px] disabled:opacity-60"
-            >
-              بستن
-            </button>
           </div>
         </div>
       </footer>
     </div>
   );
 };
-
-function fileMimeFallback(file: File): string {
-  if (file.type) return file.type;
-  const lower = file.name.toLowerCase();
-  if (lower.endsWith('.pdf')) return 'application/pdf';
-  if (lower.endsWith('.png')) return 'image/png';
-  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
-  return 'application/octet-stream';
-}

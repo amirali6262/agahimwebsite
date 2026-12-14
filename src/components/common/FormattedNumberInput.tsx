@@ -95,7 +95,7 @@ export const FormattedNumberInput: React.FC<FormattedNumberInputProps> = ({
         value={formattedValue}
         onChange={handleChange}
         placeholder={placeholder}
-        className={`w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-3 pr-11 ${sizeClasses} text-xs sm:text-sm text-slate-900 dark:text-white font-mono-num tabular-nums text-left focus:outline-none focus:ring-2 focus:ring-teal-600 ${className}`}
+        className={`w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-2.5 ${unitLabel ? 'pr-11' : 'pr-2.5'} ${sizeClasses} text-xs sm:text-sm text-slate-900 dark:text-white font-mono-num tabular-nums text-left focus:outline-none focus:ring-2 focus:ring-teal-600 ${className}`}
       />
       {unitLabel && (
         <span className="pointer-events-none absolute right-3 text-[11px] font-medium text-slate-400 dark:text-slate-500 select-none">

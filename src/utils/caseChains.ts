@@ -1,4 +1,10 @@
-import {TaxCase} from '../types/tax';
+import {
+  isAssessmentDocument,
+  TaxCase,
+  TaxSeason,
+  TaxType,
+  WorkflowStageId,
+} from '../types/tax';
 import {daysUntilJalaliDate, toPersianDigits} from './jalali';
 
 export interface TaxCaseChain {
@@ -14,29 +20,168 @@ export interface TaxCaseChain {
   currentDebtRials: number;
 }
 
+const FINALIZED_STAGES = new Set<WorkflowStageId>([
+  'finalized',
+  'closed_no_remand',
+]);
+
 const FINALIZED_STATUSES = new Set([
   'برگ قطعی صادره',
   'قبول برگ تشخیص و صدور برگ قطعی',
   'عدم توافق - صدور برگ قطعی',
+  'رای دیوان عدالت - عدم نقض',
+  'رای شورای عالی - عدم نقض',
+  'رای مستقیم و نهایی دیوان عدالت اداری',
+  'رای نهایی هیات ماده ۲۵۱ مکرر',
 ]);
 
-const DISPUTE_STATUSES = new Set([
-  'اعتراض ماده ۲۳۸ ق.م.م',
-  'عدم توافق - ثبت اعتراض به هیأت',
-  'ابلاغ دعوت به هیات بدوی',
-  'ابلاغ رای هیات - اجرای قرار کارشناسی',
-  'رای هیات بدوی - تایید عینی برگ تشخیص',
-  'برگ تشخیص تعدیل‌شده (رای هیات بدوی)',
+const DISPUTE_STAGES = new Set<WorkflowStageId>([
+  'art238_objected',
+  'art238_expert_order',
+  'board_primary_objected',
+  'board_primary_invited',
+  'board_primary_expert_order',
+  'board_primary_expert_reinvited',
+  'board_primary_verdict',
+  'board_appeal_objected',
+  'board_appeal_invited',
+  'board_appeal_expert_order',
+  'board_appeal_expert_reinvited',
+  'supreme_council_objected',
+  'board_parallel_objected',
+  'board_parallel_invited',
+  'board_parallel_expert_order',
+  'board_parallel_expert_reinvited',
+  'board_parallel_verdict',
+  'divan_objected',
+  'divan_direct_requested',
+  'divan_direct_expert_order',
+  'art251_objected',
 ]);
+
+export function formatTaxTypeLabel(
+  taxType: TaxType,
+  season?: TaxSeason,
+): string {
+  return season ? `${taxType} (فصل ${season})` : taxType;
+}
+
+export function formatDocumentTitle(
+  item: Pick<TaxCase, 'documentType' | 'isSupplementary'>,
+): string {
+  return item.isSupplementary ? `${item.documentType} متمم` : item.documentType;
+}
+
+export function findMatchingPrimaryCases(
+  cases: TaxCase[],
+  params: {
+    businessId: string;
+    fiscalYear: number;
+    taxType: TaxType;
+    season?: TaxSeason;
+    isSeasonal: boolean;
+    excludeCaseIds?: (string | undefined)[];
+  },
+): TaxCase[] {
+  const excluded = new Set(
+    (params.excludeCaseIds ?? []).filter((id): id is string => Boolean(id)),
+  );
+  return cases.filter((c) => {
+    if (excluded.has(c.id)) return false;
+    if (c.businessId !== params.businessId) return false;
+    if (c.fiscalYear !== params.fiscalYear) return false;
+    if (c.taxType !== params.taxType) return false;
+    if (params.isSeasonal && c.season !== params.season) return false;
+    if (c.isSupplementary) return false;
+    if (c.parentCaseId) return false;
+    return true;
+  });
+}
 
 export function getEffectiveWorkflowStatus(item: TaxCase): string {
+  if (item.workflowStatus) return item.workflowStatus;
+  if (item.documentType === 'برگ مطالبه') return 'برگ مطالبه اولیه';
+  if (item.documentType === 'برگ تشخیص') return 'برگ تشخیص اولیه';
+  if (item.documentType === 'برگ قطعی') return 'برگ قطعی صادره';
+  return 'ثبت‌شده';
+}
+
+export function getEffectiveWorkflowStage(item: TaxCase): WorkflowStageId {
+  if (item.workflowStage) return item.workflowStage;
+
+  const st = getEffectiveWorkflowStatus(item);
+  switch (st) {
+    case 'برگ تشخیص اولیه':
+    case 'برگ مطالبه اولیه':
+    case 'توافق ممیز کل - صدور برگ تشخیص جدید':
+    case 'برگ تشخیص تعدیل‌شده (رای هیات بدوی)':
+      return 'initial_assessment';
+    case 'اعتراض ماده ۲۳۸ ق.م.م':
+      return 'art238_objected';
+    case 'قرار کارشناسی مجدد ماده ۲۳۸':
+      return 'art238_expert_order';
+    case 'عدم توافق - ثبت اعتراض به هیأت':
+      return 'board_primary_objected';
+    case 'ابلاغ دعوت به هیات بدوی':
+      return 'board_primary_invited';
+    case 'ابلاغ رای هیات - اجرای قرار کارشناسی':
+      return 'board_primary_expert_order';
+    case 'ابلاغ دعوت مجدد هیات بدوی (پس از قرار)':
+      return 'board_primary_expert_reinvited';
+    case 'رای هیات بدوی - تایید عینی برگ تشخیص':
+    case 'رای هیات بدوی - تعدیل برگ تشخیص':
+      return 'board_primary_verdict';
+    case 'اعتراض به هیأت تجدیدنظر':
+      return 'board_appeal_objected';
+    case 'ابلاغ دعوت به هیات تجدیدنظر':
+      return 'board_appeal_invited';
+    case 'قرار کارشناسی هیات تجدیدنظر':
+      return 'board_appeal_expert_order';
+    case 'ابلاغ دعوت مجدد هیات تجدیدنظر (پس از قرار)':
+      return 'board_appeal_expert_reinvited';
+    case 'اعتراض به شورای عالی مالیاتی':
+      return 'supreme_council_objected';
+    case 'رای شورای عالی - نقض و ارجاع به همعرض':
+    case 'رای دیوان عدالت - نقض و ارجاع به همعرض':
+      return 'board_parallel_objected';
+    case 'ابلاغ دعوت به هیات همعرض':
+      return 'board_parallel_invited';
+    case 'قرار کارشناسی هیات همعرض':
+      return 'board_parallel_expert_order';
+    case 'ابلاغ دعوت مجدد هیات همعرض (پس از قرار)':
+      return 'board_parallel_expert_reinvited';
+    case 'رای هیات همعرض - تایید عینی':
+    case 'رای هیات همعرض - تعدیل ارقام':
+      return 'board_parallel_verdict';
+    case 'دادخواست به دیوان عدالت اداری':
+      return 'divan_objected';
+    case 'شکایت مجدد دیوان - درخواست رای مستقیم':
+      return 'divan_direct_requested';
+    case 'ارجاع به کارشناس رسمی دیوان عدالت':
+      return 'divan_direct_expert_order';
+    case 'اعتراض ماده ۲۵۱ مکرر ق.م.م':
+      return 'art251_objected';
+    case 'رای شورای عالی - عدم نقض':
+    case 'رای دیوان عدالت - عدم نقض':
+      return 'closed_no_remand';
+    case 'قبول برگ تشخیص و صدور برگ قطعی':
+    case 'عدم توافق - صدور برگ قطعی':
+    case 'برگ قطعی صادره':
+    case 'رای هیات تجدیدنظر - تایید عینی':
+    case 'رای هیات تجدیدنظر - تعدیل ارقام':
+    case 'رای مستقیم و نهایی دیوان عدالت اداری':
+    case 'رای نهایی هیات ماده ۲۵۱ مکرر':
+      return 'finalized';
+    default:
+      return item.documentType === 'برگ قطعی'
+        ? 'finalized'
+        : 'initial_assessment';
+  }
+}
+
+export function canOpenWorkflow(item: TaxCase): boolean {
   return (
-    item.workflowStatus ||
-    (item.documentType === 'برگ تشخیص'
-      ? 'برگ تشخیص اولیه'
-      : item.documentType === 'برگ قطعی'
-        ? 'برگ قطعی صادره'
-        : 'ثبت‌شده')
+    isAssessmentDocument(item.documentType) || item.documentType === 'برگ قطعی'
   );
 }
 
@@ -49,7 +194,12 @@ export function getWorkflowBadgeInfo(item: TaxCase): {
 
   if (
     status === 'عدم توافق - ثبت اعتراض به هیأت' ||
-    status === 'رای هیات بدوی - تایید عینی برگ تشخیص'
+    status === 'رای هیات بدوی - تایید عینی برگ تشخیص' ||
+    status === 'اعتراض به هیأت تجدیدنظر' ||
+    status === 'اعتراض به شورای عالی مالیاتی' ||
+    status === 'دادخواست به دیوان عدالت اداری' ||
+    status === 'شکایت مجدد دیوان - درخواست رای مستقیم' ||
+    status === 'اعتراض ماده ۲۵۱ مکرر ق.م.م'
   ) {
     return {
       label: status,
@@ -59,37 +209,38 @@ export function getWorkflowBadgeInfo(item: TaxCase): {
     };
   }
   if (
-    status === 'اعتراض ماده ۲۳۸ ق.م.م' ||
-    status === 'ابلاغ دعوت به هیات بدوی' ||
-    status === 'ابلاغ رای هیات - اجرای قرار کارشناسی'
+    status.includes('ابلاغ دعوت') ||
+    status.includes('قرار کارشناسی') ||
+    status.includes('کارشناس رسمی') ||
+    status.includes('نقض و ارجاع') ||
+    status === 'اعتراض ماده ۲۳۸ ق.م.م'
   ) {
     return {
       label: status,
       tone: 'amber',
       badgeClass:
-        'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900',
+        'bg-[#EDE0C6] dark:bg-[#2F6BFF]/20 text-[#57350B] dark:text-[#90AEFF] border-[#B89B64] dark:border-[#2F6BFF]/50',
     };
   }
   if (
-    status === 'قبول برگ تشخیص و صدور برگ قطعی' ||
-    status === 'توافق ممیز کل - صدور برگ تشخیص جدید' ||
-    status === 'عدم توافق - صدور برگ قطعی' ||
-    status === 'رای هیات بدوی - تعدیل برگ تشخیص' ||
-    status === 'برگ تشخیص تعدیل‌شده (رای هیات بدوی)' ||
-    status === 'برگ قطعی صادره'
+    status.includes('برگ قطعی') ||
+    status.includes('توافق') ||
+    status.includes('تعدیل') ||
+    status.includes('رای') ||
+    status.includes('عدم نقض')
   ) {
     return {
       label: status,
       tone: 'teal',
       badgeClass:
-        'bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-900',
+        'bg-[#1E3B2F] dark:bg-[#2F6BFF] text-[#F4EAD5] dark:text-white border-[#1E3B2F] dark:border-[#2F6BFF]',
     };
   }
   return {
     label: status,
     tone: 'neutral',
     badgeClass:
-      'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+      'bg-[#FAF4E6] dark:bg-[#0E1630] text-[#1E3B2F] dark:text-[#F6F4EE] border-[#D7C7A8] dark:border-[#2F6BFF]/40',
   };
 }
 
@@ -118,7 +269,7 @@ export function getDueBadgeText(
   if (days <= leadDays) {
     return {
       label: `${toPersianDigits(days)} روز تا سررسید`,
-      className: 'text-amber-600 dark:text-amber-400 font-bold',
+      className: 'text-[#6B4210] dark:text-[#FF9240] font-bold',
       isUrgent: true,
     };
   }
@@ -192,7 +343,6 @@ export function buildTaxCaseChains(
     chains.push(finalizeChain(nodes, leadDays));
   }
 
-  // Fallback for any disconnected cycles
   for (const c of cases) {
     if (!visited.has(c.id)) {
       const nodes = collectChainNodes(c);
@@ -202,7 +352,6 @@ export function buildTaxCaseChains(
     }
   }
 
-  // Sort chains by latest updatedAt descending
   return chains.sort((a, b) =>
     b.latestCase.updatedAt.localeCompare(a.latestCase.updatedAt),
   );
@@ -212,20 +361,16 @@ function finalizeChain(nodes: TaxCase[], leadDays: number): TaxCaseChain {
   const rootCase = nodes[0];
   const latestCase = nodes[nodes.length - 1];
   const latestStatus = getEffectiveWorkflowStatus(latestCase);
+  const latestStage = getEffectiveWorkflowStage(latestCase);
   const daysLeft = daysUntilJalaliDate(latestCase.dueDate);
 
   const isRefund = latestCase.documentType === 'برگ استرداد';
-  const isInDispute =
-    !FINALIZED_STATUSES.has(latestStatus) &&
-    (DISPUTE_STATUSES.has(latestStatus) || Boolean(latestCase.boardObjectionDate));
+  const isInDispute = DISPUTE_STAGES.has(latestStage);
 
-  // A case chain is considered finalized/archived when it reached برگ قطعی or is registered as non-assessment completed document past deadline unless disputed
   const isFinalized =
-    FINALIZED_STATUSES.has(latestStatus) &&
     !isInDispute &&
-    (daysLeft === null || daysLeft > leadDays || latestCase.documentType === 'برگ قطعی');
+    (FINALIZED_STAGES.has(latestStage) || FINALIZED_STATUSES.has(latestStatus));
 
-  // If برگ قطعی still has an upcoming/overdue payment deadline, surface it as actionable if within leadDays
   const hasActionableFinalDeadline =
     latestCase.documentType === 'برگ قطعی' &&
     daysLeft !== null &&
@@ -234,7 +379,9 @@ function finalizeChain(nodes: TaxCase[], leadDays: number): TaxCaseChain {
   const isArchived = isFinalized && !hasActionableFinalDeadline;
 
   const hasUrgentDeadline =
-    daysLeft !== null && daysLeft <= leadDays && (!isArchived || hasActionableFinalDeadline);
+    daysLeft !== null &&
+    daysLeft <= leadDays &&
+    (!isArchived || hasActionableFinalDeadline);
 
   const currentDebtRials =
     latestCase.taxDebtRials ?? latestCase.amountRials ?? 0;

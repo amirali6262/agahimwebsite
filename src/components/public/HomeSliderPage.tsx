@@ -71,8 +71,11 @@ const HERO_SLIDES: SlideItem[] = [
   },
 ];
 
-const AnimatedLogoStageHeader: React.FC<{subtitle: string}> = ({subtitle}) => (
-  <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/10">
+const AnimatedLogoStageHeader: React.FC<{subtitle: string; accentClass?: string}> = ({
+  subtitle,
+  accentClass = 'text-[#F4EAD5]/80 dark:text-[#749AFF]',
+}) => (
+  <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#F4EAD5]/15 dark:border-[#2F6BFF]/30">
     <motion.div
       initial={{opacity: 0, scale: 0.92}}
       animate={{opacity: 1, scale: 1}}
@@ -87,7 +90,7 @@ const AnimatedLogoStageHeader: React.FC<{subtitle: string}> = ({subtitle}) => (
         className="h-9 sm:h-10 w-auto object-contain select-none"
       />
     </motion.div>
-    <span className="text-[11px] font-medium text-slate-300 truncate">
+    <span className={`text-[11px] font-semibold truncate ${accentClass}`}>
       {subtitle}
     </span>
   </div>
@@ -102,18 +105,22 @@ const SlideMotionGraphic: React.FC<{slideId: number}> = ({slideId}) => {
           aria-hidden="true"
           animate={{rotate: 360}}
           transition={{duration: 28, repeat: Infinity, ease: 'linear'}}
-          className="absolute w-64 h-64 sm:w-72 sm:h-72 rounded-full border border-dashed border-teal-400/20"
+          className="absolute w-64 h-64 sm:w-72 sm:h-72 rounded-full border border-dashed border-[#F4EAD5]/30 dark:border-[#2F6BFF]/45"
         />
         <motion.div
           aria-hidden="true"
           animate={{rotate: -360}}
           transition={{duration: 36, repeat: Infinity, ease: 'linear'}}
-          className="absolute w-48 h-48 sm:w-56 sm:h-56 rounded-full border border-emerald-400/15"
+          className="absolute w-48 h-48 sm:w-56 sm:h-56 rounded-full border border-[#F4EAD5]/20 dark:border-[#2F6BFF]/30"
         />
 
-        <div className="relative z-10 w-full max-w-sm rounded-3xl bg-[#041630]/90 backdrop-blur-md border border-white/10 p-5 shadow-2xl space-y-4">
+        <div className="relative z-10 w-full max-w-sm rounded-3xl bg-[#152B22] dark:bg-[#090A10] border border-[#2C5242] dark:border-[#2F6BFF]/45 p-5 shadow-2xl space-y-4">
           {/* Animated Logo Centerpiece */}
-          <div className="flex flex-col items-center py-2">
+          <div className="relative flex flex-col items-center py-2">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute w-28 h-12 rounded-full bg-[#F4EAD5]/10 dark:bg-[#2F6BFF]/25 blur-xl"
+            />
             <motion.img
               src={LOGO_SRC}
               alt="آگاهیم"
@@ -124,7 +131,7 @@ const SlideMotionGraphic: React.FC<{slideId: number}> = ({slideId}) => {
                 scale: {duration: 0.45, ease: [0.16, 1, 0.3, 1]},
                 y: {duration: 4, repeat: Infinity, ease: 'easeInOut'},
               }}
-              className="h-14 sm:h-16 w-auto object-contain"
+              className="relative h-14 sm:h-16 w-auto object-contain"
             />
           </div>
 
@@ -134,36 +141,44 @@ const SlideMotionGraphic: React.FC<{slideId: number}> = ({slideId}) => {
               initial={{opacity: 0, x: 18}}
               animate={{opacity: 1, x: 0}}
               transition={{duration: 0.4, delay: 0.12}}
-              className="rounded-2xl bg-slate-900/90 border border-teal-500/35 px-4 py-3 flex items-center justify-between gap-3"
+              className="rounded-2xl bg-[#1E3B2F] dark:bg-[#0E1630] border border-[#2F5948] dark:border-[#2F6BFF]/50 px-4 py-3 flex items-center justify-between gap-3"
             >
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center shrink-0">
-                  <Building2 className="w-4 h-4 text-teal-300" />
+                <div className="w-9 h-9 rounded-xl bg-[#F4EAD5] dark:bg-[#2F6BFF] flex items-center justify-center shrink-0">
+                  <Building2 className="w-4 h-4 text-[#1E3B2F] dark:text-white" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-white">شخص حقوقی</p>
-                  <p className="text-[10px] text-teal-300">داشبورد مستقل شرکت‌ها</p>
+                  <p className="text-xs font-bold text-[#F4EAD5] dark:text-white">
+                    شخص حقوقی
+                  </p>
+                  <p className="text-[10px] text-[#F4EAD5]/75 dark:text-[#90AEFF] font-medium">
+                    داشبورد مستقل شرکت‌ها
+                  </p>
                 </div>
               </div>
-              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-[#F4EAD5] dark:text-[#749AFF] shrink-0" />
             </motion.div>
 
             <motion.div
               initial={{opacity: 0, x: -18}}
               animate={{opacity: 1, x: 0}}
               transition={{duration: 0.4, delay: 0.22}}
-              className="rounded-2xl bg-slate-900/75 border border-white/10 px-4 py-3 flex items-center justify-between gap-3"
+              className="rounded-2xl bg-[#F4EAD5] dark:bg-[#2F6BFF] border border-[#D7C7A8] dark:border-[#2F6BFF] px-4 py-3 flex items-center justify-between gap-3"
             >
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center shrink-0">
-                  <UserCheck className="w-4 h-4 text-amber-300" />
+                <div className="w-9 h-9 rounded-xl bg-[#1E3B2F] dark:bg-[#090A10] flex items-center justify-center shrink-0">
+                  <UserCheck className="w-4 h-4 text-[#F4EAD5] dark:text-[#F6F4EE]" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-white">شخص حقیقی</p>
-                  <p className="text-[10px] text-slate-300">تعریف نامحدود کسب‌وکار</p>
+                  <p className="text-xs font-bold text-[#1E3B2F] dark:text-white">
+                    شخص حقیقی
+                  </p>
+                  <p className="text-[10px] text-[#284A3C] dark:text-[#F6F4EE]/90 font-medium">
+                    تعریف نامحدود کسب‌وکار
+                  </p>
                 </div>
               </div>
-              <Layers className="w-4 h-4 text-amber-300 shrink-0" />
+              <Layers className="w-4 h-4 text-[#1E3B2F] dark:text-white shrink-0" />
             </motion.div>
           </div>
         </div>
@@ -175,30 +190,32 @@ const SlideMotionGraphic: React.FC<{slideId: number}> = ({slideId}) => {
     const signals = [
       {
         label: 'ثبت‌شده و ایمن',
-        dotClass: 'bg-emerald-500',
-        borderClass: 'border-emerald-500/30',
-        textClass: 'text-emerald-300',
+        dotClass: 'bg-[#F4EAD5] dark:bg-[#2F6BFF]',
+        borderClass:
+          'border-[#F4EAD5]/35 bg-[#1E3B2F] dark:border-[#2F6BFF]/50 dark:bg-[#0E1630]',
+        textClass: 'text-[#F4EAD5] dark:text-[#90AEFF]',
       },
       {
         label: 'نزدیک به آخرین مهلت',
-        dotClass: 'bg-amber-400',
-        borderClass: 'border-amber-400/35',
-        textClass: 'text-amber-300',
+        dotClass: 'bg-[#F4EAD5] dark:bg-[#749AFF]',
+        borderClass:
+          'border-[#F4EAD5]/60 bg-[#25493A] dark:border-[#2F6BFF] dark:bg-[#2F6BFF]/25',
+        textClass: 'text-[#F4EAD5] dark:text-white',
       },
       {
         label: 'نیازمند اقدام فوری',
-        dotClass: 'bg-rose-500',
-        borderClass: 'border-rose-500/35',
-        textClass: 'text-rose-300',
+        dotClass: 'bg-rose-400',
+        borderClass: 'border-rose-400/45 bg-rose-500/15',
+        textClass: 'text-rose-200',
       },
     ];
 
     return (
       <div className="relative h-80 sm:h-[340px] w-full flex items-center justify-center">
-        <div className="relative z-10 w-full max-w-sm rounded-3xl bg-[#041630]/95 border border-white/10 p-5 shadow-2xl space-y-3.5">
+        <div className="relative z-10 w-full max-w-sm rounded-3xl bg-[#152B22] dark:bg-[#090A10] border border-[#2C5242] dark:border-[#2F6BFF]/45 p-5 shadow-2xl space-y-3.5">
           <AnimatedLogoStageHeader subtitle="پایش مواعد و هشدار پیامکی" />
 
-          {/* Traffic-light motif matching the Agahim logo */}
+          {/* Status signals */}
           <div className="grid grid-cols-3 gap-2">
             {signals.map((sig, i) => (
               <motion.div
@@ -206,7 +223,7 @@ const SlideMotionGraphic: React.FC<{slideId: number}> = ({slideId}) => {
                 initial={{opacity: 0, y: 10}}
                 animate={{opacity: 1, y: 0}}
                 transition={{duration: 0.35, delay: i * 0.08}}
-                className={`rounded-xl bg-slate-900/90 border ${sig.borderClass} p-2.5 text-center`}
+                className={`rounded-xl border ${sig.borderClass} p-2.5 text-center`}
               >
                 <motion.div
                   animate={{scale: [1, 1.18, 1]}}
@@ -225,14 +242,14 @@ const SlideMotionGraphic: React.FC<{slideId: number}> = ({slideId}) => {
             ))}
           </div>
 
-          {/* Animated Calendar Strip */}
-          <div className="rounded-2xl bg-slate-900/90 border border-white/10 p-3">
-            <div className="flex items-center justify-between text-[11px] text-slate-300 pb-2">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-                <CalendarClock className="w-3.5 h-3.5 text-teal-400" />
+          {/* Crisp Calendar Strip */}
+          <div className="rounded-2xl bg-[#F4EAD5] dark:bg-[#0E1630] border border-[#D7C7A8] dark:border-[#2F6BFF]/45 p-3">
+            <div className="flex items-center justify-between text-[11px] pb-2">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[#1E3B2F] dark:text-white">
+                <CalendarClock className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-[#749AFF]" />
                 <span>تقویم شمسی</span>
               </span>
-              <span className="text-amber-300 font-medium">
+              <span className="text-[#284A3C] dark:text-[#90AEFF] font-bold">
                 آخرین مهلت اعتراض / اقدام
               </span>
             </div>
@@ -250,8 +267,8 @@ const SlideMotionGraphic: React.FC<{slideId: number}> = ({slideId}) => {
                     }
                     className={`h-7 rounded-lg flex items-center justify-center ${
                       isTarget
-                        ? 'bg-amber-400 text-slate-950 font-extrabold'
-                        : 'bg-slate-800/70 text-slate-300'
+                        ? 'bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#2F6BFF] dark:text-white font-extrabold'
+                        : 'bg-[#E3D5B7] text-[#1E3B2F] dark:bg-[#162657] dark:text-[#DCE5FF] font-semibold'
                     }`}
                   >
                     {day}
@@ -266,24 +283,24 @@ const SlideMotionGraphic: React.FC<{slideId: number}> = ({slideId}) => {
             initial={{opacity: 0, x: -16}}
             animate={{opacity: 1, x: 0}}
             transition={{duration: 0.45, delay: 0.2}}
-            className="rounded-2xl bg-teal-950/90 border border-teal-500/40 px-3.5 py-2.5 flex items-center gap-3"
+            className="rounded-2xl bg-[#1E3B2F] dark:bg-[#0E1630] border border-[#F4EAD5]/25 dark:border-[#2F6BFF]/50 px-3.5 py-2.5 flex items-center gap-3"
           >
             <motion.div
               animate={{rotate: [0, -10, 10, 0]}}
               transition={{duration: 2.5, repeat: Infinity, ease: 'easeInOut'}}
-              className="w-8 h-8 rounded-xl bg-amber-400/20 flex items-center justify-center shrink-0"
+              className="w-8 h-8 rounded-xl bg-[#F4EAD5] dark:bg-[#2F6BFF] flex items-center justify-center shrink-0"
             >
-              <BellRing className="w-4 h-4 text-amber-300" />
+              <BellRing className="w-4 h-4 text-[#1E3B2F] dark:text-white" />
             </motion.div>
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold text-white truncate">
+              <p className="text-[11px] font-bold text-[#F4EAD5] dark:text-white truncate">
                 ارسال یادآور خودکار پیامکی
               </p>
-              <p className="text-[10px] text-teal-200 truncate">
+              <p className="text-[10px] text-[#F4EAD5]/75 dark:text-[#90AEFF] truncate">
                 یادآوری پیش از پایان مهلت قانونی اعتراض
               </p>
             </div>
-            <MessageSquareText className="w-4 h-4 text-teal-300 shrink-0" />
+            <MessageSquareText className="w-4 h-4 text-[#F4EAD5] dark:text-[#749AFF] shrink-0" />
           </motion.div>
         </div>
       </div>
@@ -292,14 +309,54 @@ const SlideMotionGraphic: React.FC<{slideId: number}> = ({slideId}) => {
 
   if (slideId === 3) {
     const docs = [
-      {title: 'برگ تشخیص', sub: 'مهلت ۳۰ روزه اعتراض', icon: Scale},
-      {title: 'برگ قطعی', sub: 'پیگیری پرداخت و تقسیط', icon: FileCheck2},
-      {title: 'برگ استرداد', sub: 'ثبت مطالبات مالیاتی', icon: FileText},
-      {title: 'برگ اجرایی و دعوت‌نامه', sub: 'ضمیمه تصویر و PDF', icon: FolderArchive},
+      {
+        title: 'برگ تشخیص',
+        sub: 'مهلت ۳۰ روزه اعتراض',
+        icon: Scale,
+        rowClass:
+          'bg-[#1E3B2F] border-[#2F5948] hover:border-[#F4EAD5]/60 dark:bg-[#0E1630] dark:border-[#2F6BFF]/45 dark:hover:border-[#2F6BFF]',
+        iconBoxClass: 'bg-[#F4EAD5] text-[#1E3B2F] dark:bg-[#2F6BFF] dark:text-white',
+        titleClass: 'text-[#F4EAD5] dark:text-white',
+        subClass: 'text-[#F4EAD5]/75 dark:text-[#90AEFF]',
+        clipClass: 'text-[#F4EAD5] dark:text-[#749AFF]',
+      },
+      {
+        title: 'برگ قطعی',
+        sub: 'پیگیری پرداخت و تقسیط',
+        icon: FileCheck2,
+        rowClass:
+          'bg-[#1E3B2F] border-[#2F5948] hover:border-[#F4EAD5]/60 dark:bg-[#0E1630] dark:border-[#2F6BFF]/45 dark:hover:border-[#2F6BFF]',
+        iconBoxClass: 'bg-[#F4EAD5] text-[#1E3B2F] dark:bg-[#2F6BFF] dark:text-white',
+        titleClass: 'text-[#F4EAD5] dark:text-white',
+        subClass: 'text-[#F4EAD5]/75 dark:text-[#90AEFF]',
+        clipClass: 'text-[#F4EAD5] dark:text-[#749AFF]',
+      },
+      {
+        title: 'برگ استرداد',
+        sub: 'ثبت مطالبات مالیاتی',
+        icon: FileText,
+        rowClass:
+          'bg-[#1E3B2F] border-[#2F5948] hover:border-[#F4EAD5]/60 dark:bg-[#0E1630] dark:border-[#2F6BFF]/45 dark:hover:border-[#2F6BFF]',
+        iconBoxClass: 'bg-[#F4EAD5] text-[#1E3B2F] dark:bg-[#2F6BFF] dark:text-white',
+        titleClass: 'text-[#F4EAD5] dark:text-white',
+        subClass: 'text-[#F4EAD5]/75 dark:text-[#90AEFF]',
+        clipClass: 'text-[#F4EAD5] dark:text-[#749AFF]',
+      },
+      {
+        title: 'برگ اجرایی و دعوت‌نامه',
+        sub: 'ضمیمه تصویر و PDF',
+        icon: FolderArchive,
+        rowClass:
+          'bg-[#F4EAD5] border-[#D7C7A8] dark:bg-[#2F6BFF] dark:border-[#2F6BFF]',
+        iconBoxClass: 'bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#090A10] dark:text-white',
+        titleClass: 'text-[#1E3B2F] dark:text-white',
+        subClass: 'text-[#284A3C] dark:text-[#F6F4EE]/90',
+        clipClass: 'text-[#1E3B2F] dark:text-white',
+      },
     ];
     return (
       <div className="relative h-80 sm:h-[340px] w-full flex items-center justify-center">
-        <div className="relative z-10 w-full max-w-sm rounded-3xl bg-[#041630]/95 border border-white/10 p-5 shadow-2xl space-y-3">
+        <div className="relative z-10 w-full max-w-sm rounded-3xl bg-[#152B22] dark:bg-[#090A10] border border-[#2C5242] dark:border-[#2F6BFF]/45 p-5 shadow-2xl space-y-3">
           <AnimatedLogoStageHeader subtitle="بایگانی دیجیتال اوراق" />
 
           <div className="space-y-2">
@@ -316,22 +373,24 @@ const SlideMotionGraphic: React.FC<{slideId: number}> = ({slideId}) => {
                     ease: [0.16, 1, 0.3, 1],
                   }}
                   whileHover={{x: -4}}
-                  className="rounded-xl bg-slate-900/90 border border-white/10 hover:border-teal-400/40 px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors"
+                  className={`rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors ${item.rowClass}`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-teal-500/15 border border-teal-400/25 flex items-center justify-center shrink-0">
-                      <Icon className="w-4 h-4 text-teal-300" />
+                    <div
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${item.iconBoxClass}`}
+                    >
+                      <Icon className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-white truncate">
+                      <p className={`text-xs font-bold truncate ${item.titleClass}`}>
                         {item.title}
                       </p>
-                      <p className="text-[10px] text-slate-400 truncate">
+                      <p className={`text-[10px] truncate ${item.subClass}`}>
                         {item.sub}
                       </p>
                     </div>
                   </div>
-                  <Paperclip className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <Paperclip className={`w-4 h-4 shrink-0 ${item.clipClass}`} />
                 </motion.div>
               );
             })}
@@ -342,23 +401,32 @@ const SlideMotionGraphic: React.FC<{slideId: number}> = ({slideId}) => {
   }
 
   // Slide 4: Analytics & Official Reports Motion Graphic
-  const bars = [44, 66, 52, 86, 74, 96];
+  const bars = [
+    {pct: 44, barClass: 'bg-[#1E3B2F]/45 dark:bg-[#2F6BFF]/45'},
+    {pct: 66, barClass: 'bg-[#1E3B2F]/70 dark:bg-[#2F6BFF]/70'},
+    {pct: 52, barClass: 'bg-[#1E3B2F]/55 dark:bg-[#2F6BFF]/55'},
+    {pct: 86, barClass: 'bg-[#1E3B2F]/85 dark:bg-[#2F6BFF]/85'},
+    {pct: 74, barClass: 'bg-[#1E3B2F]/75 dark:bg-[#2F6BFF]/75'},
+    {pct: 96, barClass: 'bg-[#1E3B2F] dark:bg-[#2F6BFF]'},
+  ];
   return (
     <div className="relative h-80 sm:h-[340px] w-full flex items-center justify-center">
-      <div className="relative z-10 w-full max-w-sm rounded-3xl bg-[#041630]/95 border border-white/10 p-5 shadow-2xl space-y-3.5">
+      <div className="relative z-10 w-full max-w-sm rounded-3xl bg-[#152B22] dark:bg-[#090A10] border border-[#2C5242] dark:border-[#2F6BFF]/45 p-5 shadow-2xl space-y-3.5">
         <AnimatedLogoStageHeader subtitle="گزارش‌های تحلیلی و رسمی" />
 
-        <div className="rounded-2xl bg-slate-900/90 border border-white/10 p-4">
+        <div className="rounded-2xl bg-[#F4EAD5] dark:bg-[#0E1630] border border-[#D7C7A8] dark:border-[#2F6BFF]/45 p-4">
           <div className="flex items-center justify-between pb-2.5">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
-              <BarChart3 className="w-4 h-4 text-teal-400" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1E3B2F] dark:text-white">
+              <BarChart3 className="w-4 h-4 text-[#1E3B2F] dark:text-[#749AFF]" />
               <span>تحلیل تعهدات سال مالی</span>
             </span>
-            <TrendingUp className="w-4 h-4 text-emerald-400" />
+            <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#1E3B2F] dark:bg-[#2F6BFF]">
+              <TrendingUp className="w-3.5 h-3.5 text-[#F4EAD5] dark:text-white" />
+            </span>
           </div>
 
           <div className="mt-2 h-24 flex items-end justify-between gap-2 px-1">
-            {bars.map((pct, i) => (
+            {bars.map((bar, i) => (
               <motion.div
                 key={i}
                 initial={{scaleY: 0.15, opacity: 0.4}}
@@ -368,14 +436,8 @@ const SlideMotionGraphic: React.FC<{slideId: number}> = ({slideId}) => {
                   delay: i * 0.08,
                   ease: [0.16, 1, 0.3, 1],
                 }}
-                style={{height: `${pct}%`, transformOrigin: 'bottom'}}
-                className={`flex-1 rounded-t-lg ${
-                  i === bars.length - 1
-                    ? 'bg-emerald-400'
-                    : i === bars.length - 3
-                      ? 'bg-amber-400/90'
-                      : 'bg-teal-500/80'
-                }`}
+                style={{height: `${bar.pct}%`, transformOrigin: 'bottom'}}
+                className={`flex-1 rounded-t-lg ${bar.barClass}`}
               />
             ))}
           </div>
@@ -386,19 +448,27 @@ const SlideMotionGraphic: React.FC<{slideId: number}> = ({slideId}) => {
             initial={{opacity: 0, y: 10}}
             animate={{opacity: 1, y: 0}}
             transition={{duration: 0.35, delay: 0.25}}
-            className="rounded-xl bg-slate-900/90 border border-white/10 px-3.5 py-2.5 flex items-center gap-2.5"
+            className="rounded-xl bg-[#1E3B2F] dark:bg-[#0E1630] border border-[#2F5948] dark:border-[#2F6BFF]/45 px-3 py-2.5 flex items-center gap-2.5"
           >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span className="text-xs font-semibold text-white">خروجی اکسل</span>
+            <span className="w-7 h-7 rounded-lg bg-[#F4EAD5] dark:bg-[#2F6BFF] flex items-center justify-center shrink-0">
+              <FileSpreadsheet className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-white" />
+            </span>
+            <span className="text-xs font-semibold text-[#F4EAD5] dark:text-white">
+              خروجی اکسل
+            </span>
           </motion.div>
           <motion.div
             initial={{opacity: 0, y: 10}}
             animate={{opacity: 1, y: 0}}
             transition={{duration: 0.35, delay: 0.32}}
-            className="rounded-xl bg-slate-900/90 border border-white/10 px-3.5 py-2.5 flex items-center gap-2.5"
+            className="rounded-xl bg-[#1E3B2F] dark:bg-[#0E1630] border border-[#2F5948] dark:border-[#2F6BFF]/45 px-3 py-2.5 flex items-center gap-2.5"
           >
-            <Printer className="w-4 h-4 text-amber-300 shrink-0" />
-            <span className="text-xs font-semibold text-white">گزارش چاپی</span>
+            <span className="w-7 h-7 rounded-lg bg-[#F4EAD5] dark:bg-[#2F6BFF] flex items-center justify-center shrink-0">
+              <Printer className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-white" />
+            </span>
+            <span className="text-xs font-semibold text-[#F4EAD5] dark:text-white">
+              گزارش چاپی
+            </span>
           </motion.div>
         </div>
       </div>
@@ -438,13 +508,7 @@ export const HomeSliderPage: React.FC<HomeSliderPageProps> = ({
       <div className="space-y-20 pb-20">
         {/* Interactive Full-Width Branded Motion-Graphic Slider */}
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-          <div className="relative overflow-hidden rounded-3xl bg-[#021024] border border-slate-800 p-6 sm:p-10 lg:p-14">
-            {/* Subtle Atmospheric Glow matching Agahim Brand Palette */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.14),transparent_45%),radial-gradient(circle_at_bottom_right,rgba(245,158,11,0.08),transparent_45%)]"
-            />
-
+          <div className="relative overflow-hidden rounded-3xl bg-[#1E3B2F] dark:bg-[#0E1630] border border-[#2B5242] dark:border-[#2F6BFF]/45 p-6 sm:p-10 lg:p-14 shadow-xl">
             <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               {/* Text & Primary CTA Column */}
               <div className="lg:col-span-7">
@@ -456,18 +520,18 @@ export const HomeSliderPage: React.FC<HomeSliderPageProps> = ({
                     exit={{opacity: 0, y: -12}}
                     transition={{duration: 0.3, ease: [0.16, 1, 0.3, 1]}}
                   >
-                    <p className="text-xs sm:text-sm font-semibold text-emerald-400 tracking-tight">
+                    <p className="text-xs sm:text-sm font-semibold tracking-tight text-[#F4EAD5]/80 dark:text-[#749AFF]">
                       {active.kicker}
                     </p>
 
                     <h1
                       style={{textWrap: 'balance'}}
-                      className="mt-3 text-2xl sm:text-4xl lg:text-[2.6rem] font-extrabold text-white leading-[1.35]"
+                      className="mt-3 text-2xl sm:text-4xl lg:text-[2.6rem] font-extrabold text-[#F4EAD5] dark:text-white leading-[1.35]"
                     >
                       {active.title}
                     </h1>
 
-                    <p className="mt-4 text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
+                    <p className="mt-4 text-sm sm:text-base text-[#F4EAD5]/85 dark:text-[#F6F4EE]/85 leading-relaxed max-w-2xl">
                       {active.description}
                     </p>
                   </motion.div>
@@ -477,7 +541,7 @@ export const HomeSliderPage: React.FC<HomeSliderPageProps> = ({
                   <button
                     type="button"
                     onClick={onOpenPortal}
-                    className="inline-flex items-center gap-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 px-6 py-3 text-sm font-semibold text-white transition-colors whitespace-nowrap shrink-0 min-h-[48px]"
+                    className="inline-flex items-center gap-2.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] px-6 py-3 text-sm font-bold text-[#090A10] transition-colors whitespace-nowrap shrink-0 min-h-[48px]"
                   >
                     <span>ورود یا ثبت‌نام در پرتال مشتریان</span>
                     <ArrowLeft className="w-4 h-4" />
@@ -503,7 +567,7 @@ export const HomeSliderPage: React.FC<HomeSliderPageProps> = ({
             </div>
 
             {/* Slide Controls & Progress */}
-            <div className="relative z-10 mt-8 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
+            <div className="relative z-10 mt-8 pt-6 border-t border-[#F4EAD5]/15 dark:border-[#2F6BFF]/25 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-2">
                 {HERO_SLIDES.map((slide, idx) => (
                   <button
@@ -513,12 +577,12 @@ export const HomeSliderPage: React.FC<HomeSliderPageProps> = ({
                     aria-label={`اسلاید ${idx + 1}: ${slide.kicker}`}
                     className={`h-2 rounded-full transition-all ${
                       idx === currentSlide
-                        ? 'w-10 bg-emerald-400'
-                        : 'w-3 bg-white/30 hover:bg-white/55'
+                        ? 'w-10 bg-[#FF3EA5] dark:bg-[#FF7A1A]'
+                        : 'w-3 bg-[#F4EAD5]/30 dark:bg-[#2F6BFF]/40 hover:bg-[#F4EAD5]/60 dark:hover:bg-[#2F6BFF]/75'
                     }`}
                   />
                 ))}
-                <span className="mr-3 text-xs text-slate-300 font-mono-num">
+                <span className="mr-3 text-xs text-[#F4EAD5]/80 dark:text-[#90AEFF] font-mono-num">
                   {String(currentSlide + 1).padStart(2, '0')} /{' '}
                   {String(HERO_SLIDES.length).padStart(2, '0')}
                 </span>
@@ -528,7 +592,7 @@ export const HomeSliderPage: React.FC<HomeSliderPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsPlaying((v) => !v)}
-                  className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+                  className="w-10 h-10 rounded-xl bg-[#152B22] border border-[#2C5242] hover:border-[#FF3EA5] text-[#F4EAD5] dark:bg-[#090A10] dark:border-[#2F6BFF]/45 dark:hover:border-[#FF7A1A] dark:text-[#F6F4EE] flex items-center justify-center transition-colors"
                   aria-label={isPlaying ? 'توقف اسلایدر' : 'پخش خودکار اسلایدر'}
                 >
                   {isPlaying ? (
@@ -540,7 +604,7 @@ export const HomeSliderPage: React.FC<HomeSliderPageProps> = ({
                 <button
                   type="button"
                   onClick={goPrev}
-                  className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+                  className="w-10 h-10 rounded-xl bg-[#152B22] border border-[#2C5242] hover:border-[#FF3EA5] text-[#F4EAD5] dark:bg-[#090A10] dark:border-[#2F6BFF]/45 dark:hover:border-[#FF7A1A] dark:text-[#F6F4EE] flex items-center justify-center transition-colors"
                   aria-label="اسلاید قبلی"
                 >
                   <ChevronRight className="w-5 h-5" />
@@ -548,7 +612,7 @@ export const HomeSliderPage: React.FC<HomeSliderPageProps> = ({
                 <button
                   type="button"
                   onClick={goNext}
-                  className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+                  className="w-10 h-10 rounded-xl bg-[#152B22] border border-[#2C5242] hover:border-[#FF3EA5] text-[#F4EAD5] dark:bg-[#090A10] dark:border-[#2F6BFF]/45 dark:hover:border-[#FF7A1A] dark:text-[#F6F4EE] flex items-center justify-center transition-colors"
                   aria-label="اسلاید بعدی"
                 >
                   <ChevronLeft className="w-5 h-5" />
@@ -560,40 +624,40 @@ export const HomeSliderPage: React.FC<HomeSliderPageProps> = ({
 
         {/* Capabilities Asymmetric Grid */}
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-8 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-8 border-b border-[#1E3B2F]/20 dark:border-[#2F6BFF]/35">
             <div>
-              <p className="text-xs font-semibold text-teal-700 dark:text-teal-400">
+              <p className="text-xs font-bold text-[#1E3B2F] dark:text-[#749AFF]">
                 ساختار یکپارچه مدیریت تعهدات مالیاتی آگاهیم
               </p>
-              <h2 className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+              <h2 className="mt-2 text-2xl sm:text-3xl font-bold text-[#1E3B2F] dark:text-white">
                 امکانات کلیدی اپلیکیشن برای مودیان و حسابداران
               </h2>
             </div>
-            <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md">
+            <p className="text-sm text-[#284A3C] dark:text-[#90AEFF] max-w-md">
               مشاهده وب‌سایت و آشنایی با قوانین بدون نیاز به ثبت‌نام آزاد است؛ پس از ورود به پرتال مشتریان می‌توانید بی‌نهایت کسب‌وکار تعریف کنید.
             </p>
           </div>
 
           <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Wide feature */}
-            <div className="md:col-span-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-7 flex flex-col justify-between">
+            {/* Wide feature 01 */}
+            <div className="md:col-span-2 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 p-7 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-bold text-[#284A3C] dark:text-[#749AFF]">
                     ۰۱. ساختار چندکسب‌وکاری نامحدود
                   </span>
-                  <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/50 flex items-center justify-center">
-                    <Building2 className="w-5 h-5 text-teal-700 dark:text-teal-400" />
+                  <div className="w-10 h-10 rounded-xl bg-[#1E3B2F] dark:bg-[#2F6BFF] flex items-center justify-center">
+                    <Building2 className="w-5 h-5 text-[#F4EAD5] dark:text-white" />
                   </div>
                 </div>
-                <h3 className="mt-4 text-xl font-bold text-slate-900 dark:text-white">
+                <h3 className="mt-4 text-xl font-bold text-[#1E3B2F] dark:text-white">
                   تفکیک کامل اشخاص حقیقی و حقوقی با داشبورد مجزا
                 </h3>
-                <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">
+                <p className="mt-3 text-sm leading-relaxed text-[#284A3C] dark:text-[#F6F4EE]/85 max-w-2xl">
                   پس از ثبت‌نام سریع با شماره موبایل و کد پیامکی، می‌توانید به تعداد نامحدود شرکت (حقوقی) یا واحد صنفی (حقیقی) تعریف کنید. با انتخاب هر کسب‌وکار از لیست، وارد داشبورد مالیاتی کاملاً مستقل آن می‌شوید.
                 </p>
               </div>
-              <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-x-6 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
+              <div className="mt-6 pt-5 border-t border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30 flex flex-wrap gap-x-6 gap-y-2 text-xs font-medium text-[#355849] dark:text-[#90AEFF]">
                 <span>تغییر سریع بین کسب‌وکارها</span>
                 <span aria-hidden="true">·</span>
                 <span>ثبت شناسه ملی و کد اقتصادی</span>
@@ -602,66 +666,66 @@ export const HomeSliderPage: React.FC<HomeSliderPageProps> = ({
               </div>
             </div>
 
-            {/* Narrow feature */}
-            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-7 flex flex-col justify-between">
+            {/* Narrow feature 02: Solid Structural Card (30% role) */}
+            <div className="rounded-2xl bg-[#1E3B2F] dark:bg-[#2F6BFF] border border-[#1E3B2F] dark:border-[#2F6BFF] p-7 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-bold text-[#F4EAD5]/80 dark:text-white/90">
                     ۰۲. سال مالی ۱۳۸۰ تا ۱۵۰۰
                   </span>
-                  <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/50 flex items-center justify-center">
-                    <FileCheck2 className="w-5 h-5 text-teal-700 dark:text-teal-400" />
+                  <div className="w-10 h-10 rounded-xl bg-[#F4EAD5] dark:bg-[#090A10] flex items-center justify-center">
+                    <FileCheck2 className="w-5 h-5 text-[#1E3B2F] dark:text-white" />
                   </div>
                 </div>
-                <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">
+                <h3 className="mt-4 text-lg font-bold text-[#F4EAD5] dark:text-white">
                   انتخابگر جستجوپذیر و ۶ پایه مالیاتی
                 </h3>
-                <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                <p className="mt-3 text-sm leading-relaxed text-[#F4EAD5]/85 dark:text-[#F6F4EE]/95">
                   جستجوی فوری سال مالی، انتخاب دقیق نوع مالیات (با فصل‌بندی ارزش افزوده و پایانه‌های فروشگاهی) و ۵ نوع اوراق همراه با تاریخ صدور، ابلاغ و آخرین مهلت اعتراض.
                 </p>
               </div>
             </div>
 
-            {/* Narrow feature */}
-            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-7 flex flex-col justify-between">
+            {/* Narrow feature 03 */}
+            <div className="rounded-2xl bg-[#EDE0C6] dark:bg-[#111B3D] border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 p-7 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-bold text-[#284A3C] dark:text-[#749AFF]">
                     ۰۳. هشدار پیامکی و تقویم شمسی
                   </span>
-                  <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center">
-                    <BellRing className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                  <div className="w-10 h-10 rounded-xl bg-[#1E3B2F] dark:bg-[#2F6BFF] flex items-center justify-center">
+                    <BellRing className="w-5 h-5 text-[#F4EAD5] dark:text-white" />
                   </div>
                 </div>
-                <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">
+                <h3 className="mt-4 text-lg font-bold text-[#1E3B2F] dark:text-white">
                   پایش آخرین مهلت اعتراض و اقدام
                 </h3>
-                <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                <p className="mt-3 text-sm leading-relaxed text-[#284A3C] dark:text-[#F6F4EE]/85">
                   نمایش خودکار پرونده‌های نزدیک به موعد اعتراض یا اقدام روی تقویم پیشرفته شمسی و ارسال یادآور پیامکی بر اساس بازه روزهای دلخواه شما.
                 </p>
               </div>
             </div>
 
-            {/* Wide feature */}
-            <div className="md:col-span-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-7 flex flex-col justify-between">
+            {/* Wide feature 04 */}
+            <div className="md:col-span-2 rounded-2xl bg-[#1E3B2F] dark:bg-[#0E1630] border border-[#1E3B2F] dark:border-[#2F6BFF]/50 p-7 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-bold text-[#F4EAD5]/80 dark:text-[#749AFF]">
                     ۰۴. گزارش‌های تحلیلی، اکسل و چاپ رسمی
                   </span>
-                  <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/50 flex items-center justify-center">
-                    <FileSpreadsheet className="w-5 h-5 text-teal-700 dark:text-teal-400" />
+                  <div className="w-10 h-10 rounded-xl bg-[#F4EAD5] dark:bg-[#2F6BFF] flex items-center justify-center">
+                    <FileSpreadsheet className="w-5 h-5 text-[#1E3B2F] dark:text-white" />
                   </div>
                 </div>
-                <h3 className="mt-4 text-xl font-bold text-slate-900 dark:text-white">
+                <h3 className="mt-4 text-xl font-bold text-[#F4EAD5] dark:text-white">
                   گزارش‌گیری ترکیبی و خروجی استاندارد برای مدیریت و حسابرسی
                 </h3>
-                <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300 max-w-2xl">
+                <p className="mt-3 text-sm leading-relaxed text-[#F4EAD5]/85 dark:text-[#F6F4EE]/85 max-w-2xl">
                   در هر لحظه گزارش‌های دقیق به تفکیک سال مالی، نوع مالیات و نوع اوراق تهیه کنید، نمودار توزیع تعهدات را ببینید و خروجی اکسل یا گزارش آماده چاپ دریافت نمایید.
                 </p>
               </div>
-              <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+              <div className="mt-6 pt-5 border-t border-[#F4EAD5]/15 dark:border-[#2F6BFF]/30 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-4 text-xs text-[#F4EAD5]/80 dark:text-[#90AEFF]">
                   <span>قابل نصب روی موبایل و دسکتاپ</span>
                   <span aria-hidden="true">·</span>
                   <span>دسترسی آفلاین به پرونده‌ها</span>
@@ -669,7 +733,7 @@ export const HomeSliderPage: React.FC<HomeSliderPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('rules')}
-                  className="text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline"
+                  className="px-4 py-2 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] text-xs font-bold text-[#090A10] transition-colors"
                 >
                   مطالعه قوانین و ضوابط آگاهیم
                 </button>

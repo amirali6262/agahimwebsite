@@ -29,10 +29,10 @@ import {
   SmsMessage,
   TaxCase,
 } from './types/tax';
+import {formatDocumentTitle} from './utils/caseChains';
 import {daysUntilJalaliDate, toPersianDigits} from './utils/jalali';
 import {
   deleteAttachmentBlob,
-  getTaxCaseDeletionGuard,
   loadAlertSettings,
   loadBusinesses,
   loadCustomers,
@@ -179,7 +179,7 @@ export default function App() {
         phone: activeCustomer.phone,
         kind: 'deadline_alert',
         title: `هشدار سررسید مالیاتی · ${biz?.name || ''}`,
-        body: `${taxCase.documentType} (${taxCase.taxType}) سال مالی ${toPersianDigits(taxCase.fiscalYear)} با تاریخ سررسید ${toPersianDigits(taxCase.dueDate)} — ${timingText}.`,
+        body: `${formatDocumentTitle(taxCase)} (${taxCase.taxType}${taxCase.season ? ` - فصل ${taxCase.season}` : ''}) سال مالی ${toPersianDigits(taxCase.fiscalYear)} با تاریخ سررسید ${toPersianDigits(taxCase.dueDate)} — ${timingText}.`,
         businessId: taxCase.businessId,
         taxCaseId: taxCase.id,
       });
@@ -238,7 +238,7 @@ export default function App() {
           phone: customer.phone,
           kind: 'deadline_alert',
           title: `یادآور خودکار سررسید · ${biz?.name || ''}`,
-          body: `${urgentCase.documentType} (${urgentCase.taxType}) سال مالی ${toPersianDigits(urgentCase.fiscalYear)} سررسید ${toPersianDigits(urgentCase.dueDate)} نیازمند پیگیری است.`,
+          body: `${formatDocumentTitle(urgentCase)} (${urgentCase.taxType}${urgentCase.season ? ` - فصل ${urgentCase.season}` : ''}) سال مالی ${toPersianDigits(urgentCase.fiscalYear)} سررسید ${toPersianDigits(urgentCase.dueDate)} نیازمند پیگیری است.`,
           businessId: urgentCase.businessId,
           taxCaseId: urgentCase.id,
         });
@@ -275,6 +275,11 @@ export default function App() {
       c.stageAttachments?.forEach((att) => {
         deleteAttachmentBlob(att.id).catch(() => {});
       });
+      c.workflowEvents?.forEach((evt) => {
+        if (evt.attachment?.id) {
+          deleteAttachmentBlob(evt.attachment.id).catch(() => {});
+        }
+      });
     });
     setTaxCases((prev) => prev.filter((c) => c.businessId !== businessId));
     setBusinesses((prev) => prev.filter((b) => b.id !== businessId));
@@ -285,11 +290,16 @@ export default function App() {
     }
   };
 
-  const handleAddTaxCase = (newCase: TaxCase) => {
-    setTaxCases((prev) => [newCase, ...prev]);
-    const days = daysUntilJalaliDate(newCase.dueDate);
-    if (days !== null && days <= alertSettings.leadDays) {
-      handleSendDeadlineSms(newCase, days);
+  const handleAddTaxCase = (newCaseOrList: TaxCase | TaxCase[]) => {
+    const incoming = Array.isArray(newCaseOrList)
+      ? newCaseOrList
+      : [newCaseOrList];
+    setTaxCases((prev) => [...incoming, ...prev]);
+    for (const item of incoming) {
+      const days = daysUntilJalaliDate(item.dueDate);
+      if (days !== null && days <= alertSettings.leadDays) {
+        handleSendDeadlineSms(item, days);
+      }
     }
   };
 
@@ -299,33 +309,97 @@ export default function App() {
     );
   };
 
-  const handleDeleteTaxCase = (caseId: string) => {
-    const target = taxCases.find((c) => c.id === caseId);
-    if (!target) return;
-    const guard = getTaxCaseDeletionGuard(target, taxCases);
-    if (!guard.allowed) return;
-    const candidateIds = [
-      ...(target.attachment?.id ? [target.attachment.id] : []),
-      ...(target.stageAttachments?.map((att) => att.id) ?? []),
-    ];
+  const handleDeleteTaxCases = (caseIds: string[]) => {
+    const deleteSet = new Set(caseIds);
+    const targets = taxCases.filter((c) => deleteSet.has(c.id));
+    if (targets.length === 0) return;
+
+    // Protect referential integrity if a single node with an active surviving child is passed
+    const wouldOrphan = taxCases.some(
+      (c) =>
+        !deleteSet.has(c.id) &&
+        ((c.parentCaseId && deleteSet.has(c.parentCaseId)) ||
+          (c.previousAssessment?.sourceCaseId &&
+            deleteSet.has(c.previousAssessment.sourceCaseId))),
+    );
+    if (wouldOrphan) return;
+
+    const candidateIds: string[] = [];
+    for (const target of targets) {
+      if (target.attachment?.id) candidateIds.push(target.attachment.id);
+      target.stageAttachments?.forEach((att) => candidateIds.push(att.id));
+      target.workflowEvents?.forEach((evt) => {
+        if (evt.attachment?.id) candidateIds.push(evt.attachment.id);
+      });
+    }
+
+    const remaining = taxCases.filter((c) => !deleteSet.has(c.id));
     candidateIds.forEach((attId) => {
-      const stillReferenced = taxCases.some(
+      const stillReferenced = remaining.some(
         (c) =>
-          c.id !== caseId &&
-          (c.attachment?.id === attId ||
-            c.stageAttachments?.some((att) => att.id === attId)),
+          c.attachment?.id === attId ||
+          c.stageAttachments?.some((att) => att.id === attId) ||
+          c.workflowEvents?.some((evt) => evt.attachment?.id === attId),
       );
       if (!stillReferenced) {
         deleteAttachmentBlob(attId).catch(() => {});
       }
     });
-    setTaxCases((prev) => prev.filter((c) => c.id !== caseId));
+
+    // If a child node was deleted individually (e.g. from Timeline), revert its surviving parent's stage
+    const revertedParentMap = new Map<string, TaxCase>();
+    for (const target of targets) {
+      const pid = target.parentCaseId ?? target.previousAssessment?.sourceCaseId;
+      if (pid && !deleteSet.has(pid)) {
+        const parent = remaining.find((c) => c.id === pid);
+        if (parent) {
+          const events = parent.workflowEvents ?? [];
+          const lastEvt = events[events.length - 1];
+          if (lastEvt?.snapshotBefore) {
+            revertedParentMap.set(parent.id, {
+              ...parent,
+              ...lastEvt.snapshotBefore,
+              workflowEvents: events.slice(0, -1),
+              updatedAt: new Date().toISOString(),
+            });
+          } else {
+            revertedParentMap.set(parent.id, {
+              ...parent,
+              workflowStage: 'initial_assessment',
+              workflowStatus:
+                parent.documentType === 'برگ مطالبه'
+                  ? 'برگ مطالبه اولیه'
+                  : 'برگ تشخیص اولیه',
+              workflowEvents: events.length > 0 ? events.slice(0, -1) : events,
+              updatedAt: new Date().toISOString(),
+            });
+          }
+        }
+      }
+    }
+
+    setTaxCases(
+      remaining.map((c) => {
+        const updated = revertedParentMap.get(c.id) ?? c;
+        if (
+          updated.supplementaryOfCaseId &&
+          deleteSet.has(updated.supplementaryOfCaseId)
+        ) {
+          return {...updated, supplementaryOfCaseId: undefined};
+        }
+        return updated;
+      }),
+    );
+  };
+
+  const handleDeleteTaxCase = (caseId: string) => {
+    handleDeleteTaxCases([caseId]);
   };
 
   const unreadSmsCount = smsMessages.filter((m) => !m.read).length;
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen flex flex-col bg-[#F4EAD5] dark:bg-[#090A10] text-[#1E3B2F] dark:text-[#F6F4EE]">
       {appMode === 'public' ? (
         <>
           <PublicNavbar
@@ -354,10 +428,10 @@ export default function App() {
             {publicPage === 'contact' && <ContactPage />}
           </main>
 
-          <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 py-8">
+          <footer className="border-t border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30 bg-[#F4EAD5] dark:bg-[#090A10] py-8">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
-                <span className="inline-flex items-center rounded-lg bg-[#021024] px-2 py-1">
+              <div className="flex flex-wrap items-center gap-4 text-xs text-[#284A3C] dark:text-[#90AEFF]">
+                <span className="inline-flex items-center rounded-lg bg-[#1E3B2F] dark:bg-[#0E1630] dark:border dark:border-[#2F6BFF]/40 px-2 py-1">
                   <img
                     src="/assets/aistudio/download_4bf2ed15.png"
                     alt="آگاهیم"
@@ -419,7 +493,7 @@ export default function App() {
       ) : (
         <div className="min-h-screen flex flex-col">
           {/* Portal Top App Bar */}
-          <header className="no-print sticky top-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+          <header className="no-print sticky top-0 z-40 bg-[#F4EAD5]/95 dark:bg-[#090A10]/95 backdrop-blur-md border-b border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
                 <button
@@ -430,7 +504,7 @@ export default function App() {
                     )
                   }
                   aria-label="لیست کسب‌وکارهای آگاهیم"
-                  className="inline-flex items-center rounded-xl bg-[#021024] px-2.5 py-1 border border-slate-800/30 shrink-0"
+                  className="inline-flex items-center rounded-xl bg-[#1E3B2F] dark:bg-[#0E1630] px-2.5 py-1 border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 shrink-0"
                 >
                   <img
                     src="/assets/aistudio/download_4bf2ed15.png"
@@ -438,10 +512,10 @@ export default function App() {
                     className="h-8 w-auto object-contain"
                   />
                 </button>
-                <span className="hidden sm:inline text-slate-300 dark:text-slate-700">
+                <span className="hidden sm:inline text-[#1E3B2F]/35 dark:text-[#2F6BFF]/50">
                   /
                 </span>
-                <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400 truncate">
+                <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-[#1E3B2F]/10 dark:bg-[#2F6BFF]/20 border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 text-xs font-semibold text-[#1E3B2F] dark:text-[#F6F4EE] truncate">
                   پرتال مشتریان · {activeCustomer.fullName}
                 </span>
               </div>
@@ -450,7 +524,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setAppMode('public')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 min-h-[40px]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/40 px-3 py-2 text-xs font-medium text-[#1E3B2F] dark:text-[#F6F4EE] hover:bg-[#1E3B2F]/10 dark:hover:bg-[#2F6BFF]/20 min-h-[40px]"
                   title="مشاهده وب‌سایت عمومی"
                 >
                   <Globe className="w-4 h-4" />
@@ -460,13 +534,13 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setSmsInboxOpen(true)}
-                  className="relative inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 min-h-[40px]"
+                  className="relative inline-flex items-center gap-1.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] px-3 py-2 text-xs font-bold text-[#090A10] min-h-[40px] transition-colors"
                   aria-label="صندوق پیامک‌های شبیه‌سازی‌شده"
                 >
-                  <MessageSquare className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+                  <MessageSquare className="w-4 h-4 text-[#090A10]" />
                   <span className="hidden sm:inline">صندوق پیامک</span>
                   {unreadSmsCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-amber-600 text-white text-[10px] font-bold tabular-nums">
+                    <span className="px-1.5 py-0.5 rounded-md bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#090A10] dark:text-[#FF7A1A] text-[10px] font-bold tabular-nums">
                       {toPersianDigits(unreadSmsCount)}
                     </span>
                   )}
@@ -541,6 +615,7 @@ export default function App() {
                 onAddCase={handleAddTaxCase}
                 onUpdateCase={handleUpdateTaxCase}
                 onDeleteCase={handleDeleteTaxCase}
+                onDeleteCases={handleDeleteTaxCases}
                 onSendDeadlineSms={handleSendDeadlineSms}
                 activeTab={dashboardTab}
                 onChangeTab={setDashboardTab}

@@ -59,7 +59,7 @@ export const ContactPage: React.FC = () => {
       <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Contact Info Column */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-6">
+          <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 p-6 space-y-6">
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
               راه‌های ارتباطی مستقیم
             </h2>
@@ -126,11 +126,11 @@ export const ContactPage: React.FC = () => {
 
         {/* Contact Form Column */}
         <div className="lg:col-span-7">
-          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8">
+          <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 p-6 sm:p-8">
             {submitted ? (
               <div className="py-10 text-center space-y-4">
-                <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center">
-                  <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-[#1E3B2F] dark:bg-[#2F6BFF] flex items-center justify-center">
+                  <CheckCircle2 className="w-8 h-8 text-[#F4EAD5] dark:text-white" />
                 </div>
                 <h3 className="text-xl font-bold text-slate-900 dark:text-white">
                   پیام شما با موفقیت ثبت شد
@@ -236,7 +236,7 @@ export const ContactPage: React.FC = () => {
 
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold transition-colors min-h-[44px]"
+                  className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] text-[#090A10] text-sm font-bold transition-colors min-h-[44px]"
                 >
                   <Send className="w-4 h-4" />
                   <span>ارسال پیام</span>
