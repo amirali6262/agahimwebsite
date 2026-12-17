@@ -28,11 +28,13 @@ import {
   AlertSettings,
   AttachmentMeta,
   Business,
+  CaseEventType,
   isAssessmentDocument,
   TAX_DOCUMENT_TYPES,
   TAX_TYPES,
   TaxAssessmentSnapshot,
   TaxCase,
+  TaxCaseEvent,
   TaxDocumentType,
   TaxType,
   WorkflowEventSnapshot,
@@ -42,13 +44,19 @@ import {
   canOpenWorkflow,
   formatDocumentTitle,
   formatTaxTypeLabel,
+  getCaseAlertEvaluation,
   getDueBadgeText,
   getEffectiveWorkflowStage,
   getWorkflowBadgeInfo,
   TaxCaseChain,
 } from '../../utils/caseChains';
 import {
-  daysUntilJalaliDate,
+  appendCaseEvent,
+  deriveTaxCaseState,
+  resolveCaseEngine,
+  voidLastCaseEvent,
+} from '../../utils/caseLifecycle';
+import {
   formatRials,
   toEnglishDigits,
   toPersianDigits,
@@ -112,6 +120,9 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   );
   const [formInitialEditMode, setFormInitialEditMode] = useState(true);
   const [workflowCaseId, setWorkflowCaseId] = useState<string | null>(null);
+  const [preselectedEventType, setPreselectedEventType] = useState<
+    CaseEventType | undefined
+  >(undefined);
   const [timelineChainId, setTimelineChainId] = useState<string | null>(null);
   const [previewAttachment, setPreviewAttachment] =
     useState<AttachmentMeta | null>(null);
@@ -196,10 +207,19 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
 
       if (q) {
         const hay = ch.nodes
-          .map(
-            (n) =>
-              `${toEnglishDigits(n.fiscalYear)} ${n.taxType} ${n.season || ''} ${formatDocumentTitle(n)} ${n.documentNumber} ${n.boardInviteNumber || ''} ${n.expertOrderNumber || ''} ${n.expertName || ''} ${n.boardVerdictNumber || ''} ${n.notes}`,
-          )
+          .map((n) => {
+            const eventText =
+              resolveCaseEngine(n) === 'events'
+                ? `${deriveTaxCaseState(n).statusLabel} ${(n.events ?? [])
+                    .filter((e) => !e.voided)
+                    .map(
+                      (e) =>
+                        `${e.documentNumber || ''} ${e.expertName || ''} ${e.description || ''}`,
+                    )
+                    .join(' ')}`
+                : '';
+            return `${toEnglishDigits(n.fiscalYear)} ${n.taxType} ${n.season || ''} ${formatDocumentTitle(n)} ${n.documentNumber} ${n.boardInviteNumber || ''} ${n.expertOrderNumber || ''} ${n.expertName || ''} ${n.boardVerdictNumber || ''} ${n.notes} ${eventText}`;
+          })
           .join(' ')
           .toLowerCase();
         if (!hay.includes(q)) return false;
@@ -224,7 +244,17 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
       if (filterDocType !== 'all' && c.documentType !== filterDocType)
         return false;
       if (q) {
-        const hay = `${toEnglishDigits(c.fiscalYear)} ${c.taxType} ${c.season || ''} ${formatDocumentTitle(c)} ${c.documentNumber} ${c.boardInviteNumber || ''} ${c.expertOrderNumber || ''} ${c.expertName || ''} ${c.boardVerdictNumber || ''} ${c.notes}`.toLowerCase();
+        const eventText =
+          resolveCaseEngine(c) === 'events'
+            ? `${deriveTaxCaseState(c).statusLabel} ${(c.events ?? [])
+                .filter((e) => !e.voided)
+                .map(
+                  (e) =>
+                    `${e.documentNumber || ''} ${e.expertName || ''} ${e.description || ''}`,
+                )
+                .join(' ')}`
+            : '';
+        const hay = `${toEnglishDigits(c.fiscalYear)} ${c.taxType} ${c.season || ''} ${formatDocumentTitle(c)} ${c.documentNumber} ${c.boardInviteNumber || ''} ${c.expertOrderNumber || ''} ${c.expertName || ''} ${c.boardVerdictNumber || ''} ${c.notes} ${eventText}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -248,12 +278,23 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
     return cases
       .map((c) => ({
         taxCase: c,
-        daysLeft: daysUntilJalaliDate(c.dueDate),
+        evalInfo: getCaseAlertEvaluation(c, alertSettings.leadDays),
       }))
       .filter(
-        (item): item is {taxCase: TaxCase; daysLeft: number} =>
-          item.daysLeft !== null && item.daysLeft <= alertSettings.leadDays,
+        (
+          item,
+        ): item is {
+          taxCase: TaxCase;
+          evalInfo: ReturnType<typeof getCaseAlertEvaluation> & {
+            daysLeft: number;
+          };
+        } => item.evalInfo.isUrgent && item.evalInfo.daysLeft !== null,
       )
+      .map((item) => ({
+        taxCase: item.taxCase,
+        daysLeft: item.evalInfo.daysLeft,
+        evalInfo: item.evalInfo,
+      }))
       .sort((a, b) => a.daysLeft - b.daysLeft);
   }, [cases, alertSettings.leadDays]);
 
@@ -796,6 +837,20 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
     });
   };
 
+  const handleAppendCaseEvent = (caseId: string, newEvent: TaxCaseEvent) => {
+    const target = cases.find((c) => c.id === caseId);
+    if (!target || resolveCaseEngine(target) !== 'events') return;
+    onUpdateCase(appendCaseEvent(target, newEvent));
+    setWorkflowCaseId(null);
+    setPreselectedEventType(undefined);
+  };
+
+  const handleVoidLastCaseEvent = (caseId: string, reason: string) => {
+    const target = cases.find((c) => c.id === caseId);
+    if (!target || resolveCaseEngine(target) !== 'events') return;
+    onUpdateCase(voidLastCaseEvent(target, reason));
+  };
+
   const renderChainsTable = (items: TaxCaseChain[]) => (
     <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 overflow-hidden">
       <div className="overflow-x-auto">
@@ -812,8 +867,18 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           <tbody className="divide-y divide-slate-200/70 dark:divide-[#2F6BFF]/20 text-xs">
             {items.map((chain) => {
               const latest = chain.latestCase;
+              const isEvents = resolveCaseEngine(latest) === 'events';
+              const derived = isEvents
+                ? (chain.derivedState ?? deriveTaxCaseState(latest))
+                : null;
+              const alertEval = isEvents
+                ? getCaseAlertEvaluation(latest, alertSettings.leadDays)
+                : null;
+              const effectiveDueDate = isEvents
+                ? (derived!.nextDeadline.date ?? '')
+                : latest.dueDate;
               const dueInfo = getDueBadgeText(
-                latest.dueDate,
+                effectiveDueDate,
                 alertSettings.leadDays,
               );
               const statusInfo = getWorkflowBadgeInfo(latest);
@@ -821,7 +886,11 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 (sum, node) =>
                   sum +
                   (node.attachment ? 1 : 0) +
-                  (node.stageAttachments?.length ?? 0),
+                  (node.stageAttachments?.length ?? 0) +
+                  (node.events?.reduce(
+                    (eSum, ev) => eSum + (ev.attachment ? 1 : 0),
+                    0,
+                  ) ?? 0),
                 0,
               );
 
@@ -840,6 +909,11 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                       {chain.nodes.length > 1 && (
                         <span className="px-1.5 py-0.5 rounded bg-[#EDE0C6] dark:bg-[#2F6BFF]/25 text-[#1E3B2F] dark:text-[#90AEFF] text-[10px] font-bold">
                           · {toPersianDigits(chain.nodes.length)} مرحله
+                        </span>
+                      )}
+                      {isEvents && derived && derived.activeEvents.length > 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#EDE0C6] dark:bg-[#2F6BFF]/25 text-[#1E3B2F] dark:text-[#90AEFF] text-[10px] font-bold">
+                          · {toPersianDigits(derived.activeEvents.length)} رویداد
                         </span>
                       )}
                       {totalAttachments > 0 && (
@@ -884,6 +958,78 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                       {statusInfo.label}
                     </span>
                     {(() => {
+                      if (isEvents && derived) {
+                        const lastWithHearing = [...derived.activeEvents]
+                          .reverse()
+                          .find((e) => e.type === 'board_invite' && e.hearingDate);
+                        if (
+                          derived.stageId.endsWith('_invited') &&
+                          lastWithHearing?.hearingDate
+                        ) {
+                          return (
+                            <p className="text-[10px] text-[#1E3B2F] dark:text-[#90AEFF] font-mono-num mt-1 truncate max-w-[230px]">
+                              رسیدگی: {toPersianDigits(lastWithHearing.hearingDate)}
+                              {lastWithHearing.hearingTime
+                                ? ` · ${toPersianDigits(lastWithHearing.hearingTime)}`
+                                : ''}
+                              {lastWithHearing.hearingLocation
+                                ? ` · ${lastWithHearing.hearingLocation}`
+                                : ''}
+                            </p>
+                          );
+                        }
+                        const lastExpert = [...derived.activeEvents]
+                          .reverse()
+                          .find(
+                            (e) =>
+                              (e.type === 'board_expert_order' ||
+                                e.type === 'art238_expert_order' ||
+                                e.type === 'divan_official_expert') &&
+                              (e.expertName || e.documentNumber),
+                          );
+                        if (lastExpert) {
+                          return (
+                            <p className="text-[10px] text-[#1E3B2F] dark:text-[#90AEFF] mt-1 font-mono-num truncate max-w-[230px]">
+                              کارشناس:{' '}
+                              {lastExpert.expertName ||
+                                toPersianDigits(lastExpert.documentNumber || '')}
+                            </p>
+                          );
+                        }
+                        const lastVerdict = [...derived.activeEvents]
+                          .reverse()
+                          .find(
+                            (e) =>
+                              (e.type === 'board_verdict' ||
+                                e.type === 'supreme_verdict' ||
+                                e.type === 'divan_verdict' ||
+                                e.type === 'divan_final_verdict' ||
+                                e.type === 'art251_verdict') &&
+                              e.documentNumber,
+                          );
+                        if (lastVerdict?.documentNumber) {
+                          return (
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono-num mt-1">
+                              رای: {toPersianDigits(lastVerdict.documentNumber)}
+                              {lastVerdict.eventDate
+                                ? ` (${toPersianDigits(lastVerdict.eventDate)})`
+                                : ''}
+                            </p>
+                          );
+                        }
+                        const lastObj = [...derived.activeEvents]
+                          .reverse()
+                          .find((e) => e.type === 'objection_238');
+                        if (lastObj) {
+                          return (
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono-num mt-1">
+                              اعتراض ۲۳۸: {toPersianDigits(lastObj.eventDate)}
+                            </p>
+                          );
+                        }
+                        return null;
+                      }
+
                       const stage = getEffectiveWorkflowStage(latest);
                       if (
                         (stage.endsWith('_invited') ||
@@ -944,12 +1090,35 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                     className="py-3.5 px-4 whitespace-nowrap"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <p className="font-mono-num text-slate-800 dark:text-slate-200 font-semibold">
-                      {toPersianDigits(latest.dueDate)}
-                    </p>
-                    <p className={`text-[11px] mt-0.5 ${dueInfo.className}`}>
-                      {dueInfo.label}
-                    </p>
+                    {effectiveDueDate ? (
+                      <>
+                        <p className="font-mono-num text-slate-800 dark:text-slate-200 font-semibold">
+                          {toPersianDigits(effectiveDueDate)}
+                        </p>
+                        <p className={`text-[11px] mt-0.5 ${dueInfo.className}`}>
+                          {dueInfo.label}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                        {derived?.nextDeadline.label || 'بدون مهلت فعال'}
+                      </p>
+                    )}
+                    {isEvents && alertEval?.reminderActive && (
+                      <p className="text-[10px] text-amber-700 dark:text-amber-400 font-semibold mt-0.5">
+                        یادآور یک‌ماهه شورا فعال شد
+                      </p>
+                    )}
+                    {isEvents && alertEval?.deadlineNote && (
+                      <p className="text-[10px] text-amber-700 dark:text-amber-400 mt-0.5 max-w-[230px] whitespace-normal">
+                        {alertEval.deadlineNote}
+                      </p>
+                    )}
+                    {isEvents && derived?.informationalDeadline?.date && (
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono-num mt-0.5">
+                        اطلاع‌رسانی: {toPersianDigits(derived.informationalDeadline.date)}
+                      </p>
+                    )}
                     {canOpenWorkflow(latest) && (
                       <button
                         type="button"
@@ -958,12 +1127,20 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                       >
                         <ArrowLeftRight className="w-3 h-3" />
                         <span>
-                          {getEffectiveWorkflowStage(latest) === 'finalized'
-                            ? 'اعتراض فوق‌العاده (شورا / دیوان / ۲۵۱)'
-                            : getEffectiveWorkflowStage(latest) !==
-                                'initial_assessment'
-                              ? 'ثبت مرحله بعد / نتیجه'
-                              : 'تعیین وضعیت / اقدام'}
+                          {isEvents && derived
+                            ? derived.stageId === 'closed'
+                              ? 'مشاهده وضعیت / برگشت'
+                              : derived.stageId === 'final_sheet_issued'
+                                ? 'اعتراض فوق‌العاده (شورا / دیوان / ۲۵۱)'
+                                : derived.stageId !== 'assessment_notified'
+                                  ? 'ثبت رویداد / نتیجه بعدی'
+                                  : 'تعیین وضعیت / اقدام'
+                            : getEffectiveWorkflowStage(latest) === 'finalized'
+                              ? 'اعتراض فوق‌العاده (شورا / دیوان / ۲۵۱)'
+                              : getEffectiveWorkflowStage(latest) !==
+                                  'initial_assessment'
+                                ? 'ثبت مرحله بعد / نتیجه'
+                                : 'تعیین وضعیت / اقدام'}
                         </span>
                       </button>
                     )}
@@ -1424,55 +1601,70 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   <div className="divide-y divide-slate-200/80 dark:divide-[#2F6BFF]/25 rounded-xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-[#1E3B2F]/15 dark:border-[#2F6BFF]/35">
                     {upcomingAlerts
                       .slice(0, 4)
-                      .map(({chain, taxCase, daysLeft}) => (
-                        <div
-                          key={taxCase.id}
-                          className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <p className="font-bold text-[#1E3B2F] dark:text-[#F6F4EE] truncate">
-                              {formatDocumentTitle(taxCase)} · {taxCase.taxType}
-                              {taxCase.season ? ` (${taxCase.season})` : ''} ·
-                              سال{' '}
-                              <span className="font-mono-num">
-                                {toPersianDigits(taxCase.fiscalYear)}
-                              </span>
-                            </p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                              سررسید: {toPersianDigits(taxCase.dueDate)} ·{' '}
-                              <span
-                                className={
-                                  daysLeft <= 0
-                                    ? 'text-rose-600 dark:text-rose-400 font-bold'
-                                    : 'text-[#6B4210] dark:text-[#FF9240] font-bold'
-                                }
-                              >
-                                {daysLeft < 0
-                                  ? `${toPersianDigits(Math.abs(daysLeft))} روز تاخیر`
-                                  : daysLeft === 0
-                                    ? 'امروز'
-                                    : `${toPersianDigits(daysLeft)} روز مانده`}
-                              </span>{' '}
-                              · بدهی: {formatRials(chain.currentDebtRials)}
-                            </p>
-                          </div>
-
-                          <div className="flex items-center gap-2 shrink-0">
-                            {canOpenWorkflow(taxCase) && (
-                              <button
-                                type="button"
-                                onClick={() => setWorkflowCaseId(taxCase.id)}
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] px-2.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap"
-                              >
-                                <ArrowLeftRight className="w-3 h-3" />
-                                <span>
-                                  {getEffectiveWorkflowStage(taxCase) ===
-                                  'finalized'
-                                    ? 'پیگیری / اعتراض'
-                                    : 'تعیین وضعیت'}
+                      .map(({chain, taxCase, daysLeft}) => {
+                        const isEvents = resolveCaseEngine(taxCase) === 'events';
+                        const alertEval = isEvents
+                          ? getCaseAlertEvaluation(taxCase, alertSettings.leadDays)
+                          : null;
+                        const displayDue = isEvents
+                          ? (alertEval!.dueDate || taxCase.dueDate)
+                          : taxCase.dueDate;
+                        const stageLabel = isEvents
+                          ? chain.derivedState?.stageId === 'final_sheet_issued'
+                            ? 'پیگیری / اعتراض'
+                            : 'تعیین وضعیت'
+                          : getEffectiveWorkflowStage(taxCase) === 'finalized'
+                            ? 'پیگیری / اعتراض'
+                            : 'تعیین وضعیت';
+                        return (
+                          <div
+                            key={taxCase.id}
+                            className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-bold text-[#1E3B2F] dark:text-[#F6F4EE] truncate">
+                                {formatDocumentTitle(taxCase)} · {taxCase.taxType}
+                                {taxCase.season ? ` (${taxCase.season})` : ''} ·
+                                سال{' '}
+                                <span className="font-mono-num">
+                                  {toPersianDigits(taxCase.fiscalYear)}
                                 </span>
-                              </button>
-                            )}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                                سررسید: {toPersianDigits(displayDue)} ·{' '}
+                                <span
+                                  className={
+                                    daysLeft <= 0
+                                      ? 'text-rose-600 dark:text-rose-400 font-bold'
+                                      : 'text-[#6B4210] dark:text-[#FF9240] font-bold'
+                                  }
+                                >
+                                  {daysLeft < 0
+                                    ? `${toPersianDigits(Math.abs(daysLeft))} روز تاخیر`
+                                    : daysLeft === 0
+                                      ? 'امروز'
+                                      : `${toPersianDigits(daysLeft)} روز مانده`}
+                                </span>{' '}
+                                · بدهی: {formatRials(chain.currentDebtRials)}
+                              </p>
+                              {isEvents && alertEval?.deadlineNote && (
+                                <p className="text-[10px] text-amber-700 dark:text-amber-400 mt-0.5">
+                                  {alertEval.deadlineNote}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              {canOpenWorkflow(taxCase) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setWorkflowCaseId(taxCase.id)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] px-2.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap"
+                                >
+                                  <ArrowLeftRight className="w-3 h-3" />
+                                  <span>{stageLabel}</span>
+                                </button>
+                              )}
                             <button
                               type="button"
                               onClick={() => setTimelineChainId(chain.id)}
@@ -1493,7 +1685,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                             </button>
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                   </div>
                 </section>
               )}
@@ -1899,52 +2092,66 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 </div>
               ) : (
                 <div className="mt-4 space-y-3">
-                  {upcomingCalendarAlerts.map(({taxCase, daysLeft}) => (
-                    <div
-                      key={taxCase.id}
-                      className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-2.5"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-xs font-bold text-slate-900 dark:text-white">
-                            {formatDocumentTitle(taxCase)} · {taxCase.taxType}
-                            {taxCase.season ? ` (فصل ${taxCase.season})` : ''}
-                          </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-num mt-0.5">
-                            سال {toPersianDigits(taxCase.fiscalYear)} · سررسید{' '}
-                            {toPersianDigits(taxCase.dueDate)}
-                          </p>
+                  {upcomingCalendarAlerts.map(({taxCase, daysLeft, evalInfo}) => {
+                    const isEvents = resolveCaseEngine(taxCase) === 'events';
+                    const displayDue = isEvents
+                      ? (evalInfo.dueDate || taxCase.dueDate)
+                      : taxCase.dueDate;
+                    const displayAmount = isEvents
+                      ? evalInfo.debtRials
+                      : taxCase.amountRials;
+                    return (
+                      <div
+                        key={taxCase.id}
+                        className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-bold text-slate-900 dark:text-white">
+                              {formatDocumentTitle(taxCase)} · {taxCase.taxType}
+                              {taxCase.season ? ` (فصل ${taxCase.season})` : ''}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-num mt-0.5">
+                              سال {toPersianDigits(taxCase.fiscalYear)} · سررسید{' '}
+                              {toPersianDigits(displayDue)}
+                            </p>
+                            {isEvents && evalInfo.deadlineNote && (
+                              <p className="text-[10px] text-amber-700 dark:text-amber-400 mt-0.5">
+                                {evalInfo.deadlineNote}
+                              </p>
+                            )}
+                          </div>
+                          <span
+                            className={`text-xs font-bold tabular-nums ${
+                              daysLeft <= 0
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : 'text-amber-600 dark:text-amber-400'
+                            }`}
+                          >
+                            {daysLeft < 0
+                              ? `${toPersianDigits(Math.abs(daysLeft))} روز تاخیر`
+                              : daysLeft === 0
+                                ? 'امروز'
+                                : `${toPersianDigits(daysLeft)} روز مانده`}
+                          </span>
                         </div>
-                        <span
-                          className={`text-xs font-bold tabular-nums ${
-                            daysLeft <= 0
-                              ? 'text-rose-600 dark:text-rose-400'
-                              : 'text-amber-600 dark:text-amber-400'
-                          }`}
-                        >
-                          {daysLeft < 0
-                            ? `${toPersianDigits(Math.abs(daysLeft))} روز تاخیر`
-                            : daysLeft === 0
-                              ? 'امروز'
-                              : `${toPersianDigits(daysLeft)} روز مانده`}
-                        </span>
-                      </div>
 
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
-                          {formatRials(taxCase.amountRials)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onSendDeadlineSms(taxCase, daysLeft)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] px-3 py-1.5 text-[11px] font-bold transition-colors shadow-sm"
-                        >
-                          <MessageSquare className="w-3.5 h-3.5" />
-                          <span>ارسال پیامک هشدار</span>
-                        </button>
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
+                            {formatRials(displayAmount)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onSendDeadlineSms(taxCase, daysLeft)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] px-3 py-1.5 text-[11px] font-bold transition-colors shadow-sm"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            <span>ارسال پیامک هشدار</span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -2060,7 +2267,11 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   جمع کل:{' '}
                   {formatRials(
                     filteredCases.reduce(
-                      (acc, cur) => acc + (cur.amountRials || 0),
+                      (acc, cur) =>
+                        acc +
+                        (resolveCaseEngine(cur) === 'events'
+                          ? deriveTaxCaseState(cur).effectiveDebtRials
+                          : cur.amountRials || 0),
                       0,
                     ),
                   )}
@@ -2083,8 +2294,50 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {filteredCases.map((item) => {
+                      const isEvents = resolveCaseEngine(item) === 'events';
+                      const derived = isEvents
+                        ? deriveTaxCaseState(item)
+                        : null;
                       const statusInfo = getWorkflowBadgeInfo(item);
-                      const primaryDebt = item.taxDebtRials ?? item.amountRials;
+                      const primaryDebt = isEvents
+                        ? derived!.effectiveDebtRials
+                        : (item.taxDebtRials ?? item.amountRials);
+                      const displayDue = isEvents
+                        ? derived!.nextDueDate
+                        : item.dueDate;
+                      const evObj238 = isEvents
+                        ? [...derived!.activeEvents]
+                            .reverse()
+                            .find((e) => e.type === 'objection_238')
+                        : undefined;
+                      const evBoardInvite = isEvents
+                        ? [...derived!.activeEvents]
+                            .reverse()
+                            .find((e) => e.type === 'board_invite')
+                        : undefined;
+                      const evExpert = isEvents
+                        ? [...derived!.activeEvents]
+                            .reverse()
+                            .find(
+                              (e) =>
+                                e.type === 'board_expert_order' ||
+                                e.type === 'art238_expert_order' ||
+                                e.type === 'divan_official_expert',
+                            )
+                        : undefined;
+                      const evVerdict = isEvents
+                        ? [...derived!.activeEvents]
+                            .reverse()
+                            .find(
+                              (e) =>
+                                (e.type === 'board_verdict' ||
+                                  e.type === 'supreme_verdict' ||
+                                  e.type === 'divan_verdict' ||
+                                  e.type === 'divan_final_verdict' ||
+                                  e.type === 'art251_verdict') &&
+                                e.documentNumber,
+                            )
+                        : undefined;
                       return (
                         <tr key={item.id}>
                           <td className="py-3 px-4 font-mono-num font-bold">
@@ -2106,7 +2359,14 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                             )}
                           </td>
                           <td className="py-3 px-4 font-mono-num">
-                            {toPersianDigits(item.dueDate)}
+                            {displayDue
+                              ? toPersianDigits(displayDue)
+                              : derived?.nextDeadline.label || '—'}
+                            {isEvents && derived?.nextDeadline.note && (
+                              <p className="text-[10px] text-amber-700 dark:text-amber-400 font-sans mt-0.5">
+                                {derived.nextDeadline.note}
+                              </p>
+                            )}
                           </td>
                           <td className="py-3 px-4 font-bold tabular-nums">
                             {formatRials(primaryDebt)}
@@ -2115,33 +2375,67 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                             <p className="font-semibold text-slate-800 dark:text-slate-200">
                               {statusInfo.label}
                             </p>
-                            {item.article238ObjectionDate && (
-                              <p className="text-[10px] text-slate-500 font-mono-num mt-0.5">
-                                اعتراض ۲۳۸: {toPersianDigits(item.article238ObjectionDate)}
-                              </p>
-                            )}
-                            {item.boardObjectionDate && (
-                              <p className="text-[10px] text-rose-600 font-mono-num mt-0.5">
-                                ثبت هیأت: {toPersianDigits(item.boardObjectionDate)}
-                              </p>
-                            )}
-                            {item.boardHearingDate && (
-                              <p className="text-[10px] text-amber-700 font-mono-num mt-0.5">
-                                رسیدگی هیأت: {toPersianDigits(item.boardHearingDate)}
-                                {item.boardHearingTime
-                                  ? ` (${toPersianDigits(item.boardHearingTime)})`
-                                  : ''}
-                              </p>
-                            )}
-                            {item.expertName && (
-                              <p className="text-[10px] text-amber-700 mt-0.5">
-                                کارشناس: {item.expertName}
-                              </p>
-                            )}
-                            {item.boardVerdictNumber && (
-                              <p className="text-[10px] text-teal-700 font-mono-num mt-0.5">
-                                رای هیأت: {toPersianDigits(item.boardVerdictNumber)}
-                              </p>
+                            {isEvents ? (
+                              <>
+                                {evObj238 && (
+                                  <p className="text-[10px] text-slate-500 font-mono-num mt-0.5">
+                                    اعتراض ۲۳۸: {toPersianDigits(evObj238.eventDate)}
+                                  </p>
+                                )}
+                                {evBoardInvite?.hearingDate && (
+                                  <p className="text-[10px] text-amber-700 font-mono-num mt-0.5">
+                                    رسیدگی هیأت: {toPersianDigits(evBoardInvite.hearingDate)}
+                                    {evBoardInvite.hearingTime
+                                      ? ` (${toPersianDigits(evBoardInvite.hearingTime)})`
+                                      : ''}
+                                  </p>
+                                )}
+                                {evExpert?.expertName && (
+                                  <p className="text-[10px] text-amber-700 mt-0.5">
+                                    کارشناس: {evExpert.expertName}
+                                  </p>
+                                )}
+                                {evVerdict?.documentNumber && (
+                                  <p className="text-[10px] text-teal-700 font-mono-num mt-0.5">
+                                    رای: {toPersianDigits(evVerdict.documentNumber)}
+                                  </p>
+                                )}
+                              </>
+                            ) : (
+                              <>
+                                {item.article238ObjectionDate && (
+                                  <p className="text-[10px] text-slate-500 font-mono-num mt-0.5">
+                                    اعتراض ۲۳۸:{' '}
+                                    {toPersianDigits(item.article238ObjectionDate)}
+                                  </p>
+                                )}
+                                {item.boardObjectionDate && (
+                                  <p className="text-[10px] text-rose-600 font-mono-num mt-0.5">
+                                    ثبت هیأت:{' '}
+                                    {toPersianDigits(item.boardObjectionDate)}
+                                  </p>
+                                )}
+                                {item.boardHearingDate && (
+                                  <p className="text-[10px] text-amber-700 font-mono-num mt-0.5">
+                                    رسیدگی هیأت:{' '}
+                                    {toPersianDigits(item.boardHearingDate)}
+                                    {item.boardHearingTime
+                                      ? ` (${toPersianDigits(item.boardHearingTime)})`
+                                      : ''}
+                                  </p>
+                                )}
+                                {item.expertName && (
+                                  <p className="text-[10px] text-amber-700 mt-0.5">
+                                    کارشناس: {item.expertName}
+                                  </p>
+                                )}
+                                {item.boardVerdictNumber && (
+                                  <p className="text-[10px] text-teal-700 font-mono-num mt-0.5">
+                                    رای هیأت:{' '}
+                                    {toPersianDigits(item.boardVerdictNumber)}
+                                  </p>
+                                )}
+                              </>
                             )}
                           </td>
                         </tr>
@@ -2263,11 +2557,15 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           allCases={cases}
           leadDays={alertSettings.leadDays}
           onClose={() => setTimelineChainId(null)}
-          onOpenWorkflow={(tc) => setWorkflowCaseId(tc.id)}
+          onOpenWorkflow={(tc, preselect) => {
+            setPreselectedEventType(preselect);
+            setWorkflowCaseId(tc.id);
+          }}
           onEditCase={(tc) => handleOpenEditCase(tc, true)}
           onDeleteCase={onDeleteCase}
           onRequestDeleteChain={(ch) => setDeleteConfirmChain(ch)}
           onDeleteWorkflowEvent={handleDeleteWorkflowEvent}
+          onVoidLastEvent={handleVoidLastCaseEvent}
           onPreviewAttachment={(att) => setPreviewAttachment(att)}
         />
       )}
@@ -2276,8 +2574,14 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         <CaseWorkflowModal
           businessName={business.name}
           taxCase={workflowCase}
-          onClose={() => setWorkflowCaseId(null)}
+          initialSelectedEventType={preselectedEventType}
+          onClose={() => {
+            setWorkflowCaseId(null);
+            setPreselectedEventType(undefined);
+          }}
           onSubmit={handleWorkflowSubmit}
+          onAppendEvent={handleAppendCaseEvent}
+          onVoidLastEvent={handleVoidLastCaseEvent}
           onDeleteWorkflowEvent={handleDeleteWorkflowEvent}
           onRequestDeleteCase={(tc) => {
             const matchedChain = chains.find((ch) =>
@@ -2298,7 +2602,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           const nodeIds = deleteConfirmChain.nodes.map((n) => n.id);
           const deleteIdSet = new Set(nodeIds);
           const totalEvents = deleteConfirmChain.nodes.reduce(
-            (acc, n) => acc + (n.workflowEvents?.length ?? 0),
+            (acc, n) =>
+              acc + (n.workflowEvents?.length ?? 0) + (n.events?.length ?? 0),
             0,
           );
           const totalDocs = deleteConfirmChain.nodes.reduce(
@@ -2306,7 +2611,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
               acc +
               (n.attachment ? 1 : 0) +
               (n.stageAttachments?.length ?? 0) +
-              (n.workflowEvents?.filter((e) => e.attachment).length ?? 0),
+              (n.workflowEvents?.filter((e) => e.attachment).length ?? 0) +
+              (n.events?.filter((e) => e.attachment).length ?? 0),
             0,
           );
           const linkedSupplementariesCount = cases.filter(

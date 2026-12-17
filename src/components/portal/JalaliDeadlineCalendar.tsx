@@ -1,9 +1,12 @@
 import React, {useMemo, useState} from 'react';
 import {ChevronLeft, ChevronRight} from 'lucide-react';
 import {FISCAL_YEARS, TaxCase} from '../../types/tax';
-import {formatDocumentTitle} from '../../utils/caseChains';
 import {
-  daysUntilJalaliDate,
+  formatDocumentTitle,
+  getCaseAlertEvaluation,
+} from '../../utils/caseChains';
+import {resolveCaseEngine} from '../../utils/caseLifecycle';
+import {
   formatJalaliDate,
   formatRials,
   getJalaliMonthDays,
@@ -32,10 +35,25 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
   const daysInMonth = getJalaliMonthDays(viewYear, viewMonth);
   const firstWeekday = getJalaliWeekdayIndex(viewYear, viewMonth, 1);
 
+  const alertById = useMemo(() => {
+    const map = new Map<
+      string,
+      ReturnType<typeof getCaseAlertEvaluation>
+    >();
+    for (const c of cases) {
+      map.set(c.id, getCaseAlertEvaluation(c, 14));
+    }
+    return map;
+  }, [cases]);
+
   const casesByDate = useMemo(() => {
     const map = new Map<string, TaxCase[]>();
     for (const c of cases) {
-      const parsed = parseJalaliString(c.dueDate);
+      const targetDue =
+        resolveCaseEngine(c) === 'events'
+          ? (alertById.get(c.id)?.dueDate ?? '')
+          : c.dueDate;
+      const parsed = parseJalaliString(targetDue);
       if (!parsed) continue;
       const key = formatJalaliDate(parsed.jy, parsed.jm, parsed.jd);
       const list = map.get(key) || [];
@@ -43,7 +61,7 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
       map.set(key, list);
     }
     return map;
-  }, [cases]);
+  }, [cases, alertById]);
 
   const goPrevMonth = () => {
     if (viewMonth === 1) {
@@ -173,8 +191,7 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
           const dateKey = formatJalaliDate(viewYear, viewMonth, day);
           const dayCases = casesByDate.get(dateKey) || [];
           const hasUrgent = dayCases.some((c) => {
-            const d = daysUntilJalaliDate(c.dueDate);
-            return d !== null && d <= 14;
+            return Boolean(alertById.get(c.id)?.isUrgent);
           });
           const isToday =
             viewYear === today.jy &&
@@ -228,28 +245,43 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
             </p>
           ) : (
             <div className="mt-3 space-y-2">
-              {selectedDayCases.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => onSelectCase(c)}
-                  className="w-full text-right rounded-xl border border-slate-200 dark:border-slate-800 p-3 hover:border-teal-500 transition-colors flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                      {formatDocumentTitle(c)} · {c.taxType}
-                      {c.season ? ` (فصل ${c.season})` : ''}
-                    </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-num mt-0.5">
-                      سال مالی {toPersianDigits(c.fiscalYear)} · ابلاغ{' '}
-                      {toPersianDigits(c.notificationDate || c.issueDate)}
-                    </p>
-                  </div>
-                  <span className="text-xs font-bold text-slate-900 dark:text-white tabular-nums shrink-0">
-                    {formatRials(c.amountRials)}
-                  </span>
-                </button>
-              ))}
+              {selectedDayCases.map((c) => {
+                const isEvents = resolveCaseEngine(c) === 'events';
+                const evalInfo = alertById.get(c.id);
+                const displayDebt = isEvents
+                  ? (evalInfo?.debtRials ?? c.amountRials)
+                  : c.amountRials;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => onSelectCase(c)}
+                    className="w-full text-right rounded-xl border border-slate-200 dark:border-slate-800 p-3 hover:border-teal-500 transition-colors flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                        {formatDocumentTitle(c)} · {c.taxType}
+                        {c.season ? ` (فصل ${c.season})` : ''}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-num mt-0.5">
+                        سال مالی {toPersianDigits(c.fiscalYear)} · ابلاغ{' '}
+                        {toPersianDigits(c.notificationDate || c.issueDate)}
+                        {isEvents && evalInfo?.statusLabel
+                          ? ` · ${evalInfo.statusLabel}`
+                          : ''}
+                      </p>
+                      {isEvents && evalInfo?.deadlineNote && (
+                        <p className="text-[10px] text-amber-700 dark:text-amber-400 mt-0.5">
+                          {evalInfo.deadlineNote}
+                        </p>
+                      )}
+                    </div>
+                    <span className="text-xs font-bold text-slate-900 dark:text-white tabular-nums shrink-0">
+                      {formatRials(displayDebt)}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

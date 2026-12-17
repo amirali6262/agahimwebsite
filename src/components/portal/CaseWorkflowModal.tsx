@@ -21,7 +21,9 @@ import {
 } from 'lucide-react';
 import {
   AttachmentMeta,
+  CaseEventType,
   TaxCase,
+  TaxCaseEvent,
   TaxCaseWorkflowStatus,
   WorkflowEvent,
   WorkflowStageId,
@@ -30,6 +32,7 @@ import {
   formatDocumentTitle,
   getEffectiveWorkflowStage,
 } from '../../utils/caseChains';
+import {resolveCaseEngine} from '../../utils/caseLifecycle';
 import {
   addDaysToJalali,
   formatGroupedDigits,
@@ -44,6 +47,7 @@ import {
 import {saveAttachmentBlob} from '../../utils/storage';
 import {FormattedNumberInput} from '../common/FormattedNumberInput';
 import {JalaliDatePicker} from '../common/JalaliDatePicker';
+import {EventsCaseWorkflowModal} from './EventsCaseWorkflowModal';
 
 export type BoardAuthority = 'primary' | 'appeal' | 'parallel';
 
@@ -130,8 +134,11 @@ export interface WorkflowSubmissionPayload {
 interface CaseWorkflowModalProps {
   businessName: string;
   taxCase: TaxCase;
+  initialSelectedEventType?: CaseEventType;
   onClose: () => void;
   onSubmit: (payload: WorkflowSubmissionPayload) => void;
+  onAppendEvent?: (taxCaseId: string, newEvent: TaxCaseEvent) => void;
+  onVoidLastEvent?: (taxCaseId: string, reason: string) => void;
   onDeleteWorkflowEvent?: (taxCaseId: string, eventId: string) => void;
   onRequestDeleteCase?: (taxCase: TaxCase) => void;
   onPreviewAttachment?: (attachment: AttachmentMeta) => void;
@@ -166,7 +173,7 @@ function getStepperIndex(stage: WorkflowStageId): number {
   return 4;
 }
 
-export const CaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
+const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
   businessName,
   taxCase,
   onClose,
@@ -2433,4 +2440,22 @@ export const CaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
       </form>
     </div>
   );
+};
+
+export const CaseWorkflowModal: React.FC<CaseWorkflowModalProps> = (props) => {
+  if (resolveCaseEngine(props.taxCase) === 'events' && props.onAppendEvent) {
+    return (
+      <EventsCaseWorkflowModal
+        businessName={props.businessName}
+        taxCase={props.taxCase}
+        initialSelectedEventType={props.initialSelectedEventType}
+        onClose={props.onClose}
+        onAppendEvent={props.onAppendEvent}
+        onVoidLastEvent={props.onVoidLastEvent}
+        onRequestDeleteCase={props.onRequestDeleteCase}
+        onPreviewAttachment={props.onPreviewAttachment}
+      />
+    );
+  }
+  return <LegacyCaseWorkflowModal {...props} />;
 };

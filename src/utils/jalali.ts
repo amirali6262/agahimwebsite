@@ -253,6 +253,34 @@ export function addDaysToJalali(
   return formatJalaliDate(res.jy, res.jm, res.jd);
 }
 
+/**
+ * Adds (or subtracts) calendar months in the Jalali calendar.
+ * If the resulting target month has fewer days than `jd` (e.g., Shahrivar 31 + 6 months -> Esfand 29/30),
+ * the day is clamped to the last valid day of the target month.
+ */
+export function addMonthsToJalali(
+  jy: number,
+  jm: number,
+  jd: number,
+  months: number,
+): string {
+  const totalMonths = jy * 12 + (jm - 1) + months;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = (((totalMonths % 12) + 12) % 12) + 1;
+  const maxDay = getJalaliMonthDays(targetYear, targetMonth);
+  const targetDay = Math.min(jd, maxDay);
+  return formatJalaliDate(targetYear, targetMonth, targetDay);
+}
+
+export function addMonthsToJalaliString(
+  dateStr: string,
+  months: number,
+): string | null {
+  const parsed = parseJalaliString(dateStr);
+  if (!parsed) return null;
+  return addMonthsToJalali(parsed.jy, parsed.jm, parsed.jd, months);
+}
+
 export function compareJalaliDates(a: string, b: string): number | null {
   const pa = parseJalaliString(a);
   const pb = parseJalaliString(b);

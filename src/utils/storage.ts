@@ -7,6 +7,7 @@ import {
   TaxCase,
 } from '../types/tax';
 import {formatDocumentTitle} from './caseChains';
+import {deriveTaxCaseState, resolveCaseEngine} from './caseLifecycle';
 import {toPersianDigits} from './jalali';
 
 const KEYS = {
@@ -195,98 +196,205 @@ export async function deleteAttachmentBlob(id: string): Promise<void> {
   });
 }
 
+export const EXCEL_CSV_HEADERS = [
+  'ردیف',
+  'نام کسب‌وکار',
+  'نوع شخصیت',
+  'سال مالی',
+  'نوع مالیات',
+  'فصل',
+  'نوع اوراق مالیاتی',
+  'شماره ابلاغ / پرونده',
+  'تاریخ صدور',
+  'تاریخ ابلاغ',
+  'نوع ابلاغ',
+  'آخرین مهلت اعتراض / اقدام',
+  'مبلغ (ریال)',
+  'درآمد مشمول مالیات',
+  'مشوق تبصره ۷ ماده ۱۰۵ قانون مالیات‌های مستقیم',
+  'مالیات متعلق',
+  'جرائم مالیاتی تا تاریخ صدور برگه تشخیص',
+  'بخشودگی مالیاتی',
+  'مالیات پرداختی',
+  'جوائز خوش حسابی',
+  'بدهی مالیاتی',
+  'وضعیت',
+  'تاریخ اعتراض ماده ۲۳۸',
+  'تاریخ ثبت اعتراض به هیأت',
+  'شماره دعوت به هیأت بدوی',
+  'تاریخ و ساعت رسیدگی هیأت',
+  'شماره قرار کارشناسی',
+  'نام کارشناس',
+  'شماره رای هیأت بدوی',
+  'تاریخ رای هیأت بدوی',
+  'فایل پیوست',
+  'توضیحات',
+];
+
+export function buildExcelCsvRows(
+  business: Business,
+  cases: TaxCase[],
+): (string | number)[][] {
+  return cases.map((item, idx) => {
+    if (resolveCaseEngine(item) === 'events') {
+      const derived = deriveTaxCaseState(item);
+      const fig = derived.effectiveFigures;
+      const active = derived.activeEvents;
+
+      const obj238 = [...active]
+        .reverse()
+        .find((e) => e.type === 'objection_238');
+      const boardObj = [...active]
+        .reverse()
+        .find(
+          (e) =>
+            (e.type === 'art238_result' &&
+              e.art238Outcome === 'disagreement') ||
+            (e.type === 'board_primary_post_verdict' &&
+              e.primaryPostVerdictChoice === 'objection'),
+        );
+      const boardInvite = [...active]
+        .reverse()
+        .find((e) => e.type === 'board_invite');
+      const expertEvt = [...active]
+        .reverse()
+        .find(
+          (e) =>
+            e.type === 'board_expert_order' ||
+            e.type === 'art238_expert_order' ||
+            e.type === 'divan_official_expert',
+        );
+      const boardVerdict = [...active]
+        .reverse()
+        .find((e) => e.type === 'board_verdict');
+
+      const dueCell = derived.nextDueDate
+        ? toPersianDigits(derived.nextDueDate)
+        : derived.nextDeadline.label || '—';
+
+      const eventAttachments = active
+        .map((e) => e.attachment?.fileName)
+        .filter((name): name is string => Boolean(name));
+      const allAttachmentNames = [
+        ...(item.attachment?.fileName ? [item.attachment.fileName] : []),
+        ...eventAttachments,
+      ];
+      const attachmentCell =
+        allAttachmentNames.length > 0 ? allAttachmentNames.join('، ') : 'ندارد';
+
+      const noteParts = [
+        item.notes,
+        derived.nextDeadline.note,
+        ...active.map((e) => e.description).filter(Boolean),
+      ].filter((part): part is string => Boolean(part && part.trim()));
+
+      return [
+        toPersianDigits(idx + 1),
+        business.name,
+        business.entityType,
+        toPersianDigits(item.fiscalYear),
+        item.taxType,
+        item.season || '—',
+        formatDocumentTitle(item),
+        item.documentNumber || '—',
+        toPersianDigits(item.issueDate || '—'),
+        toPersianDigits(item.notificationDate || item.issueDate || '—'),
+        item.notificationType || '—',
+        dueCell,
+        derived.effectiveDebtRials,
+        fig.taxableIncomeRials ?? '',
+        fig.article105IncentiveRials ?? '',
+        fig.assessedTaxRials ?? '',
+        fig.taxPenaltiesRials ?? '',
+        fig.taxExemptionRials ?? '',
+        fig.paidTaxRials ?? '',
+        fig.goodComplianceRewardRials ?? '',
+        fig.taxDebtRials ?? '',
+        derived.statusLabel,
+        toPersianDigits(obj238?.eventDate || '—'),
+        toPersianDigits(boardObj?.eventDate || '—'),
+        boardInvite?.documentNumber
+          ? toPersianDigits(boardInvite.documentNumber)
+          : '—',
+        boardInvite?.hearingDate
+          ? `${toPersianDigits(boardInvite.hearingDate)}${boardInvite.hearingTime ? ` (${toPersianDigits(boardInvite.hearingTime)})` : ''}`
+          : '—',
+        expertEvt?.documentNumber
+          ? toPersianDigits(expertEvt.documentNumber)
+          : '—',
+        expertEvt?.expertName || '—',
+        boardVerdict?.documentNumber
+          ? toPersianDigits(boardVerdict.documentNumber)
+          : '—',
+        toPersianDigits(
+          boardVerdict?.notificationDate || boardVerdict?.eventDate || '—',
+        ),
+        attachmentCell,
+        noteParts.join(' | '),
+      ];
+    }
+
+    return [
+      toPersianDigits(idx + 1),
+      business.name,
+      business.entityType,
+      toPersianDigits(item.fiscalYear),
+      item.taxType,
+      item.season || '—',
+      formatDocumentTitle(item),
+      item.documentNumber || '—',
+      toPersianDigits(item.issueDate || '—'),
+      toPersianDigits(item.notificationDate || item.issueDate || '—'),
+      item.notificationType || '—',
+      toPersianDigits(item.dueDate || '—'),
+      item.amountRials,
+      item.taxableIncomeRials ?? '',
+      item.article105IncentiveRials ?? '',
+      item.assessedTaxRials ?? '',
+      item.taxPenaltiesRials ?? '',
+      item.taxExemptionRials ?? '',
+      item.paidTaxRials ?? '',
+      item.goodComplianceRewardRials ?? '',
+      item.taxDebtRials ?? '',
+      item.workflowStatus ||
+        (item.documentType === 'برگ مطالبه'
+          ? 'برگ مطالبه اولیه'
+          : item.documentType === 'برگ تشخیص'
+            ? 'برگ تشخیص اولیه'
+            : item.documentType === 'برگ قطعی'
+              ? 'برگ قطعی صادره'
+              : 'ثبت‌شده'),
+      toPersianDigits(item.article238ObjectionDate || '—'),
+      toPersianDigits(item.boardObjectionDate || '—'),
+      item.boardInviteNumber ? toPersianDigits(item.boardInviteNumber) : '—',
+      item.boardHearingDate
+        ? `${toPersianDigits(item.boardHearingDate)}${item.boardHearingTime ? ` (${toPersianDigits(item.boardHearingTime)})` : ''}`
+        : '—',
+      item.expertOrderNumber ? toPersianDigits(item.expertOrderNumber) : '—',
+      item.expertName || '—',
+      item.boardVerdictNumber ? toPersianDigits(item.boardVerdictNumber) : '—',
+      toPersianDigits(item.boardVerdictDate || '—'),
+      item.attachment?.fileName || 'ندارد',
+      item.notes || '',
+    ];
+  });
+}
+
 // --- Excel-compatible UTF-8 BOM CSV export ---
 export function exportCasesToExcelCsv(
   business: Business,
   cases: TaxCase[],
 ): void {
-  const headers = [
-    'ردیف',
-    'نام کسب‌وکار',
-    'نوع شخصیت',
-    'سال مالی',
-    'نوع مالیات',
-    'فصل',
-    'نوع اوراق مالیاتی',
-    'شماره ابلاغ / پرونده',
-    'تاریخ صدور',
-    'تاریخ ابلاغ',
-    'نوع ابلاغ',
-    'آخرین مهلت اعتراض / اقدام',
-    'مبلغ (ریال)',
-    'درآمد مشمول مالیات',
-    'مشوق تبصره ۷ ماده ۱۰۵ قانون مالیات‌های مستقیم',
-    'مالیات متعلق',
-    'جرائم مالیاتی تا تاریخ صدور برگه تشخیص',
-    'بخشودگی مالیاتی',
-    'مالیات پرداختی',
-    'جوائز خوش حسابی',
-    'بدهی مالیاتی',
-    'وضعیت',
-    'تاریخ اعتراض ماده ۲۳۸',
-    'تاریخ ثبت اعتراض به هیأت',
-    'شماره دعوت به هیأت بدوی',
-    'تاریخ و ساعت رسیدگی هیأت',
-    'شماره قرار کارشناسی',
-    'نام کارشناس',
-    'شماره رای هیأت بدوی',
-    'تاریخ رای هیأت بدوی',
-    'فایل پیوست',
-    'توضیحات',
-  ];
-
   const escapeCell = (val: string | number) => {
     const str = String(val ?? '').replace(/"/g, '""');
     return `"${str}"`;
   };
 
-  const rows = cases.map((item, idx) => [
-    toPersianDigits(idx + 1),
-    business.name,
-    business.entityType,
-    toPersianDigits(item.fiscalYear),
-    item.taxType,
-    item.season || '—',
-    formatDocumentTitle(item),
-    item.documentNumber || '—',
-    toPersianDigits(item.issueDate || '—'),
-    toPersianDigits(item.notificationDate || item.issueDate || '—'),
-    item.notificationType || '—',
-    toPersianDigits(item.dueDate || '—'),
-    item.amountRials,
-    item.taxableIncomeRials ?? '',
-    item.article105IncentiveRials ?? '',
-    item.assessedTaxRials ?? '',
-    item.taxPenaltiesRials ?? '',
-    item.taxExemptionRials ?? '',
-    item.paidTaxRials ?? '',
-    item.goodComplianceRewardRials ?? '',
-    item.taxDebtRials ?? '',
-    item.workflowStatus ||
-      (item.documentType === 'برگ مطالبه'
-        ? 'برگ مطالبه اولیه'
-        : item.documentType === 'برگ تشخیص'
-          ? 'برگ تشخیص اولیه'
-          : item.documentType === 'برگ قطعی'
-            ? 'برگ قطعی صادره'
-            : 'ثبت‌شده'),
-    toPersianDigits(item.article238ObjectionDate || '—'),
-    toPersianDigits(item.boardObjectionDate || '—'),
-    item.boardInviteNumber ? toPersianDigits(item.boardInviteNumber) : '—',
-    item.boardHearingDate
-      ? `${toPersianDigits(item.boardHearingDate)}${item.boardHearingTime ? ` (${toPersianDigits(item.boardHearingTime)})` : ''}`
-      : '—',
-    item.expertOrderNumber ? toPersianDigits(item.expertOrderNumber) : '—',
-    item.expertName || '—',
-    item.boardVerdictNumber ? toPersianDigits(item.boardVerdictNumber) : '—',
-    toPersianDigits(item.boardVerdictDate || '—'),
-    item.attachment?.fileName || 'ندارد',
-    item.notes || '',
-  ]);
+  const rows = buildExcelCsvRows(business, cases);
 
   const csvContent =
     '\uFEFF' +
-    [headers, ...rows]
+    [EXCEL_CSV_HEADERS, ...rows]
       .map((row) => row.map(escapeCell).join(','))
       .join('\r\n');
 

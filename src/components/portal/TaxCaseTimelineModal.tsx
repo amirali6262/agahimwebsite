@@ -12,7 +12,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import {AttachmentMeta, TaxCase} from '../../types/tax';
+import {AttachmentMeta, CaseEventType, TaxCase} from '../../types/tax';
 import {
   canOpenWorkflow,
   formatDocumentTitle,
@@ -20,8 +20,10 @@ import {
   getWorkflowBadgeInfo,
   TaxCaseChain,
 } from '../../utils/caseChains';
+import {resolveCaseEngine} from '../../utils/caseLifecycle';
 import {formatRials, toPersianDigits} from '../../utils/jalali';
 import {getTaxCaseDeletionGuard} from '../../utils/storage';
+import {EventsCaseTimelineView} from './EventsCaseTimelineView';
 
 interface TaxCaseTimelineModalProps {
   businessName: string;
@@ -29,11 +31,12 @@ interface TaxCaseTimelineModalProps {
   allCases: TaxCase[];
   leadDays: number;
   onClose: () => void;
-  onOpenWorkflow: (taxCase: TaxCase) => void;
+  onOpenWorkflow: (taxCase: TaxCase, preselectedEventType?: CaseEventType) => void;
   onEditCase: (taxCase: TaxCase) => void;
   onDeleteCase: (caseId: string) => void;
   onRequestDeleteChain?: (chain: TaxCaseChain) => void;
   onDeleteWorkflowEvent?: (taxCaseId: string, eventId: string) => void;
+  onVoidLastEvent?: (taxCaseId: string, reason: string) => void;
   onPreviewAttachment: (attachment: AttachmentMeta) => void;
 }
 
@@ -48,13 +51,33 @@ export const TaxCaseTimelineModal: React.FC<TaxCaseTimelineModalProps> = ({
   onDeleteCase,
   onRequestDeleteChain,
   onDeleteWorkflowEvent,
+  onVoidLastEvent,
   onPreviewAttachment,
 }) => {
+  const {latestCase, nodes} = chain;
+  if (resolveCaseEngine(latestCase) === 'events') {
+    return (
+      <EventsCaseTimelineView
+        businessName={businessName}
+        taxCase={latestCase}
+        allCases={allCases}
+        leadDays={leadDays}
+        onClose={onClose}
+        onOpenWorkflow={onOpenWorkflow}
+        onEditCase={onEditCase}
+        onDeleteCase={onDeleteCase}
+        onRequestDeleteChain={
+          onRequestDeleteChain ? () => onRequestDeleteChain(chain) : undefined
+        }
+        onVoidLastEvent={onVoidLastEvent}
+        onPreviewAttachment={onPreviewAttachment}
+      />
+    );
+  }
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmDeleteEventKey, setConfirmDeleteEventKey] = useState<
     string | null
   >(null);
-  const {latestCase, nodes} = chain;
   const latestDue = getDueBadgeText(latestCase.dueDate, leadDays);
   const canStartWorkflow = canOpenWorkflow(latestCase);
 

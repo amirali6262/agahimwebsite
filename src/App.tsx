@@ -29,8 +29,12 @@ import {
   SmsMessage,
   TaxCase,
 } from './types/tax';
-import {formatDocumentTitle} from './utils/caseChains';
-import {daysUntilJalaliDate, toPersianDigits} from './utils/jalali';
+import {
+  buildDeadlineSmsBody,
+  getCaseAlertEvaluation,
+} from './utils/caseChains';
+import {resolveCaseEngine} from './utils/caseLifecycle';
+import {toPersianDigits} from './utils/jalali';
 import {
   deleteAttachmentBlob,
   loadAlertSettings,
@@ -168,18 +172,12 @@ export default function App() {
     (taxCase: TaxCase, daysRemaining: number) => {
       if (!activeCustomer) return;
       const biz = businesses.find((b) => b.id === taxCase.businessId);
-      const timingText =
-        daysRemaining < 0
-          ? `${toPersianDigits(Math.abs(daysRemaining))} روز از موعد آن گذشته است`
-          : daysRemaining === 0
-            ? 'امروز آخرین مهلت آن است'
-            : `${toPersianDigits(daysRemaining)} روز تا سررسید آن باقی مانده است`;
 
       pushSimulatedSms({
         phone: activeCustomer.phone,
         kind: 'deadline_alert',
         title: `هشدار سررسید مالیاتی · ${biz?.name || ''}`,
-        body: `${formatDocumentTitle(taxCase)} (${taxCase.taxType}${taxCase.season ? ` - فصل ${taxCase.season}` : ''}) سال مالی ${toPersianDigits(taxCase.fiscalYear)} با تاریخ سررسید ${toPersianDigits(taxCase.dueDate)} — ${timingText}.`,
+        body: buildDeadlineSmsBody(taxCase, daysRemaining, 'manual'),
         businessId: taxCase.businessId,
         taxCaseId: taxCase.id,
       });
@@ -228,21 +226,21 @@ export default function App() {
       );
       const urgentCase = taxCases.find((c) => {
         if (!myBizIds.has(c.businessId)) return false;
-        const d = daysUntilJalaliDate(c.dueDate);
-        return d !== null && d <= alertSettings.leadDays;
+        return getCaseAlertEvaluation(c, alertSettings.leadDays).isUrgent;
       });
       if (urgentCase) {
-        const d = daysUntilJalaliDate(urgentCase.dueDate) ?? 0;
+        const d =
+          getCaseAlertEvaluation(urgentCase, alertSettings.leadDays).daysLeft ??
+          0;
         const biz = businesses.find((b) => b.id === urgentCase.businessId);
         pushSimulatedSms({
           phone: customer.phone,
           kind: 'deadline_alert',
           title: `یادآور خودکار سررسید · ${biz?.name || ''}`,
-          body: `${formatDocumentTitle(urgentCase)} (${urgentCase.taxType}${urgentCase.season ? ` - فصل ${urgentCase.season}` : ''}) سال مالی ${toPersianDigits(urgentCase.fiscalYear)} سررسید ${toPersianDigits(urgentCase.dueDate)} نیازمند پیگیری است.`,
+          body: buildDeadlineSmsBody(urgentCase, d, 'auto_login'),
           businessId: urgentCase.businessId,
           taxCaseId: urgentCase.id,
         });
-        void d;
       }
     }
   };
@@ -280,6 +278,11 @@ export default function App() {
           deleteAttachmentBlob(evt.attachment.id).catch(() => {});
         }
       });
+      c.events?.forEach((evt) => {
+        if (evt.attachment?.id) {
+          deleteAttachmentBlob(evt.attachment.id).catch(() => {});
+        }
+      });
     });
     setTaxCases((prev) => prev.filter((c) => c.businessId !== businessId));
     setBusinesses((prev) => prev.filter((b) => b.id !== businessId));
@@ -291,14 +294,18 @@ export default function App() {
   };
 
   const handleAddTaxCase = (newCaseOrList: TaxCase | TaxCase[]) => {
-    const incoming = Array.isArray(newCaseOrList)
+    const incomingRaw = Array.isArray(newCaseOrList)
       ? newCaseOrList
       : [newCaseOrList];
+    const incoming = incomingRaw.map((item) => ({
+      ...item,
+      engine: resolveCaseEngine(item),
+    }));
     setTaxCases((prev) => [...incoming, ...prev]);
     for (const item of incoming) {
-      const days = daysUntilJalaliDate(item.dueDate);
-      if (days !== null && days <= alertSettings.leadDays) {
-        handleSendDeadlineSms(item, days);
+      const evalInfo = getCaseAlertEvaluation(item, alertSettings.leadDays);
+      if (evalInfo.isUrgent && evalInfo.daysLeft !== null) {
+        handleSendDeadlineSms(item, evalInfo.daysLeft);
       }
     }
   };
@@ -331,6 +338,9 @@ export default function App() {
       target.workflowEvents?.forEach((evt) => {
         if (evt.attachment?.id) candidateIds.push(evt.attachment.id);
       });
+      target.events?.forEach((evt) => {
+        if (evt.attachment?.id) candidateIds.push(evt.attachment.id);
+      });
     }
 
     const remaining = taxCases.filter((c) => !deleteSet.has(c.id));
@@ -339,7 +349,8 @@ export default function App() {
         (c) =>
           c.attachment?.id === attId ||
           c.stageAttachments?.some((att) => att.id === attId) ||
-          c.workflowEvents?.some((evt) => evt.attachment?.id === attId),
+          c.workflowEvents?.some((evt) => evt.attachment?.id === attId) ||
+          c.events?.some((evt) => evt.attachment?.id === attId),
       );
       if (!stillReferenced) {
         deleteAttachmentBlob(attId).catch(() => {});

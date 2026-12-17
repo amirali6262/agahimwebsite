@@ -5,6 +5,11 @@ import {
   TaxType,
   WorkflowStageId,
 } from '../types/tax';
+import {
+  DerivedTaxCaseState,
+  deriveTaxCaseState,
+  resolveCaseEngine,
+} from './caseLifecycle';
 import {daysUntilJalaliDate, toPersianDigits} from './jalali';
 
 export interface TaxCaseChain {
@@ -18,6 +23,7 @@ export interface TaxCaseChain {
   hasUrgentDeadline: boolean;
   minDaysLeft: number | null;
   currentDebtRials: number;
+  derivedState?: DerivedTaxCaseState;
 }
 
 const FINALIZED_STAGES = new Set<WorkflowStageId>([
@@ -99,6 +105,9 @@ export function findMatchingPrimaryCases(
 }
 
 export function getEffectiveWorkflowStatus(item: TaxCase): string {
+  if (resolveCaseEngine(item) === 'events') {
+    return deriveTaxCaseState(item).statusLabel;
+  }
   if (item.workflowStatus) return item.workflowStatus;
   if (item.documentType === 'برگ مطالبه') return 'برگ مطالبه اولیه';
   if (item.documentType === 'برگ تشخیص') return 'برگ تشخیص اولیه';
@@ -190,6 +199,61 @@ export function getWorkflowBadgeInfo(item: TaxCase): {
   tone: 'rose' | 'amber' | 'teal' | 'neutral';
   badgeClass: string;
 } {
+  if (resolveCaseEngine(item) === 'events') {
+    const derived = deriveTaxCaseState(item);
+    const label = derived.statusLabel;
+    const st = derived.stageId;
+
+    if (
+      st === 'divan_pending' ||
+      st === 'divan_recomplaint_pending' ||
+      st === 'supreme_council_pending' ||
+      st === 'art251_pending' ||
+      st === 'board_primary_verdict_issued'
+    ) {
+      return {
+        label,
+        tone: 'rose',
+        badgeClass:
+          'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900',
+      };
+    }
+
+    if (
+      st === 'art238_pending' ||
+      st.endsWith('_waiting_invite') ||
+      st.endsWith('_invited') ||
+      st === 'divan_official_expert_pending'
+    ) {
+      return {
+        label,
+        tone: 'amber',
+        badgeClass:
+          'bg-[#EDE0C6] dark:bg-[#2F6BFF]/20 text-[#57350B] dark:text-[#90AEFF] border-[#B89B64] dark:border-[#2F6BFF]/50',
+      };
+    }
+
+    if (
+      st === 'awaiting_final_sheet' ||
+      st === 'final_sheet_issued' ||
+      st === 'closed'
+    ) {
+      return {
+        label,
+        tone: 'teal',
+        badgeClass:
+          'bg-[#1E3B2F] dark:bg-[#2F6BFF] text-[#F4EAD5] dark:text-white border-[#1E3B2F] dark:border-[#2F6BFF]',
+      };
+    }
+
+    return {
+      label,
+      tone: 'neutral',
+      badgeClass:
+        'bg-[#FAF4E6] dark:bg-[#0E1630] text-[#1E3B2F] dark:text-[#F6F4EE] border-[#D7C7A8] dark:border-[#2F6BFF]/40',
+    };
+  }
+
   const status = getEffectiveWorkflowStatus(item);
 
   if (
@@ -242,6 +306,101 @@ export function getWorkflowBadgeInfo(item: TaxCase): {
     badgeClass:
       'bg-[#FAF4E6] dark:bg-[#0E1630] text-[#1E3B2F] dark:text-[#F6F4EE] border-[#D7C7A8] dark:border-[#2F6BFF]/40',
   };
+}
+
+export interface CaseAlertEvaluation {
+  dueDate: string;
+  daysLeft: number | null;
+  reminderDate: string | null;
+  reminderDaysLeft: number | null;
+  isUrgent: boolean;
+  reminderActive: boolean;
+  deadlineNote?: string;
+  debtRials: number;
+  statusLabel: string;
+  derivedState?: DerivedTaxCaseState;
+}
+
+export function getCaseAlertEvaluation(
+  item: TaxCase,
+  leadDays: number,
+): CaseAlertEvaluation {
+  if (resolveCaseEngine(item) !== 'events') {
+    const daysLeft = daysUntilJalaliDate(item.dueDate);
+    return {
+      dueDate: item.dueDate,
+      daysLeft,
+      reminderDate: null,
+      reminderDaysLeft: null,
+      isUrgent: daysLeft !== null && daysLeft <= leadDays,
+      reminderActive: false,
+      debtRials: item.taxDebtRials ?? item.amountRials ?? 0,
+      statusLabel: getEffectiveWorkflowStatus(item),
+    };
+  }
+
+  const derived = deriveTaxCaseState(item);
+  const dueDate = derived.nextDeadline.date || '';
+  const daysLeft = dueDate ? daysUntilJalaliDate(dueDate) : null;
+  const reminderDate = derived.nextDeadline.reminderDate || null;
+  const reminderDaysLeft = reminderDate
+    ? daysUntilJalaliDate(reminderDate)
+    : null;
+
+  const isUserActionable = derived.nextDeadline.kind === 'user_action';
+  const reminderTriggered =
+    isUserActionable && reminderDaysLeft !== null && reminderDaysLeft <= leadDays;
+  const deadlineTriggered =
+    isUserActionable && daysLeft !== null && daysLeft <= leadDays;
+
+  return {
+    dueDate,
+    daysLeft,
+    reminderDate,
+    reminderDaysLeft,
+    isUrgent: !derived.isClosed && (deadlineTriggered || reminderTriggered),
+    reminderActive:
+      !derived.isClosed &&
+      reminderDaysLeft !== null &&
+      reminderDaysLeft <= 0 &&
+      (daysLeft === null || daysLeft > leadDays),
+    deadlineNote: derived.nextDeadline.note,
+    debtRials: derived.effectiveDebtRials,
+    statusLabel: derived.statusLabel,
+    derivedState: derived,
+  };
+}
+
+export function buildDeadlineSmsBody(
+  taxCase: TaxCase,
+  daysRemaining: number,
+  mode: 'manual' | 'auto_login' = 'manual',
+): string {
+  const isEvents = resolveCaseEngine(taxCase) === 'events';
+  const alertEval = isEvents ? getCaseAlertEvaluation(taxCase, 0) : null;
+  const targetDue = isEvents
+    ? alertEval!.dueDate || taxCase.dueDate
+    : taxCase.dueDate;
+  const taxPart = `${taxCase.taxType}${taxCase.season ? ` - فصل ${taxCase.season}` : ''}`;
+
+  if (mode === 'auto_login') {
+    const base = `${formatDocumentTitle(taxCase)} (${taxPart}) سال مالی ${toPersianDigits(taxCase.fiscalYear)} سررسید ${toPersianDigits(targetDue)} نیازمند پیگیری است.`;
+    return isEvents && alertEval?.deadlineNote
+      ? `${base} (${alertEval.deadlineNote})`
+      : base;
+  }
+
+  const timingText =
+    daysRemaining < 0
+      ? `${toPersianDigits(Math.abs(daysRemaining))} روز از موعد آن گذشته است`
+      : daysRemaining === 0
+        ? 'امروز آخرین مهلت آن است'
+        : `${toPersianDigits(daysRemaining)} روز تا سررسید آن باقی مانده است`;
+
+  const base = `${formatDocumentTitle(taxCase)} (${taxPart}) سال مالی ${toPersianDigits(taxCase.fiscalYear)} با تاریخ سررسید ${toPersianDigits(targetDue)} — ${timingText}.`;
+  return isEvents && alertEval?.deadlineNote
+    ? `${base} (${alertEval.deadlineNote})`
+    : base;
 }
 
 export function getDueBadgeText(
@@ -360,6 +519,32 @@ export function buildTaxCaseChains(
 function finalizeChain(nodes: TaxCase[], leadDays: number): TaxCaseChain {
   const rootCase = nodes[0];
   const latestCase = nodes[nodes.length - 1];
+
+  if (resolveCaseEngine(latestCase) === 'events') {
+    const derived = deriveTaxCaseState(latestCase);
+    const alertEval = getCaseAlertEvaluation(latestCase, leadDays);
+    const hasActionableFinalDeadline =
+      derived.stageId === 'final_sheet_issued' && alertEval.isUrgent;
+    const isArchived =
+      derived.isClosed || (derived.isFinalized && !hasActionableFinalDeadline);
+    const hasUrgentDeadline =
+      alertEval.isUrgent && (!isArchived || hasActionableFinalDeadline);
+
+    return {
+      id: rootCase.id,
+      rootCase,
+      latestCase,
+      nodes,
+      isFinalized: isArchived,
+      isInDispute: derived.isInDispute,
+      isRefund: derived.isRefund,
+      hasUrgentDeadline,
+      minDaysLeft: alertEval.daysLeft,
+      currentDebtRials: derived.effectiveDebtRials,
+      derivedState: derived,
+    };
+  }
+
   const latestStatus = getEffectiveWorkflowStatus(latestCase);
   const latestStage = getEffectiveWorkflowStage(latestCase);
   const daysLeft = daysUntilJalaliDate(latestCase.dueDate);

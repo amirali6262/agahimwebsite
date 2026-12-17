@@ -1,9 +1,17 @@
 import React, {useMemo} from 'react';
 import {TAX_DOCUMENT_TYPES, TAX_TYPES, TaxCase} from '../../types/tax';
+import {deriveTaxCaseState, resolveCaseEngine} from '../../utils/caseLifecycle';
 import {formatRials, toPersianDigits} from '../../utils/jalali';
 
 interface TaxAnalyticsChartsProps {
   cases: TaxCase[];
+}
+
+function getChartCaseAmount(item: TaxCase): number {
+  if (resolveCaseEngine(item) === 'events') {
+    return deriveTaxCaseState(item).effectiveDebtRials;
+  }
+  return item.amountRials || 0;
 }
 
 export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
@@ -12,7 +20,10 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
   const byTaxType = useMemo(() => {
     const counts = TAX_TYPES.map((type) => {
       const items = cases.filter((c) => c.taxType === type);
-      const total = items.reduce((sum, item) => sum + (item.amountRials || 0), 0);
+      const total = items.reduce(
+        (sum, item) => sum + getChartCaseAmount(item),
+        0,
+      );
       return {label: type, count: items.length, total};
     });
     const maxAmount = Math.max(1, ...counts.map((c) => c.total));
@@ -25,7 +36,7 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
       const prev = map.get(c.fiscalYear) || {count: 0, total: 0};
       map.set(c.fiscalYear, {
         count: prev.count + 1,
-        total: prev.total + (c.amountRials || 0),
+        total: prev.total + getChartCaseAmount(c),
       });
     }
     const sorted = Array.from(map.entries())
@@ -39,7 +50,7 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
     return TAX_DOCUMENT_TYPES.map((doc) => {
       const items = cases.filter((c) => c.documentType === doc);
       const totalAmount = items.reduce(
-        (sum, item) => sum + (item.amountRials || 0),
+        (sum, item) => sum + getChartCaseAmount(item),
         0,
       );
       return {

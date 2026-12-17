@@ -208,9 +208,125 @@ export interface TaxAssessmentSnapshot {
   recordedAt: string;
 }
 
+export type TaxCaseEngine = 'legacy' | 'events';
+
+export type CaseBoardLevel = 'primary' | 'appeal' | 'parallel';
+
+export type CaseBoardSubstate =
+  | 'waiting_invite'
+  | 'invited'
+  | 'verdict_issued';
+
+export type CaseStageStateId =
+  | 'assessment_notified'
+  | 'art238_pending'
+  | 'awaiting_final_sheet'
+  | 'board_primary_waiting_invite'
+  | 'board_primary_invited'
+  | 'board_primary_verdict_issued'
+  | 'board_appeal_waiting_invite'
+  | 'board_appeal_invited'
+  | 'board_appeal_verdict_issued'
+  | 'board_parallel_waiting_invite'
+  | 'board_parallel_invited'
+  | 'board_parallel_verdict_issued'
+  | 'final_sheet_issued'
+  | 'supreme_council_pending'
+  | 'divan_pending'
+  | 'divan_recomplaint_pending'
+  | 'divan_official_expert_pending'
+  | 'art251_pending'
+  | 'closed';
+
+export type CaseEventType =
+  | 'objection_238'
+  | 'accept_assessment'
+  | 'deadline_expired_no_action'
+  | 'art238_expert_order'
+  | 'art238_result'
+  | 'board_invite'
+  | 'board_expert_order'
+  | 'board_verdict'
+  | 'board_primary_post_verdict'
+  | 'final_sheet_issued'
+  | 'supreme_complaint'
+  | 'supreme_verdict'
+  | 'divan_complaint'
+  | 'divan_verdict'
+  | 'divan_recomplaint'
+  | 'divan_direct_decision'
+  | 'divan_official_expert'
+  | 'divan_final_verdict'
+  | 'art251_objection'
+  | 'art251_verdict'
+  | 'case_closed';
+
+export type CaseClosingReason =
+  | 'قطعی شد'
+  | 'نقض نشد'
+  | 'رد شد'
+  | 'رأی نهایی صادر شد'
+  | 'سایر';
+
+export type CaseObjectorParty = 'مودی' | 'اداره';
+
+export type DivanResidencyType = 'inside' | 'outside';
+
+export interface TaxCaseNumbersSnapshot {
+  taxableIncomeRials?: number;
+  article105IncentiveRials?: number;
+  assessedTaxRials?: number;
+  taxPenaltiesRials?: number;
+  taxExemptionRials?: number;
+  paidTaxRials?: number;
+  goodComplianceRewardRials?: number;
+  taxDebtRials: number;
+}
+
+export interface TaxCaseEvent {
+  id: string;
+  type: CaseEventType;
+  eventDate: string; // YYYY/MM/DD Jalali
+  notificationDate?: string; // YYYY/MM/DD Jalali
+  description?: string;
+  attachment?: AttachmentMeta;
+  figures?: TaxCaseNumbersSnapshot;
+  // Type-specific fields
+  expertName?: string;
+  expertOrderDate?: string;
+  expertExecutionDate?: string;
+  expertResult?: string;
+  art238Outcome?: 'agreement' | 'compliance' | 'disagreement';
+  boardLevel?: CaseBoardLevel;
+  hearingDate?: string;
+  hearingTime?: string;
+  hearingLocation?: string;
+  verdictOutcome?: 'confirm_as_is' | 'adjust';
+  primaryPostVerdictChoice?: 'no_objection' | 'objection';
+  objector?: CaseObjectorParty;
+  documentNumber?: string;
+  issueDate?: string;
+  finalAmountRials?: number;
+  residency?: DivanResidencyType;
+  supremeOutcome?: 'remand' | 'affirm';
+  divanOutcome?: 'remand' | 'reject';
+  directVerdictRequested?: boolean;
+  directVerdictAccepted?: boolean;
+  closingReason?: CaseClosingReason;
+  closingReasonNote?: string;
+  // Soft-void metadata (برگشت آخرین اقدام بدون حذف فیزیکی)
+  outOfDeadline?: boolean;
+  outOfDeadlineNote?: string;
+  voided?: boolean;
+  voidedAt?: string;
+  voidReason?: string;
+  createdAt: string;
+}
+
 export interface TaxCase {
   id: string;
   businessId: string;
+  engine?: TaxCaseEngine;
   fiscalYear: number; // 1380..1500
   taxType: TaxType;
   season?: TaxSeason; // برای مالیات بر ارزش افزوده و قانون پایانه‌های فروشگاهی
@@ -252,6 +368,7 @@ export interface TaxCase {
   attachment?: AttachmentMeta;
   stageAttachments?: AttachmentMeta[];
   workflowEvents?: WorkflowEvent[];
+  events?: TaxCaseEvent[];
   createdAt: string;
   updatedAt: string;
 }
