@@ -1,13 +1,16 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   AlertTriangle,
-  ArrowLeftRight,
   BellRing,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Eye,
-  FileCheck2,
   History,
   Info,
+  MoreHorizontal,
   Paperclip,
   RotateCcw,
   Trash2,
@@ -19,7 +22,6 @@ import {
   CASE_CLOSING_REASONS,
   DEADLINE_CONFIG,
   EVENT_ACTION_CATALOG,
-  HORIZONTAL_STAGE_STEPS,
   STAGE_LEGAL_NOTES,
 } from '../../config/stageFlowConfig';
 import {
@@ -28,6 +30,7 @@ import {
 } from '../../config/taxCaseFormConfig';
 import {
   AttachmentMeta,
+  BoardInviteRescheduleKind,
   CaseClosingReason,
   CaseEventType,
   CaseObjectorParty,
@@ -39,8 +42,12 @@ import {
 import {formatDocumentTitle} from '../../utils/caseChains';
 import {
   calculateFiguresWithFormula,
+  CaseEventUpdateResult,
   CaseEventValidationInput,
+  DerivedTaxCaseState,
   deriveTaxCaseState,
+  getCaseEventDisplayTitle,
+  inspectEventDeletionImpact,
   validateCaseEventInput,
 } from '../../utils/caseLifecycle';
 import {
@@ -53,22 +60,65 @@ import {
   toEnglishDigits,
   toPersianDigits,
 } from '../../utils/jalali';
-import {saveAttachmentBlob} from '../../utils/storage';
+import {saveAttachmentBlob, validateAttachmentFile} from '../../utils/storage';
 import {FormattedNumberInput} from '../common/FormattedNumberInput';
 import {JalaliDatePicker} from '../common/JalaliDatePicker';
+import {SpecialistReferralButton} from './SpecialistReferralModal';
 
 interface EventsCaseWorkflowModalProps {
   businessName: string;
   taxCase: TaxCase;
   initialSelectedEventType?: CaseEventType;
+  initialStepCursor?: number;
+  insertBeforeEventId?: string;
   onClose: () => void;
   onAppendEvent: (taxCaseId: string, newEvent: TaxCaseEvent) => void;
+  onInsertEventsBefore?: (
+    taxCaseId: string,
+    beforeEventId: string,
+    newEvents: TaxCaseEvent[],
+    options?: { allowVoidIncompatibleDownstream?: boolean },
+  ) => CaseEventUpdateResult;
+  onUpdateEvent?: (
+    taxCaseId: string,
+    eventId: string,
+    updatedEvent: TaxCaseEvent,
+    options?: { allowVoidIncompatibleDownstream?: boolean },
+  ) => CaseEventUpdateResult;
   onVoidLastEvent?: (taxCaseId: string, reason: string) => void;
+  onDeleteCaseEventWithHierarchy?: (
+    taxCaseId: string,
+    eventId: string,
+    reason: string,
+    options?: { cascadeDependent?: boolean; hardDelete?: boolean },
+  ) => CaseEventUpdateResult;
   onRequestDeleteCase?: (taxCase: TaxCase) => void;
   onPreviewAttachment?: (attachment: AttachmentMeta) => void;
+  onOpenSpecialistReferral?: (taxCase: TaxCase) => void;
 }
 
 type FiguresInputMap = Record<FinancialFieldKey, string>;
+
+interface StageQuestionOption {
+  id: string;
+  title: string;
+  subtitle: string;
+  badgeText?: string;
+  eventType: CaseEventType;
+  art238Outcome?: 'agreement' | 'compliance' | 'disagreement';
+  verdictOutcome?: 'confirm_as_is' | 'adjust';
+  primaryPostVerdictChoice?: 'no_objection' | 'objection';
+  supremeOutcome?: 'remand' | 'affirm';
+  divanOutcome?: 'remand' | 'reject';
+  directVerdictAccepted?: boolean;
+  reinviteReasonKind?: BoardInviteRescheduleKind;
+  previewText: string;
+}
+
+interface StageQuestionSpec {
+  question: string;
+  options: StageQuestionOption[];
+}
 
 function snapshotToInputs(snapshot: TaxCaseNumbersSnapshot): FiguresInputMap {
   const str = (v: number | undefined) => (v !== undefined ? String(v) : '0');
@@ -99,110 +149,930 @@ function inputsToValues(
   };
 }
 
+function buildStageSpec(
+  derived: DerivedTaxCaseState,
+  notificationType?: TaxCase['notificationType'],
+): StageQuestionSpec {
+  const allowedSet = new Set(derived.allowedActions.map((a) => a.eventType));
+  const levelLabel = derived.boardLevel
+    ? BOARD_LEVEL_LABELS[derived.boardLevel]
+    : 'هیأت';
+
+  switch (derived.stageId) {
+    case 'assessment_notified': {
+      const isLegalNotif = (notificationType ?? 'واقعی') === 'قانونی';
+      return {
+        question: 'وضعیت این برگ ابلاغ‌شده چیست؟',
+        options: [
+          {
+            id: 'objection_238',
+            title: 'اعتراض ماده ۲۳۸ ثبت کردم',
+            subtitle: 'ورود به رسیدگی و توافق نزد ممیز کل (تا ۴۵ روز)',
+            eventType: 'objection_238',
+            previewText:
+              'با ثبت، پرونده وارد مرحلهٔ «ماده ۲۳۸ (در حال رسیدگی)» می‌شود.',
+          },
+          {
+            id: 'accept_assessment',
+            title: 'برگ را پذیرفتم (تمکین)',
+            subtitle: 'قبول ارقام برگ و انتظار صدور برگ قطعی',
+            eventType: 'accept_assessment',
+            previewText: 'با ثبت، پرونده به مرحلهٔ «منتظر برگ قطعی» می‌رود.',
+          },
+          {
+            id: 'deadline_expired_no_action',
+            title: 'مهلت گذشت و اقدامی نشد',
+            subtitle: isLegalNotif
+              ? 'ابلاغ قانونی است ← پرونده به هیأت بدوی ارجاع می‌شود'
+              : 'ابلاغ واقعی است ← پرونده به مرحلهٔ برگ قطعی می‌رود',
+            eventType: 'deadline_expired_no_action',
+            previewText: isLegalNotif
+              ? 'با ثبت، پرونده به «هیأت بدوی (منتظر دعوت)» می‌رود.'
+              : 'با ثبت، پرونده به مرحلهٔ «منتظر برگ قطعی» می‌رود.',
+          },
+        ],
+      };
+    }
+
+    case 'art238_pending':
+      return {
+        question: 'نتیجهٔ اعتراض ماده ۲۳۸ ق.م.م چه شد؟',
+        options: [
+          {
+            id: 'art238_agreement',
+            title: 'توافق شد',
+            subtitle: 'ارقام جدید را وارد می‌کنید',
+            eventType: 'art238_result',
+            art238Outcome: 'agreement',
+            previewText:
+              'با ثبت، پرونده به مرحلهٔ «منتظر برگ قطعی» می‌رود و بدهی با ارقام جدید محاسبه می‌شود.',
+          },
+          {
+            id: 'art238_compliance',
+            title: 'تمکین کردم',
+            subtitle: 'برگ تشخیص را پذیرفتم',
+            eventType: 'art238_result',
+            art238Outcome: 'compliance',
+            previewText: 'با ثبت، پرونده به مرحلهٔ «منتظر برگ قطعی» می‌رود.',
+          },
+          {
+            id: 'art238_disagreement',
+            title: 'توافق نشد',
+            subtitle: 'پرونده به هیأت بدوی می‌رود',
+            eventType: 'art238_result',
+            art238Outcome: 'disagreement',
+            previewText:
+              'با ثبت، پرونده به «هیأت بدوی (منتظر دعوت)» می‌رود.',
+          },
+          {
+            id: 'art238_expert_order',
+            title: 'قرار کارشناسی صادر شد',
+            subtitle: 'ثبت قرار کارشناسی ماده ۲۳۸ (پرونده در همین مرحله می‌ماند)',
+            eventType: 'art238_expert_order',
+            previewText:
+              'با ثبت قرار کارشناسی، پرونده در همین مرحلهٔ «ماده ۲۳۸» باقی می‌ماند.',
+          },
+        ],
+      };
+
+    case 'awaiting_final_sheet':
+      return {
+        question: 'مشخصات برگ قطعی صادرشده را ثبت کنید',
+        options: [
+          {
+            id: 'final_sheet_issued',
+            title: 'ثبت برگ قطعی',
+            subtitle: 'شماره، تاریخ صدور، تاریخ ابلاغ و ارقام نهایی',
+            eventType: 'final_sheet_issued',
+            previewText:
+              derived.hasParallelBoardAfterSupreme ||
+              derived.hasSupremeCouncilVisited
+                ? 'با ثبت برگ قطعی، دیگر امکان ارجاع مجدد به شورای عالی وجود ندارد؛ اما می‌توانید به دیوان عدالت اداری یا ماده ۲۵۱ مکرر اعتراض کنید یا پرونده را مختومه نمایید.'
+                : 'با ثبت، مهلت ۲ ماههٔ شکایت به شورای عالی و یادآور ۱ ماههٔ آن فعال می‌شود.',
+          },
+        ],
+      };
+
+    case 'board_primary_waiting_invite':
+    case 'board_appeal_waiting_invite':
+    case 'board_parallel_waiting_invite': {
+      const isHearing = Boolean(derived.isPostExpertHearingPending);
+      return {
+        question: isHearing
+          ? `دعوت‌نامهٔ جلسه استماع ${levelLabel} ابلاغ شد؟`
+          : `دعوت‌نامهٔ ${levelLabel} ابلاغ شد؟`,
+        options: [
+          {
+            id: 'board_invite',
+            title: isHearing
+              ? `ثبت جلسه استماع ${levelLabel}`
+              : `ثبت دعوت به ${levelLabel}`,
+            subtitle: isHearing
+              ? 'تاریخ ابلاغ، تاریخ، ساعت و مکان جلسه استماع پس از قرار کارشناسی'
+              : 'تاریخ ابلاغ، تاریخ و ساعت و مکان جلسهٔ رسیدگی',
+            eventType: 'board_invite',
+            previewText: isHearing
+              ? `با ثبت، تاریخ جلسه استماع ${levelLabel} در تقویم و هشدارها ثبت می‌شود.`
+              : `با ثبت، تاریخ جلسهٔ ${levelLabel} در تقویم و هشدارها ثبت می‌شود.`,
+          },
+        ],
+      };
+    }
+
+    case 'board_primary_invited':
+    case 'board_appeal_invited':
+    case 'board_parallel_invited': {
+      const isPrimary = derived.stageId === 'board_primary_invited';
+      const isHearing = Boolean(derived.isCurrentBoardSessionHearing);
+      return {
+        question: isHearing
+          ? `نتیجهٔ جلسه استماع ${levelLabel} چه شد؟`
+          : `نتیجهٔ جلسهٔ ${levelLabel} چه شد؟`,
+        options: [
+          {
+            id: 'board_confirm',
+            title: 'رأی بر تأیید عین برگ صادر شد',
+            subtitle: 'بدون تغییر در ارقام فعلی پرونده',
+            eventType: 'board_verdict',
+            verdictOutcome: 'confirm_as_is',
+            previewText: isPrimary
+              ? 'با ثبت، مهلت ۲۰ روزهٔ اعتراض به رأی هیأت بدوی محاسبه می‌شود.'
+              : 'با ثبت، پرونده به مرحلهٔ «منتظر برگ قطعی» می‌رود.',
+          },
+          {
+            id: 'board_adjust',
+            title: 'رأی بر تعدیل ارقام صادر شد',
+            subtitle: 'ارقام جدید مطابق رأی هیأت وارد می‌شوند',
+            eventType: 'board_verdict',
+            verdictOutcome: 'adjust',
+            previewText: isPrimary
+              ? 'با ثبت، بدهی با ارقام جدید محاسبه و مهلت ۲۰ روزهٔ اعتراض فعال می‌شود.'
+              : 'با ثبت، بدهی با ارقام جدید محاسبه و پرونده به «منتظر برگ قطعی» می‌رود.',
+          },
+          {
+            id: 'board_expert_order',
+            title: 'قرار کارشناسی صادر شد',
+            subtitle: `صدور رأی اجرای قرار کارشناسی ${levelLabel} (نیاز به ابلاغ جلسه استماع)`,
+            eventType: 'board_expert_order',
+            previewText: `با ثبت قرار کارشناسی، پرونده آمادهٔ ثبت جلسه استماع ${levelLabel} می‌شود.`,
+          },
+          {
+            id: 'board_reinvite_not_held',
+            title: isHearing
+              ? 'ابلاغ مجدد جلسه استماع (عدم برگزاری جلسه قبلی)'
+              : 'ابلاغ مجدد دعوت (عدم برگزاری جلسه قبلی)',
+            subtitle:
+              'در صورت عدم برگزاری جلسه به هر دلیل (تعطیلی و...) و ابلاغ دعوت جدید',
+            eventType: 'board_invite',
+            reinviteReasonKind: 'session_not_held',
+            previewText: isHearing
+              ? `جلسه استماع ${levelLabel} مجدداً با تاریخ جدید تنظیم می‌شود.`
+              : `جلسهٔ دعوت به ${levelLabel} مجدداً با تاریخ جدید تنظیم می‌شود.`,
+          },
+          {
+            id: 'board_reinvite_taxpayer',
+            title: isHearing
+              ? 'تجدید جلسه استماع به درخواست مودی'
+              : 'تجدید دعوت به درخواست مودی',
+            subtitle: 'مشروط به موافقت سازمان امور مالیاتی با درخواست تجدید جلسه',
+            eventType: 'board_invite',
+            reinviteReasonKind: 'taxpayer_request',
+            previewText: isHearing
+              ? `پس از تأیید موافقت سازمان، تاریخ جدید جلسه استماع ${levelLabel} ثبت می‌شود.`
+              : `پس از تأیید موافقت سازمان، تاریخ جدید دعوت به ${levelLabel} ثبت می‌شود.`,
+          },
+        ],
+      };
+    }
+
+    case 'board_primary_verdict_issued':
+      return {
+        question: 'وضعیت پرونده پس از رأی هیأت بدوی چه شد؟',
+        options: [
+          {
+            id: 'post_no_objection',
+            title: 'بدون اعتراض (پذیرش رأی)',
+            subtitle: 'انتقال به مرحلهٔ انتظار صدور برگ قطعی',
+            eventType: 'board_primary_post_verdict',
+            primaryPostVerdictChoice: 'no_objection',
+            previewText: 'با ثبت، پرونده به مرحلهٔ «منتظر برگ قطعی» می‌رود.',
+          },
+          {
+            id: 'post_objection',
+            title: 'اعتراض به هیأت تجدیدنظر',
+            subtitle: 'ثبت اعتراض توسط مودی یا اداره مالیاتی',
+            eventType: 'board_primary_post_verdict',
+            primaryPostVerdictChoice: 'objection',
+            previewText:
+              'با ثبت، پرونده به «هیأت تجدیدنظر (منتظر دعوت)» می‌رود.',
+          },
+        ],
+      };
+
+    case 'final_sheet_issued': {
+      const opts: StageQuestionOption[] = [];
+      if (allowedSet.has('case_closed')) {
+        opts.push({
+          id: 'case_closed',
+          title: 'مختومه کردن پرونده',
+          subtitle: 'پایان پیگیری و ثبت دلیل ختم پرونده',
+          eventType: 'case_closed',
+          previewText: 'با ثبت، پرونده در وضعیت «مختومه» بسته می‌شود.',
+        });
+      }
+      if (allowedSet.has('supreme_complaint')) {
+        opts.push({
+          id: 'supreme_complaint',
+          title: 'شکایت به شورای عالی مالیاتی',
+          subtitle: 'ثبت شماره و تاریخ شکایت به شورا',
+          badgeText: 'مجاز از همین‌جا',
+          eventType: 'supreme_complaint',
+          previewText:
+            'با ثبت، پرونده به مرحلهٔ «شورای عالی مالیاتی (در حال رسیدگی)» می‌رود.',
+        });
+      }
+      if (allowedSet.has('divan_recomplaint')) {
+        opts.push({
+          id: 'divan_recomplaint',
+          title: 'شکایت مجدد به دیوان عدالت اداری',
+          subtitle: 'با امکان درخواست صدور رأی مستقیم از دیوان',
+          badgeText: 'مجاز از همین‌جا',
+          eventType: 'divan_recomplaint',
+          previewText:
+            'با ثبت، پرونده در انتظار رأی یا تصمیم رأی مستقیم دیوان قرار می‌گیرد.',
+        });
+      } else if (allowedSet.has('divan_complaint')) {
+        opts.push({
+          id: 'divan_complaint',
+          title: 'شکایت به دیوان عدالت اداری',
+          subtitle: 'مهلت قانونی ۳ ماه مقیم داخل / ۶ ماه مقیم خارج کشور',
+          badgeText: 'مجاز از همین‌جا',
+          eventType: 'divan_complaint',
+          previewText:
+            'با ثبت، پرونده به مرحلهٔ «دیوان عدالت اداری (در حال رسیدگی)» می‌رود.',
+        });
+      }
+      if (allowedSet.has('art251_objection')) {
+        opts.push({
+          id: 'art251_objection',
+          title: 'اعتراض ماده ۲۵۱ مکرر',
+          subtitle: 'ثبت اعتراض فوق‌العاده نزد هیأت ماده ۲۵۱ مکرر',
+          badgeText: 'مجاز از همین‌جا',
+          eventType: 'art251_objection',
+          previewText:
+            'با ثبت، پرونده به مرحلهٔ «ماده ۲۵۱ مکرر (در حال رسیدگی)» می‌رود.',
+        });
+      } else if (allowedSet.has('art251_verdict')) {
+        opts.push({
+          id: 'art251_verdict',
+          title: 'ثبت رأی نهایی ماده ۲۵۱ مکرر',
+          subtitle: 'تکمیل اعتراض قبلی ماده ۲۵۱ مکرر با ثبت ارقام نهایی',
+          badgeText: 'در حال رسیدگی',
+          eventType: 'art251_verdict',
+          previewText:
+            'با ثبت، اعتراض ماده ۲۵۱ مکرر که قبلاً ثبت شده بود با ارقام نهایی مختومه می‌شود.',
+        });
+      }
+      return {
+        question: 'تصمیم بعدی برای برگ قطعی چیست؟',
+        options: opts,
+      };
+    }
+
+    case 'supreme_council_pending':
+      return {
+        question: 'رأی شورای عالی مالیاتی چه شد؟',
+        options: [
+          {
+            id: 'supreme_affirm',
+            title: 'عدم نقض (مختومه)',
+            subtitle: 'تأیید رأی قبلی و بسته شدن پرونده',
+            eventType: 'supreme_verdict',
+            supremeOutcome: 'affirm',
+            previewText: 'با ثبت، پرونده با دلیل «نقض نشد» مختومه می‌شود.',
+          },
+          {
+            id: 'supreme_remand',
+            title: 'نقض و ارجاع به هیأت همعرض حل اختلاف مالیاتی',
+            subtitle:
+              'بازگشت پرونده برای رسیدگی در هیأت همعرض حل اختلاف مالیاتی',
+            eventType: 'supreme_verdict',
+            supremeOutcome: 'remand',
+            previewText:
+              'با ثبت، پرونده به «هیأت همعرض حل اختلاف مالیاتی (منتظر دعوت)» می‌رود.',
+          },
+        ],
+      };
+
+    case 'divan_pending': {
+      const opts: StageQuestionOption[] = [
+        {
+          id: 'divan_reject',
+          title: 'رد شکایت (مختومه)',
+          subtitle: derived.hasActiveArt251
+            ? 'پایان رسیدگی دیوان و رفع توقف اعتراض ماده ۲۵۱ مکرر'
+            : 'مختومه شدن پرونده در دیوان عدالت اداری',
+          eventType: 'divan_verdict',
+          divanOutcome: 'reject',
+          previewText: derived.hasActiveArt251
+            ? 'با ثبت، توقف اعتراض ماده ۲۵۱ مکرر برداشته شده و پرونده به مرحلهٔ «ماده ۲۵۱ مکرر (در حال رسیدگی)» منتقل می‌شود.'
+            : 'با ثبت، پرونده با دلیل «رد شد» مختومه می‌شود (امکان اعتراض ماده ۲۵۱ مکرر همچنان محفوظ است).',
+        },
+        {
+          id: 'divan_remand',
+          title: 'نقض و ارجاع به هیأت همعرض حل اختلاف مالیاتی',
+          subtitle:
+            'ارسال پرونده برای رسیدگی مجدد در هیأت همعرض حل اختلاف مالیاتی',
+          eventType: 'divan_verdict',
+          divanOutcome: 'remand',
+          previewText: derived.hasActiveArt251
+            ? 'با ثبت، پرونده به «هیأت همعرض حل اختلاف مالیاتی (منتظر دعوت)» می‌رود و اعتراض ماده ۲۵۱ مکرر در حالت توقف باقی می‌ماند.'
+            : 'با ثبت، پرونده به «هیأت همعرض حل اختلاف مالیاتی (منتظر دعوت)» می‌رود.',
+        },
+      ];
+      if (allowedSet.has('art251_objection')) {
+        opts.push({
+          id: 'art251_objection_parallel',
+          title: 'ثبت هم‌زمان اعتراض ماده ۲۵۱ مکرر',
+          subtitle:
+            'رسیدگی در هیأت ۲۵۱ مکرر تا تعیین تکلیف نهایی دیوان عدالت متوقف می‌ماند',
+          badgeText: 'ثبت هم‌زمان',
+          eventType: 'art251_objection',
+          previewText:
+            'اعتراض ماده ۲۵۱ مکرر در سوابق ثبت می‌شود؛ پرونده تا صدور رأی نهایی دیوان عدالت در همین مرحله باقی می‌ماند و سپس به ۲۵۱ مکرر ادامه می‌یابد.',
+        });
+      }
+      return {
+        question: 'رأی دیوان عدالت اداری چه شد؟',
+        options: opts,
+      };
+    }
+
+    case 'divan_recomplaint_pending': {
+      const opts: StageQuestionOption[] = [
+        {
+          id: 'direct_accept',
+          title: 'پذیرش و ارجاع به کارشناس رسمی',
+          subtitle: 'انتقال پرونده به مرحلهٔ تعیین کارشناس رسمی دیوان',
+          eventType: 'divan_direct_decision',
+          directVerdictAccepted: true,
+          previewText:
+            'با ثبت، مرحلهٔ بعدی «ارجاع به کارشناس رسمی دیوان» خواهد بود.',
+        },
+        {
+          id: 'direct_reject',
+          title: 'رد درخواست (مختومه)',
+          subtitle: derived.hasActiveArt251
+            ? 'پایان رسیدگی دیوان و رفع توقف اعتراض ماده ۲۵۱ مکرر'
+            : 'رد درخواست رأی مستقیم و مختومه شدن پرونده',
+          eventType: 'divan_direct_decision',
+          directVerdictAccepted: false,
+          previewText: derived.hasActiveArt251
+            ? 'با ثبت، توقف اعتراض ماده ۲۵۱ مکرر برداشته شده و پرونده به مرحلهٔ «ماده ۲۵۱ مکرر (در حال رسیدگی)» منتقل می‌شود.'
+            : 'با ثبت، پرونده با دلیل «رد شد» مختومه می‌شود (امکان اعتراض ماده ۲۵۱ مکرر همچنان محفوظ است).',
+        },
+      ];
+      if (allowedSet.has('art251_objection')) {
+        opts.push({
+          id: 'art251_objection_parallel',
+          title: 'ثبت هم‌زمان اعتراض ماده ۲۵۱ مکرر',
+          subtitle:
+            'رسیدگی در هیأت ۲۵۱ مکرر تا تعیین تکلیف نهایی دیوان عدالت متوقف می‌ماند',
+          badgeText: 'ثبت هم‌زمان',
+          eventType: 'art251_objection',
+          previewText:
+            'اعتراض ماده ۲۵۱ مکرر در سوابق ثبت می‌شود؛ پرونده تا صدور رأی نهایی دیوان عدالت در همین مرحله باقی می‌ماند و سپس به ۲۵۱ مکرر ادامه می‌یابد.',
+        });
+      }
+      return {
+        question: 'تصمیم دیوان دربارهٔ درخواست رأی مستقیم چه شد؟',
+        options: opts,
+      };
+    }
+
+    case 'divan_official_expert_pending': {
+      const opts: StageQuestionOption[] = [];
+      if (derived.hasOfficialExpertRecorded) {
+        opts.push({
+          id: 'divan_final_verdict',
+          title: 'ثبت رأی نهایی دیوان عدالت اداری',
+          subtitle: derived.hasActiveArt251
+            ? 'ثبت ارقام نهایی دیوان و رفع توقف اعتراض ماده ۲۵۱ مکرر'
+            : 'ثبت ارقام نهایی و مختومه کردن پرونده',
+          eventType: 'divan_final_verdict',
+          previewText: derived.hasActiveArt251
+            ? 'با ثبت، ارقام نهایی دیوان ثبت شده و پرونده برای ادامهٔ رسیدگی به «ماده ۲۵۱ مکرر» منتقل می‌شود.'
+            : 'با ثبت، پرونده با ارقام نهایی به‌روزرسانی و مختومه می‌شود (امکان اعتراض ماده ۲۵۱ مکرر محفوظ است).',
+        });
+      } else {
+        opts.push({
+          id: 'divan_official_expert',
+          title: 'ثبت ارجاع به کارشناس رسمی دیوان',
+          subtitle: 'نام کارشناس رسمی دادگستری و تاریخ ارجاع',
+          eventType: 'divan_official_expert',
+          previewText:
+            'با ثبت، پرونده آمادهٔ ثبت رأی نهایی دیوان عدالت اداری می‌شود.',
+        });
+      }
+      if (allowedSet.has('art251_objection')) {
+        opts.push({
+          id: 'art251_objection_parallel',
+          title: 'ثبت هم‌زمان اعتراض ماده ۲۵۱ مکرر',
+          subtitle:
+            'رسیدگی در هیأت ۲۵۱ مکرر تا تعیین تکلیف نهایی دیوان عدالت متوقف می‌ماند',
+          badgeText: 'ثبت هم‌زمان',
+          eventType: 'art251_objection',
+          previewText:
+            'اعتراض ماده ۲۵۱ مکرر در سوابق ثبت می‌شود؛ پرونده تا صدور رأی نهایی دیوان عدالت در همین مرحله باقی می‌ماند و سپس به ۲۵۱ مکرر ادامه می‌یابد.',
+        });
+      }
+      return {
+        question: derived.hasOfficialExpertRecorded
+          ? 'رأی نهایی دیوان عدالت اداری را ثبت کنید'
+          : 'ارجاع به کارشناس رسمی دیوان را ثبت کنید',
+        options: opts,
+      };
+    }
+
+    case 'art251_pending': {
+      const opts: StageQuestionOption[] = [
+        {
+          id: 'art251_verdict',
+          title: 'ثبت رأی نهایی ماده ۲۵۱ مکرر',
+          subtitle: 'ثبت ارقام جدید و مختومه کردن پرونده',
+          eventType: 'art251_verdict',
+          previewText:
+            'با ثبت، پرونده با ارقام نهایی به‌روزرسانی و مختومه می‌شود.',
+        },
+      ];
+      if (allowedSet.has('divan_recomplaint')) {
+        opts.push({
+          id: 'divan_recomplaint_parallel',
+          title: 'ثبت هم‌زمان شکایت مجدد به دیوان عدالت اداری',
+          subtitle:
+            'حفظ مهلت قانونی دیوان؛ رسیدگی ۲۵۱ مکرر تا رأی دیوان متوقف می‌شود',
+          badgeText: 'ثبت هم‌زمان',
+          eventType: 'divan_recomplaint',
+          previewText:
+            'با ثبت، پرونده وارد دیوان عدالت اداری می‌شود و رسیدگی ماده ۲۵۱ مکرر تا تعیین تکلیف نهایی دیوان در حالت توقف باقی می‌ماند.',
+        });
+      } else if (allowedSet.has('divan_complaint')) {
+        opts.push({
+          id: 'divan_complaint_parallel',
+          title: 'ثبت هم‌زمان شکایت به دیوان عدالت اداری',
+          subtitle:
+            'حفظ مهلت قانونی ۳/۶ ماهه؛ رسیدگی ۲۵۱ مکرر تا رأی دیوان متوقف می‌شود',
+          badgeText: 'ثبت هم‌زمان',
+          eventType: 'divan_complaint',
+          previewText:
+            'با ثبت، پرونده وارد دیوان عدالت اداری می‌شود و رسیدگی ماده ۲۵۱ مکرر تا تعیین تکلیف نهایی دیوان در حالت توقف باقی می‌ماند.',
+        });
+      }
+      return {
+        question: 'رأی نهایی هیأت ماده ۲۵۱ مکرر را ثبت کنید',
+        options: opts,
+      };
+    }
+
+    case 'closed':
+    default:
+      if (allowedSet.has('art251_objection')) {
+        return {
+          question:
+            'آیا قصد ثبت اعتراض فوق‌العاده ماده ۲۵۱ مکرر دارید؟',
+          options: [
+            {
+              id: 'art251_objection',
+              title: 'اعتراض ماده ۲۵۱ مکرر',
+              subtitle: 'ثبت اعتراض فوق‌العاده نزد هیأت ماده ۲۵۱ مکرر',
+              badgeText: 'مجاز از همین‌جا',
+              eventType: 'art251_objection',
+              previewText:
+                'با ثبت، پرونده به مرحلهٔ «ماده ۲۵۱ مکرر (در حال رسیدگی)» می‌رود.',
+            },
+          ],
+        };
+      }
+      return {
+        question: 'این پرونده مختومه شده است',
+        options: [],
+      };
+  }
+}
+
+function findMatchingOptionId(
+  options: StageQuestionOption[],
+  evt: TaxCaseEvent | null,
+  preselectEventType?: CaseEventType,
+): string {
+  if (evt) {
+    const matched = options.find((o) => {
+      if (o.eventType !== evt.type) return false;
+      if (evt.type === 'art238_result') {
+        return o.art238Outcome === evt.art238Outcome;
+      }
+      if (evt.type === 'board_verdict') {
+        return o.verdictOutcome === evt.verdictOutcome;
+      }
+      if (evt.type === 'board_primary_post_verdict') {
+        return o.primaryPostVerdictChoice === evt.primaryPostVerdictChoice;
+      }
+      if (evt.type === 'supreme_verdict') {
+        return o.supremeOutcome === evt.supremeOutcome;
+      }
+      if (evt.type === 'divan_verdict') {
+        return o.divanOutcome === evt.divanOutcome;
+      }
+      if (evt.type === 'divan_direct_decision') {
+        return o.directVerdictAccepted === evt.directVerdictAccepted;
+      }
+      if (evt.type === 'board_invite') {
+        return o.reinviteReasonKind === evt.reinviteReasonKind;
+      }
+      return true;
+    });
+    if (matched) return matched.id;
+  }
+  if (preselectEventType) {
+    const matched = options.find((o) => o.eventType === preselectEventType);
+    if (matched) return matched.id;
+  }
+  return options[0]?.id ?? '';
+}
+
 export const EventsCaseWorkflowModal: React.FC<
   EventsCaseWorkflowModalProps
 > = ({
   businessName,
   taxCase,
   initialSelectedEventType,
+  initialStepCursor,
+  insertBeforeEventId,
   onClose,
   onAppendEvent,
+  onInsertEventsBefore,
+  onUpdateEvent,
   onVoidLastEvent,
+  onDeleteCaseEventWithHierarchy,
   onRequestDeleteCase,
   onPreviewAttachment,
+  onOpenSpecialistReferral,
 }) => {
   const today = getTodayJalali();
   const todayStr = getTodayJalaliString();
   const defaultFutureHearing = addDaysToJalali(today.jy, today.jm, today.jd, 15);
 
-  const derived = useMemo(
+  const tipActiveEvents = useMemo(
+    () => (taxCase.events ?? []).filter((e) => !e.voided),
+    [taxCase.events],
+  );
+  const tipDerived = useMemo(
     () => deriveTaxCaseState(taxCase, todayStr),
     [taxCase, todayStr],
+  );
+
+  // When set, we are inserting missed intermediate event(s) right before active event with this ID.
+  const [activeInsertBeforeId, setActiveInsertBeforeId] = useState<
+    string | undefined
+  >(() => insertBeforeEventId);
+  const insertBeforeIdx = useMemo(
+    () =>
+      activeInsertBeforeId
+        ? tipActiveEvents.findIndex((e) => e.id === activeInsertBeforeId)
+        : -1,
+    [activeInsertBeforeId, tipActiveEvents],
+  );
+  const isInsertBeforeMode = insertBeforeIdx !== -1;
+  const targetAfterEvent = isInsertBeforeMode
+    ? tipActiveEvents[insertBeforeIdx]
+    : null;
+
+  // Cursor across recorded active events [0 .. tipActiveEvents.length].
+  // stepCursor === tipActiveEvents.length means creating a new event at the tip.
+  const [stepCursor, setStepCursor] = useState<number>(() => {
+    if (insertBeforeEventId) {
+      const idx = tipActiveEvents.findIndex((e) => e.id === insertBeforeEventId);
+      if (idx !== -1) return idx;
+    }
+    if (initialStepCursor !== undefined) {
+      return Math.max(0, Math.min(initialStepCursor, tipActiveEvents.length));
+    }
+    return tipActiveEvents.length;
+  });
+  const clampedCursor = Math.min(stepCursor, tipActiveEvents.length);
+  const isEditingPastEvent =
+    !isInsertBeforeMode && clampedCursor < tipActiveEvents.length;
+  const editingEvent = isEditingPastEvent
+    ? tipActiveEvents[clampedCursor]
+    : null;
+
+  const contextTaxCase = useMemo<TaxCase>(() => {
+    if (!isEditingPastEvent && !isInsertBeforeMode) return taxCase;
+    const prefixActiveIds = new Set(
+      tipActiveEvents.slice(0, clampedCursor).map((e) => e.id),
+    );
+    return {
+      ...taxCase,
+      events: (taxCase.events ?? []).filter(
+        (e) => e.voided || prefixActiveIds.has(e.id),
+      ),
+    };
+  }, [taxCase, tipActiveEvents, clampedCursor, isEditingPastEvent, isInsertBeforeMode]);
+
+  const derived = useMemo(
+    () => deriveTaxCaseState(contextTaxCase, todayStr),
+    [contextTaxCase, todayStr],
   );
   const formConfig = useMemo(
     () => getTaxTypeFormConfig(taxCase.taxType),
     [taxCase.taxType],
   );
 
-  const [selectedType, setSelectedType] = useState<CaseEventType | null>(() => {
-    if (
-      initialSelectedEventType &&
-      derived.allowedActions.some((a) => a.eventType === initialSelectedEventType)
-    ) {
-      return initialSelectedEventType;
+  const stageSpec = useMemo<StageQuestionSpec>(() => {
+    const baseSpec = buildStageSpec(derived, taxCase.notificationType);
+    if (!isInsertBeforeMode || !targetAfterEvent) return baseSpec;
+    if (targetAfterEvent.type === 'board_verdict') {
+      return {
+        ...baseSpec,
+        question: `درج مرحلهٔ جاافتاده پیش از «${EVENT_ACTION_CATALOG[targetAfterEvent.type]?.title ?? 'رأی هیأت'}»`,
+        options: baseSpec.options.filter(
+          (o) => o.eventType === 'board_expert_order',
+        ),
+      };
     }
-    return derived.allowedActions[0]?.eventType ?? null;
-  });
+    if (targetAfterEvent.type === 'art238_result') {
+      return {
+        ...baseSpec,
+        question: `درج مرحلهٔ جاافتاده پیش از «${EVENT_ACTION_CATALOG[targetAfterEvent.type]?.title ?? 'نتیجهٔ ماده ۲۳۸'}»`,
+        options: baseSpec.options.filter(
+          (o) => o.eventType === 'art238_expert_order',
+        ),
+      };
+    }
+    const nonDuplicateOpts = baseSpec.options.filter(
+      (o) => o.eventType !== targetAfterEvent.type,
+    );
+    return {
+      ...baseSpec,
+      question: `درج مرحلهٔ پیش از «${EVENT_ACTION_CATALOG[targetAfterEvent.type]?.title ?? targetAfterEvent.type}»`,
+      options: nonDuplicateOpts.length > 0 ? nonDuplicateOpts : baseSpec.options,
+    };
+  }, [derived, taxCase.notificationType, isInsertBeforeMode, targetAfterEvent]);
 
-  // Sync selected action whenever allowedActions change (e.g. after voiding last event)
-  useEffect(() => {
-    if (
-      selectedType &&
-      derived.allowedActions.some((a) => a.eventType === selectedType)
-    ) {
-      return;
+  const [selectedOptionId, setSelectedOptionId] = useState<string>(() =>
+    findMatchingOptionId(
+      stageSpec.options,
+      editingEvent,
+      initialSelectedEventType,
+    ),
+  );
+
+  const defaultInsertEventDate = targetAfterEvent?.eventDate ?? todayStr;
+  const priorInviteEvent = useMemo(() => {
+    if (!isInsertBeforeMode) return null;
+    for (let i = Math.min(clampedCursor - 1, tipActiveEvents.length - 1); i >= 0; i--) {
+      if (tipActiveEvents[i].type === 'board_invite') {
+        return tipActiveEvents[i];
+      }
     }
-    setSelectedType(derived.allowedActions[0]?.eventType ?? null);
-  }, [derived.allowedActions, selectedType]);
+    return null;
+  }, [isInsertBeforeMode, clampedCursor, tipActiveEvents]);
 
   // Common event fields
-  const [eventDate, setEventDate] = useState(todayStr);
-  const [notificationDate, setNotificationDate] = useState(todayStr);
-  const [issueDate, setIssueDate] = useState(todayStr);
-  const [documentNumber, setDocumentNumber] = useState('');
-  const [description, setDescription] = useState('');
-  const [outOfDeadlineNote, setOutOfDeadlineNote] = useState('');
+  const [eventDate, setEventDate] = useState(
+    () => editingEvent?.eventDate ?? defaultInsertEventDate,
+  );
+  const [notificationDate, setNotificationDate] = useState(
+    () =>
+      editingEvent?.notificationDate ??
+      editingEvent?.eventDate ??
+      defaultInsertEventDate,
+  );
+  const [issueDate, setIssueDate] = useState(
+    () =>
+      editingEvent?.issueDate ??
+      editingEvent?.eventDate ??
+      defaultInsertEventDate,
+  );
+  const [documentNumber, setDocumentNumber] = useState(
+    () => editingEvent?.documentNumber ?? '',
+  );
+  const [description, setDescription] = useState(
+    () => editingEvent?.description ?? '',
+  );
+  const [outOfDeadlineNote, setOutOfDeadlineNote] = useState(
+    () => editingEvent?.outOfDeadlineNote ?? '',
+  );
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [existingAttachment, setExistingAttachment] =
+    useState<AttachmentMeta | null>(() => editingEvent?.attachment ?? null);
 
   // Action-specific fields
-  const [expertName, setExpertName] = useState('');
-  const [expertExecutionDate, setExpertExecutionDate] = useState('');
-  const [expertResult, setExpertResult] = useState('');
-  const [art238Outcome, setArt238Outcome] = useState<
-    'agreement' | 'compliance' | 'disagreement'
-  >('agreement');
-  const [hearingDate, setHearingDate] = useState(defaultFutureHearing);
-  const [hearingTime, setHearingTime] = useState('10:00');
-  const [hearingLocation, setHearingLocation] = useState('');
-  const [verdictOutcome, setVerdictOutcome] = useState<
-    'confirm_as_is' | 'adjust'
-  >('confirm_as_is');
-  const [primaryPostVerdictChoice, setPrimaryPostVerdictChoice] = useState<
-    'no_objection' | 'objection'
-  >('no_objection');
-  const [objector, setObjector] = useState<CaseObjectorParty>('مودی');
-  const [residency, setResidency] = useState<DivanResidencyType>('inside');
-  const [supremeOutcome, setSupremeOutcome] = useState<'remand' | 'affirm'>(
-    'affirm',
+  const [expertName, setExpertName] = useState(
+    () => editingEvent?.expertName ?? '',
   );
-  const [divanOutcome, setDivanOutcome] = useState<'remand' | 'reject'>(
-    'reject',
+  const [expertExecutionDate, setExpertExecutionDate] = useState(
+    () => editingEvent?.expertExecutionDate ?? '',
   );
-  const [directVerdictRequested, setDirectVerdictRequested] = useState(true);
-  const [directVerdictAccepted, setDirectVerdictAccepted] = useState(true);
-  const [closingReason, setClosingReason] =
-    useState<CaseClosingReason>('قطعی شد');
-  const [closingReasonNote, setClosingReasonNote] = useState('');
-
-  // Versioned figures draft (defaults to previous effectiveFigures!)
-  const [figuresInputs, setFiguresInputs] = useState<FiguresInputMap>(() =>
-    snapshotToInputs(derived.effectiveFigures),
+  const [expertResult, setExpertResult] = useState(
+    () => editingEvent?.expertResult ?? '',
+  );
+  const [hearingDate, setHearingDate] = useState(
+    () => editingEvent?.hearingDate ?? defaultFutureHearing,
+  );
+  const [hearingTime, setHearingTime] = useState(
+    () => editingEvent?.hearingTime ?? '10:00',
+  );
+  const [hearingLocation, setHearingLocation] = useState(
+    () => editingEvent?.hearingLocation ?? '',
+  );
+  const [taxAdministrationApproved, setTaxAdministrationApproved] = useState(
+    () => Boolean(editingEvent?.taxAdministrationApproved),
   );
 
-  // Reset form defaults cleanly when switching action or when effectiveFigures updates
-  useEffect(() => {
-    setFiguresInputs(snapshotToInputs(derived.effectiveFigures));
-    setSubmitError('');
-  }, [selectedType, derived.effectiveFigures]);
+  // Paired follow-up board_invite fields when inserting board_expert_order before board_verdict
+  const [reinviteNotificationDate, setReinviteNotificationDate] = useState(
+    () => targetAfterEvent?.eventDate ?? todayStr,
+  );
+  const [reinviteHearingDate, setReinviteHearingDate] = useState(
+    () => targetAfterEvent?.eventDate ?? todayStr,
+  );
+  const [reinviteHearingTime, setReinviteHearingTime] = useState(
+    () => priorInviteEvent?.hearingTime ?? '10:00',
+  );
+  const [reinviteHearingLocation, setReinviteHearingLocation] = useState(
+    () => priorInviteEvent?.hearingLocation ?? '',
+  );
+  const [reinviteDocumentNumber, setReinviteDocumentNumber] = useState('');
 
-  // History & Rollback drawers
+  const [objector, setObjector] = useState<CaseObjectorParty>(
+    () => editingEvent?.objector ?? 'مودی',
+  );
+  const [residency, setResidency] = useState<DivanResidencyType>(
+    () => editingEvent?.residency ?? 'inside',
+  );
+  const [directVerdictRequested, setDirectVerdictRequested] = useState(
+    () => editingEvent?.directVerdictRequested ?? true,
+  );
+  const [closingReason, setClosingReason] = useState<CaseClosingReason>(
+    () => editingEvent?.closingReason ?? 'قطعی شد',
+  );
+  const [closingReasonNote, setClosingReasonNote] = useState(
+    () => editingEvent?.closingReasonNote ?? '',
+  );
+
+  // Progressive disclosure toggle for full formula deductions
+  const [showAllFinancialFields, setShowAllFinancialFields] = useState(false);
+
+  // Overflow menu, history, rollback drawers & save feedback
+  const [menuOpen, setMenuOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [voidPanelOpen, setVoidPanelOpen] = useState(false);
   const [voidReason, setVoidReason] = useState('');
   const [voidError, setVoidError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
+  const [pendingBranchVoidCount, setPendingBranchVoidCount] = useState(0);
+  const [confirmDeleteStep, setConfirmDeleteStep] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
+
+  const editingDeleteImpact = useMemo(
+    () =>
+      isEditingPastEvent && editingEvent
+        ? inspectEventDeletionImpact(taxCase, editingEvent.id, todayStr)
+        : null,
+    [isEditingPastEvent, editingEvent, taxCase, todayStr],
+  );
+
+  // Versioned figures draft
+  const [figuresInputs, setFiguresInputs] = useState<FiguresInputMap>(() =>
+    snapshotToInputs(editingEvent?.figures ?? derived.effectiveFigures),
+  );
+
+  const hydrateForStep = (
+    targetEvt: TaxCaseEvent | null,
+    targetDerived: DerivedTaxCaseState,
+    preselect?: CaseEventType,
+  ) => {
+    const spec = buildStageSpec(targetDerived, taxCase.notificationType);
+    setSelectedOptionId(findMatchingOptionId(spec.options, targetEvt, preselect));
+    setEventDate(targetEvt?.eventDate ?? todayStr);
+    setNotificationDate(
+      targetEvt?.notificationDate ?? targetEvt?.eventDate ?? todayStr,
+    );
+    setIssueDate(targetEvt?.issueDate ?? targetEvt?.eventDate ?? todayStr);
+    setDocumentNumber(targetEvt?.documentNumber ?? '');
+    setDescription(targetEvt?.description ?? '');
+    setOutOfDeadlineNote(targetEvt?.outOfDeadlineNote ?? '');
+    setSelectedFile(null);
+    setExistingAttachment(targetEvt?.attachment ?? null);
+    setExpertName(targetEvt?.expertName ?? '');
+    setExpertExecutionDate(targetEvt?.expertExecutionDate ?? '');
+    setExpertResult(targetEvt?.expertResult ?? '');
+    setHearingDate(targetEvt?.hearingDate ?? defaultFutureHearing);
+    setHearingTime(targetEvt?.hearingTime ?? '10:00');
+    setHearingLocation(targetEvt?.hearingLocation ?? '');
+    setTaxAdministrationApproved(
+      Boolean(targetEvt?.taxAdministrationApproved),
+    );
+    setObjector(targetEvt?.objector ?? 'مودی');
+    setResidency(targetEvt?.residency ?? 'inside');
+    setDirectVerdictRequested(targetEvt?.directVerdictRequested ?? true);
+    setClosingReason(targetEvt?.closingReason ?? 'قطعی شد');
+    setClosingReasonNote(targetEvt?.closingReasonNote ?? '');
+    setFiguresInputs(
+      snapshotToInputs(targetEvt?.figures ?? targetDerived.effectiveFigures),
+    );
+    setSubmitError('');
+    setSaveSuccessMsg('');
+    setPendingBranchVoidCount(0);
+    setConfirmDeleteStep(false);
+    setShowErrors(false);
+  };
+
+  const goToCursor = (nextCursor: number) => {
+    setActiveInsertBeforeId(undefined);
+    const clamped = Math.max(0, Math.min(nextCursor, tipActiveEvents.length));
+    const isPast = clamped < tipActiveEvents.length;
+    const prefixIds = new Set(
+      tipActiveEvents.slice(0, clamped).map((e) => e.id),
+    );
+    const nextCtxCase: TaxCase = isPast
+      ? {
+          ...taxCase,
+          events: (taxCase.events ?? []).filter(
+            (e) => e.voided || prefixIds.has(e.id),
+          ),
+        }
+      : taxCase;
+    const nextDerived = deriveTaxCaseState(nextCtxCase, todayStr);
+    const nextTargetEvt = isPast ? tipActiveEvents[clamped] : null;
+    hydrateForStep(
+      nextTargetEvt,
+      nextDerived,
+      !isPast ? initialSelectedEventType : undefined,
+    );
+    setStepCursor(clamped);
+  };
+
+  // Keep cursor & form synchronized if activeEvents shrink externally (e.g. void last action)
+  const prevActiveLenRef = useRef(tipActiveEvents.length);
+  useEffect(() => {
+    if (tipActiveEvents.length !== prevActiveLenRef.current) {
+      prevActiveLenRef.current = tipActiveEvents.length;
+      if (stepCursor > tipActiveEvents.length) {
+        const nextClamped = tipActiveEvents.length;
+        const nextDerived = deriveTaxCaseState(taxCase, todayStr);
+        hydrateForStep(null, nextDerived, initialSelectedEventType);
+        setStepCursor(nextClamped);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tipActiveEvents.length]);
+
+  const activeOption = useMemo(
+    () =>
+      stageSpec.options.find((o) => o.id === selectedOptionId) ??
+      stageSpec.options[0] ??
+      null,
+    [stageSpec.options, selectedOptionId],
+  );
+
+  const selectedType: CaseEventType | null = activeOption?.eventType ?? null;
+
+  const handleSelectOption = (opt: StageQuestionOption) => {
+    setSelectedOptionId(opt.id);
+    setShowErrors(false);
+    setSubmitError('');
+    setSaveSuccessMsg('');
+    setPendingBranchVoidCount(0);
+    if (
+      editingEvent &&
+      editingEvent.figures &&
+      findMatchingOptionId([opt], editingEvent) === opt.id
+    ) {
+      setFiguresInputs(snapshotToInputs(editingEvent.figures));
+    } else if (!editingEvent) {
+      setFiguresInputs(snapshotToInputs(derived.effectiveFigures));
+    }
+    if (opt.reinviteReasonKind === 'taxpayer_request') {
+      setTaxAdministrationApproved(
+        Boolean(editingEvent?.taxAdministrationApproved),
+      );
+    } else {
+      setTaxAdministrationApproved(false);
+    }
+  };
+
+  const art238Outcome = activeOption?.art238Outcome ?? 'agreement';
+  const verdictOutcome = activeOption?.verdictOutcome ?? 'confirm_as_is';
+  const reinviteReasonKind = activeOption?.reinviteReasonKind;
+  const primaryPostVerdictChoice =
+    activeOption?.primaryPostVerdictChoice ?? 'no_objection';
+  const supremeOutcome = activeOption?.supremeOutcome ?? 'affirm';
+  const divanOutcome = activeOption?.divanOutcome ?? 'reject';
+  const directVerdictAccepted = activeOption?.directVerdictAccepted ?? true;
 
   const computedFiguresSnapshot = useMemo<TaxCaseNumbersSnapshot>(() => {
     const vals = inputsToValues(figuresInputs);
@@ -214,32 +1084,27 @@ export const EventsCaseWorkflowModal: React.FC<
     if (selectedType === 'art238_result') {
       return art238Outcome === 'agreement';
     }
+    if (selectedType === 'board_verdict') {
+      return verdictOutcome === 'adjust';
+    }
     return (
-      selectedType === 'board_verdict' ||
       selectedType === 'final_sheet_issued' ||
       selectedType === 'divan_final_verdict' ||
       selectedType === 'art251_verdict'
     );
-  }, [selectedType, art238Outcome]);
-
-  const figuresEditable = useMemo(() => {
-    if (!usesFiguresEditor) return false;
-    if (selectedType === 'board_verdict' && verdictOutcome === 'confirm_as_is') {
-      return false;
-    }
-    return true;
-  }, [usesFiguresEditor, selectedType, verdictOutcome]);
+  }, [selectedType, art238Outcome, verdictOutcome]);
 
   const effectiveEventFigures = useMemo<TaxCaseNumbersSnapshot | undefined>(() => {
-    if (!usesFiguresEditor) return undefined;
+    if (!selectedType) return undefined;
     if (selectedType === 'board_verdict' && verdictOutcome === 'confirm_as_is') {
       return derived.effectiveFigures;
     }
+    if (!usesFiguresEditor) return undefined;
     return computedFiguresSnapshot;
   }, [
-    usesFiguresEditor,
     selectedType,
     verdictOutcome,
+    usesFiguresEditor,
     derived.effectiveFigures,
     computedFiguresSnapshot,
   ]);
@@ -278,7 +1143,8 @@ export const EventsCaseWorkflowModal: React.FC<
         return {
           ...baseInput,
           art238Outcome,
-          figures: art238Outcome === 'agreement' ? effectiveEventFigures : undefined,
+          figures:
+            art238Outcome === 'agreement' ? effectiveEventFigures : undefined,
         };
       case 'board_invite':
         return {
@@ -288,6 +1154,11 @@ export const EventsCaseWorkflowModal: React.FC<
           hearingDate,
           hearingTime: toEnglishDigits(hearingTime).trim(),
           hearingLocation: hearingLocation.trim(),
+          reinviteReasonKind,
+          taxAdministrationApproved:
+            reinviteReasonKind === 'taxpayer_request'
+              ? taxAdministrationApproved
+              : undefined,
         };
       case 'board_expert_order':
       case 'divan_official_expert':
@@ -394,6 +1265,8 @@ export const EventsCaseWorkflowModal: React.FC<
     hearingDate,
     hearingTime,
     hearingLocation,
+    reinviteReasonKind,
+    taxAdministrationApproved,
     verdictOutcome,
     primaryPostVerdictChoice,
     objector,
@@ -406,6 +1279,55 @@ export const EventsCaseWorkflowModal: React.FC<
     closingReasonNote,
   ]);
 
+  const requiresPairedBoardReinvite =
+    isInsertBeforeMode &&
+    targetAfterEvent?.type === 'board_verdict' &&
+    selectedType === 'board_expert_order';
+
+  const reinviteValidation = useMemo(() => {
+    if (!requiresPairedBoardReinvite) return null;
+    const simulatedAfterExpert: TaxCase = {
+      ...contextTaxCase,
+      events: [
+        ...(contextTaxCase.events ?? []),
+        {
+          id: 'tmp_expert_preview',
+          type: 'board_expert_order',
+          eventDate: eventDate || defaultInsertEventDate,
+          expertName: expertName.trim() || 'کارشناس',
+          boardLevel: derived.boardLevel ?? 'primary',
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    };
+    return validateCaseEventInput(
+      simulatedAfterExpert,
+      {
+        type: 'board_invite',
+        eventDate: reinviteNotificationDate,
+        notificationDate: reinviteNotificationDate,
+        documentNumber: toEnglishDigits(reinviteDocumentNumber).trim() || undefined,
+        hearingDate: reinviteHearingDate,
+        hearingTime: toEnglishDigits(reinviteHearingTime).trim(),
+        hearingLocation: reinviteHearingLocation.trim(),
+      },
+      todayStr,
+    );
+  }, [
+    requiresPairedBoardReinvite,
+    contextTaxCase,
+    eventDate,
+    defaultInsertEventDate,
+    expertName,
+    derived.boardLevel,
+    reinviteNotificationDate,
+    reinviteDocumentNumber,
+    reinviteHearingDate,
+    reinviteHearingTime,
+    reinviteHearingLocation,
+    todayStr,
+  ]);
+
   const validationResult = useMemo(() => {
     if (!validationInput) {
       return {
@@ -415,10 +1337,9 @@ export const EventsCaseWorkflowModal: React.FC<
         outOfDeadline: false,
       };
     }
-    return validateCaseEventInput(taxCase, validationInput, todayStr);
-  }, [taxCase, validationInput, todayStr]);
+    return validateCaseEventInput(contextTaxCase, validationInput, todayStr);
+  }, [contextTaxCase, validationInput, todayStr]);
 
-  // Supreme Council deadline preview when registering final_sheet_issued
   const finalSheetSupremePreview = useMemo(() => {
     if (selectedType !== 'final_sheet_issued') return null;
     const baseNotif = notificationDate || issueDate;
@@ -437,8 +1358,10 @@ export const EventsCaseWorkflowModal: React.FC<
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 15 * 1024 * 1024) {
-      setSubmitError('حجم فایل پیوست نباید بیشتر از ۱۵ مگابایت باشد.');
+    const err = validateAttachmentFile(file);
+    if (err) {
+      setSubmitError(err);
+      e.target.value = '';
       return;
     }
     setSubmitError('');
@@ -459,10 +1382,10 @@ export const EventsCaseWorkflowModal: React.FC<
     setVoidPanelOpen(false);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveCurrentStep = async (allowVoidIncompatibleDownstream = false) => {
     setShowErrors(true);
     setSubmitError('');
+    setSaveSuccessMsg('');
 
     if (!selectedType || !validationInput) return;
     if (!validationResult.valid) {
@@ -470,10 +1393,23 @@ export const EventsCaseWorkflowModal: React.FC<
       setSubmitError(firstErr || 'لطفاً خطاهای فرم را برطرف کنید.');
       return;
     }
+    if (
+      requiresPairedBoardReinvite &&
+      reinviteValidation &&
+      !reinviteValidation.valid
+    ) {
+      const firstErr = Object.values(reinviteValidation.fieldErrors)[0];
+      setSubmitError(
+        firstErr ||
+          'لطفاً فیلدهای ابلاغ جلسه استماع هیأت پس از قرار را کامل کنید.',
+      );
+      return;
+    }
 
     setIsSubmitting(true);
     try {
-      let attachment: AttachmentMeta | undefined;
+      let attachment: AttachmentMeta | undefined =
+        isEditingPastEvent ? existingAttachment ?? undefined : undefined;
       if (selectedFile) {
         const attachmentId = `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
         await saveAttachmentBlob(attachmentId, selectedFile);
@@ -492,8 +1428,11 @@ export const EventsCaseWorkflowModal: React.FC<
         selectedType === 'board_expert_order' ||
         selectedType === 'board_verdict';
 
-      const newEvent: TaxCaseEvent = {
-        id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      const eventPayload: TaxCaseEvent = {
+        id:
+          isEditingPastEvent && editingEvent
+            ? editingEvent.id
+            : `evt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         type: selectedType,
         eventDate: validationInput.eventDate,
         notificationDate: validationInput.notificationDate,
@@ -506,6 +1445,13 @@ export const EventsCaseWorkflowModal: React.FC<
         expertResult: validationInput.expertResult,
         art238Outcome: validationInput.art238Outcome,
         boardLevel: isBoardEvent ? derived.boardLevel ?? 'primary' : undefined,
+        reinviteReasonKind:
+          selectedType === 'board_invite' ? reinviteReasonKind : undefined,
+        taxAdministrationApproved:
+          selectedType === 'board_invite' &&
+          reinviteReasonKind === 'taxpayer_request'
+            ? taxAdministrationApproved
+            : undefined,
         hearingDate: validationInput.hearingDate,
         hearingTime: validationInput.hearingTime,
         hearingLocation: validationInput.hearingLocation,
@@ -525,10 +1471,77 @@ export const EventsCaseWorkflowModal: React.FC<
         outOfDeadlineNote: validationResult.outOfDeadline
           ? outOfDeadlineNote.trim() || undefined
           : undefined,
-        createdAt: new Date().toISOString(),
+        createdAt:
+          isEditingPastEvent && editingEvent
+            ? editingEvent.createdAt
+            : new Date().toISOString(),
       };
 
-      onAppendEvent(taxCase.id, newEvent);
+      if (isInsertBeforeMode && targetAfterEvent && onInsertEventsBefore) {
+        const eventsToInsert: TaxCaseEvent[] = [eventPayload];
+        if (requiresPairedBoardReinvite) {
+          eventsToInsert.push({
+            id: `evt_${Date.now() + 1}_${Math.random().toString(36).slice(2, 7)}`,
+            type: 'board_invite',
+            eventDate: reinviteNotificationDate,
+            notificationDate: reinviteNotificationDate,
+            documentNumber:
+              toEnglishDigits(reinviteDocumentNumber).trim() || undefined,
+            boardLevel: derived.boardLevel ?? 'primary',
+            hearingDate: reinviteHearingDate,
+            hearingTime: toEnglishDigits(reinviteHearingTime).trim(),
+            hearingLocation: reinviteHearingLocation.trim(),
+            outOfDeadline: reinviteValidation?.outOfDeadline || undefined,
+            createdAt: new Date().toISOString(),
+          });
+        }
+
+        const res = onInsertEventsBefore(
+          taxCase.id,
+          targetAfterEvent.id,
+          eventsToInsert,
+          {allowVoidIncompatibleDownstream},
+        );
+        if (!res.ok) {
+          if (
+            res.incompatibleDownstreamCount &&
+            res.incompatibleDownstreamCount > 0
+          ) {
+            setPendingBranchVoidCount(res.incompatibleDownstreamCount);
+          }
+          setSubmitError(res.error || 'خطا در درج مرحلهٔ میانی.');
+          return;
+        }
+        onClose();
+        return;
+      }
+
+      if (isEditingPastEvent && editingEvent && onUpdateEvent) {
+        const res = onUpdateEvent(taxCase.id, editingEvent.id, eventPayload, {
+          allowVoidIncompatibleDownstream,
+        });
+        if (!res.ok) {
+          if (
+            res.incompatibleDownstreamCount &&
+            res.incompatibleDownstreamCount > 0
+          ) {
+            setPendingBranchVoidCount(res.incompatibleDownstreamCount);
+          }
+          setSubmitError(res.error || 'خطا در ذخیرهٔ تغییرات این مرحله.');
+          return;
+        }
+        setPendingBranchVoidCount(0);
+        setSelectedFile(null);
+        setExistingAttachment(eventPayload.attachment ?? null);
+        setSaveSuccessMsg(
+          res.voidedDownstreamCount && res.voidedDownstreamCount > 0
+            ? `تغییرات ذخیره شد (${toPersianDigits(res.voidedDownstreamCount)} مرحلهٔ ناسازگار بعدی بایگانی شد).`
+            : 'تغییرات این مرحله با موفقیت ذخیره شد.',
+        );
+        return;
+      }
+
+      onAppendEvent(taxCase.id, eventPayload);
       onClose();
     } catch {
       setSubmitError('خطا در ذخیره‌سازی رویداد یا فایل پیوست. دوباره تلاش کنید.');
@@ -537,789 +1550,581 @@ export const EventsCaseWorkflowModal: React.FC<
     }
   };
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveCurrentStep(false);
+  };
+
   const lastActiveEvent =
-    derived.activeEvents.length > 0
-      ? derived.activeEvents[derived.activeEvents.length - 1]
+    tipDerived.activeEvents.length > 0
+      ? tipDerived.activeEvents[tipDerived.activeEvents.length - 1]
       : null;
 
-  const isBoardStage =
-    derived.boardLevel !== undefined &&
-    derived.stageId.startsWith('board_');
+  // Determine the concise 3-chip summary strip
+  const stageChipText = `مرحله ${toPersianDigits(derived.stepIndex + 1)} از ۵: ${derived.statusLabel}`;
+  const timingChipText = derived.informationalDeadline?.date
+    ? `اطلاع‌رسانی: تا ${toPersianDigits(derived.informationalDeadline.date)}`
+    : derived.nextDeadline.date
+      ? `مهلت: ${toPersianDigits(derived.nextDeadline.date)}`
+      : derived.nextDeadline.label;
+  const debtChipText = `بدهی فعلی: ${formatRials(derived.effectiveDebtRials)}`;
+
+  // Financial fields split: primary fields (درآمد مشمول و مالیات متعلق؛ در تعدیل رأی هیأت به همراه بخشودگی مالیاتی) upfront, rest expandable
+  const allFormFields = formConfig?.fields ?? [];
+  const isBoardVerdictAdjust =
+    selectedType === 'board_verdict' && verdictOutcome === 'adjust';
+  const primaryFieldKeys = new Set<FinancialFieldKey>(
+    isBoardVerdictAdjust
+      ? ['taxableIncomeRials', 'assessedTaxRials', 'taxExemptionRials']
+      : ['taxableIncomeRials', 'assessedTaxRials'],
+  );
+  const primaryFormFields = allFormFields.filter((f) =>
+    primaryFieldKeys.has(f.key),
+  );
+  const secondaryFormFields = allFormFields.filter(
+    (f) => !primaryFieldKeys.has(f.key),
+  );
+
+  // Whether an explicit documentNumber field is mandatory right now
+  const requiresDocumentNumber =
+    selectedType === 'final_sheet_issued' ||
+    selectedType === 'supreme_complaint';
+
+  // Preview message above submit buttons
+  const activePreviewText = activeOption?.previewText ?? '';
+
+  const showMultipleChoiceCards = stageSpec.options.length > 1;
+  const displayQuestion = stageSpec.question;
 
   return (
     <div
-      className="fixed inset-0 z-50 w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] flex flex-col overflow-hidden"
+      className="fixed inset-0 z-[55] w-screen h-dvh bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#1C2747] flex flex-col overflow-hidden"
       role="dialog"
       aria-modal="true"
-      aria-label="تعیین وضعیت و ثبت رویداد پرونده مالیاتی"
+      aria-label="روند پیگیری پرونده مالیاتی"
     >
-      {/* Top Bar */}
-      <header className="shrink-0 bg-[#FAF4E6] dark:bg-[#0E1630] border-b border-slate-200 dark:border-[#2F6BFF]/35 px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#1E3B2F] dark:bg-[#2F6BFF]/25 border border-[#1E3B2F] dark:border-[#2F6BFF]/45 flex items-center justify-center shrink-0">
-            <ArrowLeftRight className="w-4 h-4 text-[#F4EAD5] dark:text-[#90AEFF]" />
-          </div>
+      {/* Full-Width Compact Header */}
+      <header className="shrink-0 bg-[#F4EAD5]/75 dark:bg-[#090A10]/80 aizome:bg-[#16203B] border-b border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 px-4 sm:px-8 py-3">
+        <div className="w-full flex flex-wrap items-center justify-between gap-3">
+          {/* Right: Case Identity */}
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
-              <span className="truncate">{businessName}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-semibold text-[#1E3B2F] dark:text-[#90AEFF]">
-                {taxCase.taxType}
-                {taxCase.season ? ` (${taxCase.season})` : ''}
+            <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 truncate">
+              {businessName} · {taxCase.taxType}
+              {taxCase.season ? ` (${taxCase.season})` : ''} ·{' '}
+              <span className="font-mono-num">
+                {toPersianDigits(taxCase.fiscalYear)}
               </span>
-              <span aria-hidden="true">·</span>
-              <span>سال مالی {toPersianDigits(taxCase.fiscalYear)}</span>
-            </div>
-            <h2 className="text-sm sm:text-base font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] truncate">
-              روند پیگیری پرونده: {formatDocumentTitle(taxCase)} شماره{' '}
-              {taxCase.documentNumber ? toPersianDigits(taxCase.documentNumber) : '—'}
+            </p>
+            <h2 className="text-sm sm:text-base font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] truncate">
+              {formatDocumentTitle(taxCase)} شماره{' '}
+              <span className="font-mono-num">
+                {taxCase.documentNumber
+                  ? toPersianDigits(taxCase.documentNumber)
+                  : '—'}
+              </span>
             </h2>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {onRequestDeleteCase && (
+          {/* Center/Left: 3 Status Chips + "..." Overflow Menu + Close */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <span className="inline-flex items-center rounded-full bg-[#EDE0C6] dark:bg-[#111B3D] aizome:bg-[#273661] border border-[#D7C7A8] dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/25 px-3 py-1 text-[11px] font-semibold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+              {stageChipText}
+            </span>
+            <span className="inline-flex items-center rounded-full bg-white/80 dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 px-3 py-1 text-[11px] font-mono-num text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+              {timingChipText}
+            </span>
+            <span className="inline-flex items-center rounded-full bg-white/80 dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 px-3 py-1 text-[11px] font-bold tabular-nums text-slate-800 dark:text-white aizome:text-[#DCDFE0]">
+              {debtChipText}
+            </span>
+
+            {/* "..." Overflow Menu */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((v) => !v)}
+                aria-label="گزینه‌های بیشتر پرونده"
+                className="w-9 h-8 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white/80 dark:bg-[#090A10] aizome:bg-[#222F55] flex items-center justify-center text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] transition-colors"
+              >
+                <MoreHorizontal className="w-4 h-4" />
+              </button>
+
+              {menuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-10"
+                    onClick={() => setMenuOpen(false)}
+                  />
+                  <div className="absolute left-0 mt-1.5 w-52 z-20 rounded-xl border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#0E1630] aizome:bg-[#222F55] shadow-lg py-1.5 text-xs">
+                    {lastActiveEvent && onVoidLastEvent && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setVoidError('');
+                          setVoidPanelOpen((v) => !v);
+                        }}
+                        className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-300 aizome:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 aizome:hover:bg-amber-950/45"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                        <span>برگشت آخرین اقدام</span>
+                      </button>
+                    )}
+                    {tipDerived.allEventsNewestFirst.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setHistoryOpen((v) => !v);
+                        }}
+                        className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69]"
+                      >
+                        <History className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {historyOpen
+                            ? 'بستن سوابق رویدادها'
+                            : `مشاهده رویدادها (${toPersianDigits(tipDerived.allEventsNewestFirst.length)})`}
+                        </span>
+                      </button>
+                    )}
+                    {onRequestDeleteCase && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onRequestDeleteCase(taxCase);
+                        }}
+                        className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-rose-600 dark:text-rose-400 aizome:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 aizome:hover:bg-rose-950/45"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>حذف پرونده</span>
+                      </button>
+                    )}
+                    <div className="my-1 border-t border-slate-100 dark:border-slate-800 aizome:border-[#DCDFE0]/15" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onClose();
+                      }}
+                      className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69]"
+                    >
+                      <X className="w-3.5 h-3.5 shrink-0" />
+                      <span>بستن پنجره</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {onOpenSpecialistReferral && (
+              <SpecialistReferralButton
+                compact
+                count={taxCase.specialistReferrals?.length ?? 0}
+                onClick={() => onOpenSpecialistReferral(taxCase)}
+              />
+            )}
+
             <button
               type="button"
-              onClick={() => onRequestDeleteCase(taxCase)}
-              className="inline-flex items-center gap-1 rounded-xl border border-rose-200 dark:border-rose-900/70 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 min-h-[36px]"
+              onClick={onClose}
+              aria-label="بستن"
+              className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white/80 dark:bg-[#090A10] aizome:bg-[#222F55] inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] transition-colors"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">حذف پرونده</span>
+              <X className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">بستن</span>
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 min-h-[36px]"
-          >
-            <X className="w-4 h-4" />
-            <span>بستن</span>
-          </button>
+          </div>
         </div>
       </header>
 
-      {/* Main Scrollable Body */}
+      {/* Step Navigation Bar: Previous / Current Step Indicator / Next */}
+      <div className="shrink-0 bg-[#EDE0C6]/65 dark:bg-[#111B3D]/75 aizome:bg-[#273661] border-b border-[#D7C7A8] dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 px-4 sm:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() =>
+            goToCursor(
+              isInsertBeforeMode ? Math.max(0, clampedCursor - 1) : clampedCursor - 1,
+            )
+          }
+          disabled={clampedCursor <= 0}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#C9B794] dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/25 bg-white/90 dark:bg-[#090A10] aizome:bg-[#16203B] px-3 py-1.5 text-xs font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] hover:bg-white dark:hover:bg-[#162247] aizome:hover:bg-[#2C3C69] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+        >
+          <ChevronRight className="w-4 h-4 shrink-0" />
+          <span>مرحلهٔ قبلی</span>
+        </button>
+
+        <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+          {isInsertBeforeMode && targetAfterEvent ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 dark:bg-teal-950/60 aizome:bg-[#16203B] border border-teal-300 dark:border-teal-700 aizome:border-[#FF5B14]/45 px-3 py-1 font-bold text-teal-900 dark:text-teal-200 aizome:text-[#FF7A40]">
+                <span>
+                  درج مرحلهٔ فراموش‌شده پیش از «
+                  {getCaseEventDisplayTitle(
+                    targetAfterEvent,
+                    tipActiveEvents.slice(0, clampedCursor),
+                  )}
+                  » ({toPersianDigits(targetAfterEvent.eventDate)})
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => goToCursor(clampedCursor)}
+                className="text-[11px] font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] underline underline-offset-4 hover:opacity-80"
+              >
+                انصراف از درج و ویرایش همین مرحله
+              </button>
+            </>
+          ) : isEditingPastEvent && editingEvent ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 dark:bg-amber-950/60 aizome:bg-amber-950/45 border border-amber-300 dark:border-amber-700 aizome:border-amber-500/50 px-3 py-1 font-bold text-amber-900 dark:text-amber-200 aizome:text-amber-200">
+                <span>
+                  ویرایش مرحلهٔ {toPersianDigits(clampedCursor + 1)} از{' '}
+                  {toPersianDigits(tipActiveEvents.length)}:{' '}
+                  {getCaseEventDisplayTitle(
+                    editingEvent,
+                    tipActiveEvents.slice(0, clampedCursor),
+                  )}
+                </span>
+              </span>
+              {tipActiveEvents.length - clampedCursor > 1 && (
+                <button
+                  type="button"
+                  onClick={() => goToCursor(tipActiveEvents.length)}
+                  className="text-[11px] font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] underline underline-offset-4 hover:opacity-80"
+                >
+                  رفتن به مرحلهٔ فعلی
+                </button>
+              )}
+            </>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 dark:bg-[#090A10]/80 aizome:bg-[#16203B] border border-[#D7C7A8] dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/25 px-3 py-1 font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+              {tipActiveEvents.length === 0
+                ? 'ثبت رویداد · مرحلهٔ ۱ (نخستین اقدام روی برگ)'
+                : derived.stageId === 'closed' &&
+                    derived.allowedActions.length === 0
+                  ? `وضعیت نهایی پرونده (مختومه) · ${toPersianDigits(tipActiveEvents.length)} مرحله ثبت‌شده`
+                  : `ثبت رویداد جدید (مرحلهٔ ${toPersianDigits(tipActiveEvents.length + 1)})`}
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() =>
+            goToCursor(isInsertBeforeMode ? clampedCursor : clampedCursor + 1)
+          }
+          disabled={!isInsertBeforeMode && clampedCursor >= tipActiveEvents.length}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#C9B794] dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/25 bg-white/90 dark:bg-[#090A10] aizome:bg-[#16203B] px-3 py-1.5 text-xs font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] hover:bg-white dark:hover:bg-[#162247] aizome:hover:bg-[#2C3C69] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+        >
+          <span>
+            {isInsertBeforeMode
+              ? 'مشاهده و ویرایش همین مرحله'
+              : clampedCursor === tipActiveEvents.length - 1
+                ? 'مرحلهٔ فعلی (ثبت جدید)'
+                : 'مرحلهٔ بعدی'}
+          </span>
+          <ChevronLeft className="w-4 h-4 shrink-0" />
+        </button>
+      </div>
+
+      {/* Main Content: Full Screen Width, Zero Vertical Scroll on Desktop */}
       <form
         onSubmit={handleSubmit}
-        className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col"
+        className="flex-1 min-h-0 flex flex-col overflow-hidden"
       >
-        <div className="max-w-6xl w-full mx-auto flex-1 flex flex-col gap-3">
-          {/* BAND 1: Summary + Rollback + History + 5-Step Stepper */}
-          <section className="shrink-0 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 px-3.5 py-2.5 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                <span className="font-extrabold text-[#1E3B2F] dark:text-white">
-                  وضعیت فعلی: {derived.statusLabel}
-                </span>
-                <span className="text-slate-300 dark:text-slate-700">|</span>
-                <span className="text-slate-600 dark:text-slate-300 tabular-nums">
-                  بدهی مؤثر فعلی:{' '}
-                  <strong className="text-[#1E3B2F] dark:text-white">
-                    {formatRials(derived.effectiveDebtRials)}
-                  </strong>
-                </span>
-                <span className="text-slate-300 dark:text-slate-700">|</span>
-                <span className="font-mono-num text-[#6B4210] dark:text-[#FF9240] font-semibold">
-                  {derived.nextDeadline.date
-                    ? `مهلت بعدی: ${toPersianDigits(derived.nextDeadline.date)}`
-                    : derived.nextDeadline.label}
-                </span>
-                {derived.nextDeadline.note && (
-                  <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
-                    ({derived.nextDeadline.note})
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                {lastActiveEvent && onVoidLastEvent && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVoidError('');
-                      setVoidPanelOpen((prev) => !prev);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/35 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>برگشت آخرین اقدام</span>
-                  </button>
-                )}
-                {derived.allEventsNewestFirst.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setHistoryOpen((v) => !v)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#2F6BFF]/35 bg-[#F4EAD5]/70 dark:bg-[#090A10] px-2.5 py-1 text-[11px] font-bold text-[#1E3B2F] dark:text-[#F6F4EE]"
-                  >
-                    <History className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-[#90AEFF]" />
-                    <span>
-                      {historyOpen
-                        ? 'بستن سوابق'
-                        : `مشاهده رویدادها (${toPersianDigits(derived.allEventsNewestFirst.length)})`}
-                    </span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* 5-Step Stepper */}
-            <div className="grid grid-cols-5 gap-1.5 pt-1 border-t border-slate-200/80 dark:border-[#2F6BFF]/25">
-              {HORIZONTAL_STAGE_STEPS.map((label, idx) => {
-                const done = idx < derived.stepIndex;
-                const current = idx === derived.stepIndex;
-                return (
-                  <div
-                    key={label}
-                    className={`rounded-lg px-2 py-1 text-[10px] sm:text-[11px] flex items-center gap-1.5 truncate border ${
-                      current
-                        ? 'border-[#1E3B2F] bg-[#EDE0C6] dark:border-[#2F6BFF] dark:bg-[#111B3D] text-[#1E3B2F] dark:text-white font-extrabold'
-                        : done
-                          ? 'border-slate-200 dark:border-[#2F6BFF]/30 bg-[#F4EAD5]/70 dark:bg-[#090A10]/60 text-[#1E3B2F] dark:text-slate-300 font-semibold'
-                          : 'border-transparent bg-[#F4EAD5]/35 dark:bg-[#090A10]/30 text-slate-400 dark:text-slate-600'
-                    }`}
-                  >
-                    <span
-                      className={`w-4 h-4 rounded-full text-[9px] flex items-center justify-center shrink-0 tabular-nums ${
-                        current
-                          ? 'bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#2F6BFF] dark:text-white'
-                          : done
-                            ? 'bg-[#1E3B2F]/15 text-[#1E3B2F] dark:bg-[#2F6BFF]/25 dark:text-[#90AEFF]'
-                            : 'bg-slate-200 dark:bg-slate-800 text-slate-500'
-                      }`}
-                    >
-                      {done ? '✓' : toPersianDigits(idx + 1)}
-                    </span>
-                    <span className="truncate">{label}</span>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Inline Soft-Void Rollback Drawer */}
-            {voidPanelOpen && lastActiveEvent && (
-              <div className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 p-3 space-y-2">
-                <p className="text-xs font-bold text-amber-900 dark:text-amber-200">
-                  برگشت آخرین اقدام: {EVENT_ACTION_CATALOG[lastActiveEvent.type]?.title}{' '}
-                  (رویداد بدون حذف فیزیکی با وضعیت برگشت‌خورده علامت می‌خورد)
-                </p>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <input
-                    type="text"
-                    value={voidReason}
-                    onChange={(e) => {
-                      setVoidReason(e.target.value);
-                      setVoidError('');
-                    }}
-                    placeholder="دلیل برگشت آخرین اقدام..."
-                    className="flex-1 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#090A10] px-3 py-1.5 text-xs text-slate-900 dark:text-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleConfirmVoid}
-                    className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 text-xs font-bold shrink-0"
-                  >
-                    تأیید برگشت
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setVoidPanelOpen(false)}
-                    className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs"
-                  >
-                    انصراف
-                  </button>
-                </div>
-                {voidError && (
-                  <p className="text-xs font-bold text-rose-600 dark:text-rose-400">
-                    {voidError}
+        <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable] px-4 sm:px-8 py-4 sm:py-5">
+          <div className="min-h-full flex flex-col gap-3">
+          {/* Optional Floating Drawers from "..." menu */}
+          {(voidPanelOpen || historyOpen) && (
+            <div className="shrink-0 space-y-2">
+              {voidPanelOpen && lastActiveEvent && (
+                <div className="rounded-2xl border border-amber-300 dark:border-amber-700 aizome:border-amber-500/50 bg-amber-50 dark:bg-amber-950/40 aizome:bg-amber-950/45 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs font-bold text-amber-900 dark:text-amber-200 aizome:text-amber-200">
+                    برگشت آخرین اقدام:{' '}
+                    {EVENT_ACTION_CATALOG[lastActiveEvent.type]?.title} (بدون
+                    حذف فیزیکی)
                   </p>
-                )}
-              </div>
-            )}
-
-            {/* Events History Drawer */}
-            {historyOpen && derived.allEventsNewestFirst.length > 0 && (
-              <div className="rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 p-2.5 max-h-40 overflow-y-auto space-y-1.5">
-                {derived.allEventsNewestFirst.map((evt, idx) => (
-                  <div
-                    key={evt.id}
-                    className={`flex flex-wrap items-center justify-between gap-2 text-[11px] pb-1.5 last:pb-0 border-b last:border-b-0 border-slate-200/70 dark:border-slate-800 ${
-                      evt.voided ? 'opacity-60 line-through' : ''
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-teal-700 dark:text-teal-400 tabular-nums">
-                        {toPersianDigits(derived.allEventsNewestFirst.length - idx)}.
-                      </span>
-                      <span className="font-bold text-slate-900 dark:text-white">
-                        {EVENT_ACTION_CATALOG[evt.type]?.title ?? evt.type}
-                      </span>
-                      <span className="font-mono-num text-slate-500">
-                        · {toPersianDigits(evt.eventDate)}
-                      </span>
-                      {evt.voided && (
-                        <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 no-underline">
-                          (برگشت‌خورده: {evt.voidReason})
-                        </span>
-                      )}
-                    </div>
-                    {evt.attachment && onPreviewAttachment && (
-                      <button
-                        type="button"
-                        onClick={() => onPreviewAttachment(evt.attachment!)}
-                        className="inline-flex items-center gap-1 text-[10px] font-bold text-teal-700 dark:text-teal-400 hover:underline"
-                      >
-                        <Eye className="w-3 h-3" />
-                        <span>مشاهده سند</span>
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Pending Proposal or Informational Notes */}
-          {(derived.pendingNoActionProposal ||
-            derived.notes.length > 0 ||
-            derived.informationalDeadline?.date) && (
-            <section className="shrink-0 rounded-2xl border border-slate-200 dark:border-[#2F6BFF]/35 bg-[#EDE0C6]/75 dark:bg-[#111B3D]/70 px-3.5 py-2.5 space-y-1.5 text-xs">
-              {derived.pendingNoActionProposal && (
-                <div className="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-200">
-                  <BellRing className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
-                  <span>
-                    مهلت اعتراض به برگ سپری شده است؛ در صورت عدم اعتراض می‌توانید گزینهٔ «پایان مهلت بدون اقدام» را انتخاب کنید.
-                  </span>
-                </div>
-              )}
-              {derived.informationalDeadline?.date && (
-                <div className="flex items-center gap-2 text-[#1E3B2F] dark:text-[#90AEFF] font-mono-num">
-                  <Info className="w-4 h-4 shrink-0" />
-                  <span>
-                    اطلاع‌رسانی: {derived.informationalDeadline.label} —{' '}
-                    {toPersianDigits(derived.informationalDeadline.date)}
-                  </span>
-                </div>
-              )}
-              {derived.notes.map((n) => (
-                <div key={n} className="flex items-start gap-2 text-[#1E3B2F] dark:text-[#F6F4EE]">
-                  <Info className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{n}</span>
-                </div>
-              ))}
-            </section>
-          )}
-
-          {/* BAND 2: Allowed Next Actions */}
-          <section className="shrink-0 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 px-3.5 py-2.5 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE]">
-                اقدامات مجاز در مرحلهٔ فعلی
-                {isBoardStage && derived.boardLevel
-                  ? ` (${BOARD_LEVEL_LABELS[derived.boardLevel]})`
-                  : ''}
-              </h3>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                رویدادهای ثبت‌شده قابل ویرایش مستقیم نیستند (صرفاً برگشت آخرین اقدام)
-              </span>
-            </div>
-
-            {derived.allowedActions.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-[#F4EAD5]/60 dark:bg-[#090A10]/60 p-4 text-center text-xs font-bold text-slate-600 dark:text-slate-300">
-                این پرونده مختومه است و اقدام جدیدی ندارد. در صورت نیاز به اصلاح آخرین مرحله می‌توانید از دکمهٔ «برگشت آخرین اقدام» در بالا استفاده کنید.
-              </div>
-            ) : (
-              <div
-                className={`grid grid-cols-1 gap-2 ${
-                  derived.allowedActions.length === 1
-                    ? 'sm:grid-cols-1'
-                    : derived.allowedActions.length === 2
-                      ? 'sm:grid-cols-2'
-                      : derived.allowedActions.length === 3
-                        ? 'sm:grid-cols-3'
-                        : 'sm:grid-cols-2 lg:grid-cols-4'
-                }`}
-              >
-                {derived.allowedActions.map((opt) => {
-                  const active = selectedType === opt.eventType;
-                  return (
-                    <button
-                      key={opt.eventType}
-                      type="button"
-                      onClick={() => {
-                        setSelectedType(opt.eventType);
-                        setShowErrors(false);
+                  <div className="flex flex-1 min-w-[260px] items-center gap-2">
+                    <input
+                      type="text"
+                      value={voidReason}
+                      onChange={(e) => {
+                        setVoidReason(e.target.value);
+                        setVoidError('');
                       }}
-                      className={`text-right rounded-xl border px-3 py-2.5 flex items-start justify-between gap-2 transition-all min-w-0 ${
-                        active
-                          ? 'border-[#1E3B2F] bg-[#EDE0C6] ring-2 ring-[#1E3B2F]/25 dark:border-[#2F6BFF] dark:bg-[#111B3D] dark:ring-[#2F6BFF]/35'
-                          : 'border-slate-200 dark:border-slate-800 bg-[#FAF4E6] dark:bg-[#0E1630] hover:border-slate-300 dark:hover:border-slate-700'
-                      }`}
+                      placeholder="دلیل برگشت آخرین اقدام..."
+                      className="flex-1 rounded-xl border border-amber-300 dark:border-amber-700 aizome:border-amber-500/50 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleConfirmVoid}
+                      className="rounded-xl bg-amber-600 hover:bg-amber-700 aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-white aizome:text-[#12192E] px-3 py-1.5 text-xs font-bold shrink-0"
                     >
-                      <div className="min-w-0 space-y-0.5">
+                      تأیید برگشت
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVoidPanelOpen(false)}
+                      className="rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-900 aizome:bg-[#16203B] aizome:text-[#DCDFE0] px-3 py-1.5 text-xs shrink-0"
+                    >
+                      انصراف
+                    </button>
+                  </div>
+                  {voidError && (
+                    <p className="w-full text-xs font-bold text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                      {voidError}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {historyOpen && tipDerived.allEventsNewestFirst.length > 0 && (
+                <div className="rounded-2xl bg-white/85 dark:bg-[#090A10]/85 aizome:bg-[#16203B] border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 px-4 py-2.5 max-h-32 overflow-y-auto space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 aizome:text-[#DCDFE0]/65 pb-1">
+                    <span>سوابق رویدادهای پرونده (برای ویرایش روی مرحله کلیک کنید)</span>
+                    <button
+                      type="button"
+                      onClick={() => setHistoryOpen(false)}
+                      className="text-slate-400 aizome:text-[#DCDFE0]/60 hover:text-slate-700 aizome:hover:text-[#DCDFE0]"
+                    >
+                      بستن
+                    </button>
+                  </div>
+                  {tipDerived.allEventsNewestFirst.map((evt, idx) => {
+                    const activeIdx = tipActiveEvents.findIndex(
+                      (a) => a.id === evt.id,
+                    );
+                    return (
+                      <div
+                        key={evt.id}
+                        className={`flex flex-wrap items-center justify-between gap-2 text-[11px] pb-1 last:pb-0 border-b last:border-b-0 border-slate-200/70 dark:border-slate-800 aizome:border-[#DCDFE0]/15 ${
+                          evt.voided ? 'opacity-60 line-through' : ''
+                        }`}
+                      >
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <p className="text-xs font-extrabold text-slate-900 dark:text-white">
-                            {opt.title}
-                          </p>
-                          {opt.badgeText && (
-                            <span className="rounded-md bg-[#1E3B2F] dark:bg-[#2F6BFF] text-[#F4EAD5] dark:text-white px-1.5 py-0.5 text-[10px] font-bold">
-                              {opt.badgeText}
+                          <span className="font-bold text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] tabular-nums">
+                            {toPersianDigits(
+                              tipDerived.allEventsNewestFirst.length - idx,
+                            )}
+                            .
+                          </span>
+                          <span className="font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                            {EVENT_ACTION_CATALOG[evt.type]?.title ?? evt.type}
+                          </span>
+                          <span className="font-mono-num text-slate-500 aizome:text-[#DCDFE0]/65">
+                            · {toPersianDigits(evt.eventDate)}
+                          </span>
+                          {evt.voided && (
+                            <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 aizome:text-amber-300 no-underline">
+                              (برگشت‌خورده: {evt.voidReason})
                             </span>
                           )}
                         </div>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                          {opt.subtitle}
-                        </p>
+                        <div className="flex items-center gap-2.5">
+                          {activeIdx !== -1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                goToCursor(activeIdx);
+                                setHistoryOpen(false);
+                              }}
+                              className="text-[10px] font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] hover:underline"
+                            >
+                              {activeIdx === clampedCursor
+                                ? 'در حال ویرایش'
+                                : 'ویرایش این مرحله'}
+                            </button>
+                          )}
+                          {evt.attachment && onPreviewAttachment && (
+                            <button
+                              type="button"
+                              onClick={() => onPreviewAttachment(evt.attachment!)}
+                              className="inline-flex items-center gap-1 text-[10px] font-bold text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] hover:underline"
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>مشاهده سند</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <CheckCircle2
-                        className={`w-4 h-4 shrink-0 mt-0.5 ${
-                          active
-                            ? 'text-[#1E3B2F] dark:text-[#90AEFF]'
-                            : 'text-slate-300 dark:text-slate-700'
-                        }`}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          {/* BAND 3: Action-Specific Form */}
-          {selectedType && (
-            <section className="flex-1 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 px-4 py-3.5 space-y-4">
-              {/* Out-of-deadline & validation warnings */}
-              {validationResult.warnings.length > 0 && (
-                <div className="rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 p-3 space-y-2">
-                  {validationResult.warnings.map((w) => (
-                    <div
-                      key={w}
-                      className="flex items-start gap-2 text-xs font-bold text-amber-900 dark:text-amber-200"
-                    >
-                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                      <span>{w} — ثبت بلامانع است.</span>
-                    </div>
-                  ))}
-                  {validationResult.outOfDeadline && (
-                    <div>
-                      <label className="block text-[11px] font-bold text-amber-900 dark:text-amber-200 mb-1">
-                        توضیح علت اقدام خارج از مهلت (اختیاری)
-                      </label>
-                      <input
-                        type="text"
-                        value={outOfDeadlineNote}
-                        onChange={(e) => setOutOfDeadlineNote(e.target.value)}
-                        placeholder="توضیح یا مستند تأخیر..."
-                        className="w-full rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#090A10] px-3 py-1.5 text-xs text-slate-900 dark:text-white"
-                      />
-                    </div>
-                  )}
+                    );
+                  })}
                 </div>
               )}
+            </div>
+          )}
 
-              {/* Core Fields Grid by Event Type */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {/* Date Field: either Event Date or Final Sheet / Board Invite specialized dates */}
-                {selectedType !== 'board_invite' &&
-                  selectedType !== 'final_sheet_issued' && (
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        {selectedType === 'art238_expert_order' ||
-                        selectedType === 'board_expert_order'
-                          ? 'تاریخ قرار کارشناسی *'
-                          : selectedType === 'divan_official_expert'
-                            ? 'تاریخ ارجاع به کارشناس رسمی *'
-                            : 'تاریخ رویداد *'}
-                      </label>
-                      <JalaliDatePicker
-                        compact
-                        value={eventDate}
-                        onChange={setEventDate}
-                        ariaLabel="تاریخ رویداد"
-                      />
-                      {showErrors && validationResult.fieldErrors.eventDate && (
-                        <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
-                          {validationResult.fieldErrors.eventDate}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                {/* Final Sheet dates + number */}
-                {selectedType === 'final_sheet_issued' && (
-                  <>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        شمارهٔ برگ قطعی *
-                      </label>
-                      <input
-                        type="text"
-                        dir="ltr"
-                        value={documentNumber}
-                        onChange={(e) => setDocumentNumber(e.target.value)}
-                        placeholder="مثلاً 1403-99012"
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white min-h-[38px]"
-                      />
-                      {showErrors && validationResult.fieldErrors.documentNumber && (
-                        <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
-                          {validationResult.fieldErrors.documentNumber}
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        تاریخ صدور برگ قطعی *
-                      </label>
-                      <JalaliDatePicker
-                        compact
-                        value={issueDate}
-                        onChange={setIssueDate}
-                        ariaLabel="تاریخ صدور برگ قطعی"
-                      />
-                      {showErrors && validationResult.fieldErrors.issueDate && (
-                        <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
-                          {validationResult.fieldErrors.issueDate}
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        تاریخ ابلاغ برگ قطعی *
-                      </label>
-                      <JalaliDatePicker
-                        compact
-                        value={notificationDate}
-                        onChange={setNotificationDate}
-                        ariaLabel="تاریخ ابلاغ برگ قطعی"
-                      />
-                      {showErrors &&
-                        validationResult.fieldErrors.notificationDate && (
-                          <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
-                            {validationResult.fieldErrors.notificationDate}
-                          </p>
-                        )}
-                    </div>
-                  </>
+          {/* Closed Stage or Active Two-Column / Full-Width Stage Body */}
+          {derived.stageId === 'closed' && derived.allowedActions.length === 0 ? (
+            <div className="my-auto flex items-center justify-center py-2">
+              <div className="w-full max-w-2xl rounded-3xl border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 bg-white/80 dark:bg-[#090A10]/75 aizome:bg-[#222F55] p-8 text-center space-y-4">
+                <h3 className="text-lg font-extrabold text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                  {displayQuestion}
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                  دلیل ختم پرونده:{' '}
+                  <strong>{derived.closingReason || 'قطعی شد'}</strong>.
+                  می‌توانید با دکمهٔ «مرحلهٔ قبلی» به مراحل ثبت‌شدهٔ قبلی بروید
+                  و آن‌ها را همان‌جا ویرایش کنید.
+                </p>
+                {tipActiveEvents.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => goToCursor(tipActiveEvents.length - 1)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E3B2F] dark:bg-[#2F6BFF] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-white aizome:text-[#12192E] px-4 py-2 text-xs font-bold hover:opacity-90"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                    <span>بازگشت و ویرایش آخرین مرحله</span>
+                  </button>
                 )}
+              </div>
+            </div>
+          ) : (
+            <div
+              className={`w-full my-auto ${
+                showMultipleChoiceCards
+                  ? 'grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start'
+                  : 'flex flex-col gap-4'
+              }`}
+            >
+              {/* RIGHT COLUMN (or Top Heading when single option): Question + Radio Options */}
+              <div
+                className={
+                  showMultipleChoiceCards
+                    ? 'lg:col-span-5 space-y-3'
+                    : 'w-full space-y-2'
+                }
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-base sm:text-xl font-extrabold text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                    {displayQuestion}
+                  </h3>
+                </div>
 
-                {/* Board Invite fields */}
-                {selectedType === 'board_invite' && (
-                  <>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        تاریخ ابلاغ دعوت‌نامه *
-                      </label>
-                      <JalaliDatePicker
-                        compact
-                        value={notificationDate}
-                        onChange={setNotificationDate}
-                        ariaLabel="تاریخ ابلاغ دعوت‌نامه"
-                      />
-                      {showErrors &&
-                        validationResult.fieldErrors.notificationDate && (
-                          <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
-                            {validationResult.fieldErrors.notificationDate}
-                          </p>
-                        )}
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        تاریخ جلسهٔ هیأت *
-                      </label>
-                      <JalaliDatePicker
-                        compact
-                        value={hearingDate}
-                        onChange={setHearingDate}
-                        ariaLabel="تاریخ جلسه هیأت"
-                      />
-                      {showErrors && validationResult.fieldErrors.hearingDate && (
-                        <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
-                          {validationResult.fieldErrors.hearingDate}
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        ساعت جلسهٔ هیأت *
-                      </label>
-                      <input
-                        type="text"
-                        dir="ltr"
-                        value={hearingTime}
-                        onChange={(e) => setHearingTime(e.target.value)}
-                        placeholder="10:30"
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white min-h-[38px]"
-                      />
-                      {showErrors && validationResult.fieldErrors.hearingTime && (
-                        <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
-                          {validationResult.fieldErrors.hearingTime}
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        مکان جلسهٔ هیأت *
-                      </label>
-                      <input
-                        type="text"
-                        value={hearingLocation}
-                        onChange={(e) => setHearingLocation(e.target.value)}
-                        placeholder="مثلاً اداره کل مالیات، طبقه ۲، شعبه ۳"
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white min-h-[38px]"
-                      />
-                      {showErrors && validationResult.fieldErrors.hearingLocation && (
-                        <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
-                          {validationResult.fieldErrors.hearingLocation}
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        شماره ابلاغ دعوت‌نامه (اختیاری)
-                      </label>
-                      <input
-                        type="text"
-                        dir="ltr"
-                        value={documentNumber}
-                        onChange={(e) => setDocumentNumber(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white min-h-[38px]"
-                      />
-                    </div>
-                  </>
-                )}
-
-                {/* Notification date for board_verdict & optional verdicts */}
-                {(selectedType === 'board_verdict' ||
-                  selectedType === 'supreme_verdict' ||
-                  selectedType === 'divan_verdict' ||
-                  selectedType === 'divan_final_verdict' ||
-                  selectedType === 'art251_verdict') && (
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      تاریخ ابلاغ رأی {selectedType === 'board_verdict' ? '*' : '(اختیاری)'}
-                    </label>
-                    <JalaliDatePicker
-                      compact
-                      value={notificationDate}
-                      onChange={setNotificationDate}
-                      ariaLabel="تاریخ ابلاغ رأی"
-                    />
-                    {showErrors &&
-                      validationResult.fieldErrors.notificationDate && (
-                        <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
-                          {validationResult.fieldErrors.notificationDate}
-                        </p>
-                      )}
-                  </div>
-                )}
-
-                {/* Document / Reference Number for applicable actions */}
-                {(selectedType === 'objection_238' ||
-                  selectedType === 'board_expert_order' ||
-                  selectedType === 'board_verdict' ||
-                  selectedType === 'board_primary_post_verdict' ||
-                  selectedType === 'supreme_complaint' ||
-                  selectedType === 'supreme_verdict' ||
-                  selectedType === 'divan_complaint' ||
-                  selectedType === 'divan_verdict' ||
-                  selectedType === 'divan_recomplaint' ||
-                  selectedType === 'divan_direct_decision' ||
-                  selectedType === 'divan_final_verdict' ||
-                  selectedType === 'art251_objection' ||
-                  selectedType === 'art251_verdict') && (
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      {selectedType === 'supreme_complaint'
-                        ? 'شماره ثبت شکایت شورای عالی *'
-                        : 'شماره نامه / دادنامه / پیگیری (اختیاری)'}
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={documentNumber}
-                      onChange={(e) => setDocumentNumber(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white min-h-[38px]"
-                    />
-                    {showErrors && validationResult.fieldErrors.documentNumber && (
-                      <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
-                        {validationResult.fieldErrors.documentNumber}
+                {(derived.pendingNoActionProposal || derived.notes.length > 0) && (
+                  <div className="rounded-xl bg-[#EDE0C6]/75 dark:bg-[#111B3D]/70 aizome:bg-[#273661] border border-[#D7C7A8] dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/25 px-3 py-2 space-y-1 text-[11px] text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                    {derived.pendingNoActionProposal && (
+                      <p className="flex items-center gap-1.5 font-bold text-amber-900 dark:text-amber-200 aizome:text-amber-200">
+                        <BellRing className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          مهلت اعتراض سپری شده است؛ در صورت عدم اعتراض، گزینهٔ
+                          «مهلت گذشت و اقدامی نشد» را انتخاب کنید.
+                        </span>
                       </p>
                     )}
+                    {derived.notes.map((n) => (
+                      <p key={n} className="flex items-start gap-1.5">
+                        <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 aizome:text-[#FF7A40]" />
+                        <span>{n}</span>
+                      </p>
+                    ))}
                   </div>
                 )}
 
-                {/* Expert Order Fields */}
-                {(selectedType === 'art238_expert_order' ||
-                  selectedType === 'board_expert_order' ||
-                  selectedType === 'divan_official_expert') && (
-                  <>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        {selectedType === 'divan_official_expert'
-                          ? 'نام کارشناس رسمی دادگستری *'
-                          : 'نام کارشناس / مجری قرار *'}
-                      </label>
-                      <input
-                        type="text"
-                        value={expertName}
-                        onChange={(e) => setExpertName(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white min-h-[38px]"
-                      />
-                      {showErrors && validationResult.fieldErrors.expertName && (
-                        <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
-                          {validationResult.fieldErrors.expertName}
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        تاریخ اجرا / بررسی (اختیاری)
-                      </label>
-                      <JalaliDatePicker
-                        compact
-                        value={expertExecutionDate}
-                        onChange={setExpertExecutionDate}
-                        ariaLabel="تاریخ اجرای قرار"
-                      />
-                      {showErrors &&
-                        validationResult.fieldErrors.expertExecutionDate && (
-                          <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
-                            {validationResult.fieldErrors.expertExecutionDate}
-                          </p>
-                        )}
-                    </div>
-                    <div className="sm:col-span-2 lg:col-span-3">
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        نتیجه یا خلاصهٔ گزارش کارشناسی (اختیاری)
-                      </label>
-                      <input
-                        type="text"
-                        value={expertResult}
-                        onChange={(e) => setExpertResult(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white min-h-[38px]"
-                      />
-                    </div>
-                  </>
-                )}
-
-                {/* Outcome Selectors */}
-                {selectedType === 'deadline_expired_no_action' && (
-                  <div className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-[#2F6BFF]/35 bg-[#EDE0C6]/60 dark:bg-[#111B3D]/60 px-3 py-2 text-xs text-[#1E3B2F] dark:text-[#F6F4EE]">
-                    نوع ابلاغ ثبت‌شده برای این برگ: <strong>{taxCase.notificationType ?? 'واقعی'}</strong> —{' '}
-                    {(taxCase.notificationType ?? 'واقعی') === 'قانونی'
-                      ? 'پرونده مستقیماً به «هیأت بدوی · منتظر دعوت» منتقل می‌شود.'
-                      : 'پرونده به وضعیت «منتظر برگ قطعی» منتقل می‌شود.'}
-                  </div>
-                )}
-
-                {selectedType === 'art238_result' && (
-                  <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      نتیجهٔ رسیدگی ماده ۲۳۸ *
-                    </label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(
-                        [
-                          {id: 'agreement', label: 'توافق (ارقام جدید)'},
-                          {id: 'compliance', label: 'تمکین'},
-                          {id: 'disagreement', label: 'عدم توافق (هیأت بدوی)'},
-                        ] as const
-                      ).map((opt) => (
+                {showMultipleChoiceCards && (
+                  <div
+                    className="space-y-2.5"
+                    role="radiogroup"
+                    aria-label={displayQuestion}
+                  >
+                    {stageSpec.options.map((opt) => {
+                      const selected = activeOption?.id === opt.id;
+                      return (
                         <button
                           key={opt.id}
                           type="button"
-                          onClick={() => setArt238Outcome(opt.id)}
-                          className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
-                            art238Outcome === opt.id
-                              ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
-                              : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => handleSelectOption(opt)}
+                          className={`w-full text-right rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 transition-all ${
+                            selected
+                              ? 'border-[#1E3B2F] bg-[#EDE0C6]/85 ring-1 ring-[#1E3B2F] dark:border-[#2F6BFF] dark:bg-[#111B3D] dark:ring-[#2F6BFF] aizome:border-[#FF5B14] aizome:bg-[#273661] aizome:ring-[#FF5B14]'
+                              : 'border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 bg-white/85 dark:bg-[#090A10]/65 aizome:bg-[#222F55] hover:border-slate-300 dark:hover:border-slate-700 aizome:hover:border-[#DCDFE0]/40'
                           }`}
                         >
-                          {opt.label}
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                                {opt.title}
+                              </span>
+                              {opt.badgeText && (
+                                <span className="rounded-md bg-[#1E3B2F] dark:bg-[#2F6BFF] aizome:bg-[#DCDFE0] text-[#F4EAD5] dark:text-white aizome:text-[#1C2747] px-1.5 py-0.5 text-[10px] font-bold">
+                                  {opt.badgeText}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                              {opt.subtitle}
+                            </p>
+                          </div>
+
+                          <span
+                            aria-hidden="true"
+                            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                              selected
+                                ? 'border-[#1E3B2F] bg-[#1E3B2F] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] aizome:border-[#FF5B14] aizome:bg-[#FF5B14]'
+                                : 'border-slate-300 dark:border-slate-600 aizome:border-[#DCDFE0]/40 bg-white dark:bg-transparent aizome:bg-transparent'
+                            }`}
+                          >
+                            {selected && (
+                              <span className="w-2 h-2 rounded-full bg-white aizome:bg-[#12192E]" />
+                            )}
+                          </span>
                         </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* LEFT COLUMN (or Full-Width Form Grid): Progressive Fields + Preview Banner */}
+              {selectedType && (
+                <div
+                  className={`${
+                    showMultipleChoiceCards ? 'lg:col-span-7' : 'w-full'
+                  } rounded-2xl border border-slate-200/90 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 bg-white/70 dark:bg-[#090A10]/60 aizome:bg-[#222F55] p-4 sm:p-5 space-y-3.5`}
+                >
+                  {/* Out-of-deadline warning */}
+                  {validationResult.warnings.length > 0 && (
+                    <div className="rounded-xl border border-amber-300 dark:border-amber-700/70 aizome:border-amber-500/50 bg-amber-50 dark:bg-amber-950/40 aizome:bg-amber-950/45 p-2.5 flex flex-wrap items-center gap-2.5">
+                      {validationResult.warnings.map((w) => (
+                        <div
+                          key={w}
+                          className="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200 aizome:text-amber-200"
+                        >
+                          <AlertTriangle className="w-4 h-4 text-amber-600 aizome:text-amber-300 shrink-0" />
+                          <span>{w} — ثبت بلامانع است.</span>
+                        </div>
                       ))}
+                      {validationResult.outOfDeadline && (
+                        <input
+                          type="text"
+                          value={outOfDeadlineNote}
+                          onChange={(e) => setOutOfDeadlineNote(e.target.value)}
+                          placeholder="توضیح علت اقدام خارج از مهلت (اختیاری)..."
+                          className="flex-1 min-w-[200px] rounded-xl border border-amber-300 dark:border-amber-700 aizome:border-amber-500/50 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                        />
+                      )}
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {selectedType === 'board_verdict' && (
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      نتیجهٔ رأی هیأت *
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setVerdictOutcome('confirm_as_is')}
-                        className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
-                          verdictOutcome === 'confirm_as_is'
-                            ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
-                            : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        تأیید عین برگ
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setVerdictOutcome('adjust')}
-                        className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
-                          verdictOutcome === 'adjust'
-                            ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
-                            : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        تعدیل ارقام
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {selectedType === 'board_primary_post_verdict' && (
-                  <>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        وضعیت پس از رأی بدوی *
-                      </label>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setPrimaryPostVerdictChoice('no_objection')}
-                          className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
-                            primaryPostVerdictChoice === 'no_objection'
-                              ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
-                              : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                          }`}
-                        >
-                          بدون اعتراض (منتظر قطعی)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPrimaryPostVerdictChoice('objection')}
-                          className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
-                            primaryPostVerdictChoice === 'objection'
-                              ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
-                              : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                          }`}
-                        >
-                          اعتراض به تجدیدنظر
-                        </button>
-                      </div>
-                    </div>
-                    {primaryPostVerdictChoice === 'objection' && (
+                  {/* Option-specific fields */}
+                  {selectedType === 'board_primary_post_verdict' &&
+                    primaryPostVerdictChoice === 'objection' && (
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1.5">
                           طرف معترض *
                         </label>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-2 gap-2.5">
                           {(['مودی', 'اداره'] as const).map((party) => (
                             <button
                               key={party}
                               type="button"
                               onClick={() => setObjector(party)}
-                              className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
+                              className={`rounded-xl border px-3 py-2 text-xs font-bold ${
                                 objector === party
-                                  ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
-                                  : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                                  ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white aizome:border-[#FF5B14] aizome:bg-[#FF5B14] aizome:text-[#12192E]'
+                                  : 'border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]'
                               }`}
                             >
                               {party}
@@ -1328,243 +2133,104 @@ export const EventsCaseWorkflowModal: React.FC<
                         </div>
                       </div>
                     )}
-                  </>
-                )}
 
-                {selectedType === 'supreme_verdict' && (
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      نتیجهٔ رأی شورای عالی مالیاتی *
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSupremeOutcome('remand')}
-                        className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
-                          supremeOutcome === 'remand'
-                            ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
-                            : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                  {(selectedType === 'divan_complaint' ||
+                    selectedType === 'divan_recomplaint') && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1.5">
+                          وضعیت اقامت شاکی *
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setResidency('inside')}
+                            className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                              residency === 'inside'
+                                ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white aizome:border-[#FF5B14] aizome:bg-[#FF5B14] aizome:text-[#12192E]'
+                                : 'border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]'
+                            }`}
+                          >
+                            مقیم داخل (۳ ماه)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setResidency('outside')}
+                            className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                              residency === 'outside'
+                                ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white aizome:border-[#FF5B14] aizome:bg-[#FF5B14] aizome:text-[#12192E]'
+                                : 'border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]'
+                            }`}
+                          >
+                            مقیم خارج (۶ ماه)
+                          </button>
+                        </div>
+                      </div>
+                      {selectedType === 'divan_recomplaint' && (
+                        <label className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-200 aizome:text-[#DCDFE0] cursor-pointer min-h-[38px]">
+                          <input
+                            type="checkbox"
+                            checked={directVerdictRequested}
+                            onChange={(e) =>
+                              setDirectVerdictRequested(e.target.checked)
+                            }
+                          />
+                          <span>درخواست صدور رأی مستقیم از دیوان</span>
+                        </label>
+                      )}
+                    </div>
+                  )}
+
+                  {selectedType === 'case_closed' && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          دلیل مختومه شدن پرونده *
+                        </label>
+                        <select
+                          value={closingReason}
+                          onChange={(e) =>
+                            setClosingReason(e.target.value as CaseClosingReason)
+                          }
+                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                        >
+                          {CASE_CLOSING_REASONS.map((reason) => (
+                            <option key={reason} value={reason}>
+                              {reason}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          توضیح تکمیلی (اختیاری)
+                        </label>
+                        <input
+                          type="text"
+                          value={closingReasonNote}
+                          onChange={(e) => setClosingReasonNote(e.target.value)}
+                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Financial Fields (2 primary upfront + compact toggle for deductions) */}
+                  {usesFiguresEditor && formConfig && (
+                    <div className="space-y-2.5">
+                      <div
+                        className={`grid grid-cols-1 gap-3 ${
+                          primaryFormFields.length >= 3
+                            ? 'sm:grid-cols-3'
+                            : 'sm:grid-cols-2'
                         }`}
                       >
-                        نقض و ارجاع به هم‌عرض
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSupremeOutcome('affirm')}
-                        className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
-                          supremeOutcome === 'affirm'
-                            ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
-                            : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        عدم نقض (مختومه)
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {(selectedType === 'divan_complaint' ||
-                  selectedType === 'divan_recomplaint') && (
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      وضعیت اقامت شاکی (تعیین مهلت قانونی) *
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setResidency('inside')}
-                        className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
-                          residency === 'inside'
-                            ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
-                            : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        مقیم داخل (۳ ماه)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setResidency('outside')}
-                        className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
-                          residency === 'outside'
-                            ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
-                            : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        مقیم خارج (۶ ماه)
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {selectedType === 'divan_recomplaint' && (
-                  <div className="flex items-end">
-                    <label className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer min-h-[38px]">
-                      <input
-                        type="checkbox"
-                        checked={directVerdictRequested}
-                        onChange={(e) => setDirectVerdictRequested(e.target.checked)}
-                      />
-                      <span>درخواست صدور رأی مستقیم از دیوان</span>
-                    </label>
-                  </div>
-                )}
-
-                {selectedType === 'divan_verdict' && (
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      نتیجهٔ رأی دیوان عدالت اداری *
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setDivanOutcome('remand')}
-                        className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
-                          divanOutcome === 'remand'
-                            ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
-                            : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        نقض و ارجاع به هم‌عرض
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDivanOutcome('reject')}
-                        className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
-                          divanOutcome === 'reject'
-                            ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
-                            : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        رد شکایت (مختومه)
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {selectedType === 'divan_direct_decision' && (
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      تصمیم دیوان درباره رأی مستقیم *
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setDirectVerdictAccepted(true)}
-                        className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
-                          directVerdictAccepted
-                            ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
-                            : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        پذیرش و ارجاع به کارشناس رسمی
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDirectVerdictAccepted(false)}
-                        className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
-                          !directVerdictAccepted
-                            ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
-                            : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        رد درخواست (مختومه)
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {selectedType === 'case_closed' && (
-                  <>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        دلیل مختومه شدن پرونده *
-                      </label>
-                      <select
-                        value={closingReason}
-                        onChange={(e) =>
-                          setClosingReason(e.target.value as CaseClosingReason)
-                        }
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white min-h-[38px]"
-                      >
-                        {CASE_CLOSING_REASONS.map((reason) => (
-                          <option key={reason} value={reason}>
-                            {reason}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        توضیح تکمیلی ختم پرونده (اختیاری)
-                      </label>
-                      <input
-                        type="text"
-                        value={closingReasonNote}
-                        onChange={(e) => setClosingReasonNote(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white min-h-[38px]"
-                      />
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {/* Supreme Council Preview Note when issuing Final Sheet */}
-              {selectedType === 'final_sheet_issued' && finalSheetSupremePreview && (
-                <div className="rounded-xl border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/40 bg-[#EDE0C6]/70 dark:bg-[#111B3D]/70 px-3.5 py-2.5 text-xs space-y-1">
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono-num text-[#1E3B2F] dark:text-[#F6F4EE]">
-                    <span>
-                      مهلت شکایت به شورای عالی ({toPersianDigits(DEADLINE_CONFIG.supremeCouncil.deadlineMonths)} ماه):{' '}
-                      <strong>
-                        {finalSheetSupremePreview.deadlineDate
-                          ? toPersianDigits(finalSheetSupremePreview.deadlineDate)
-                          : '—'}
-                      </strong>
-                    </span>
-                    <span>
-                      یادآور سیستم ({toPersianDigits(DEADLINE_CONFIG.supremeCouncil.reminderMonths)} ماه):{' '}
-                      <strong>
-                        {finalSheetSupremePreview.reminderDate
-                          ? toPersianDigits(finalSheetSupremePreview.reminderDate)
-                          : '—'}
-                      </strong>
-                    </span>
-                  </div>
-                  <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
-                    * {STAGE_LEGAL_NOTES.supremeDeadlineAccountantCheck}
-                  </p>
-                </div>
-              )}
-
-              {/* Versioned Figures Snapshot Editor */}
-              {usesFiguresEditor && (
-                <div className="rounded-2xl border border-slate-200 dark:border-[#2F6BFF]/35 bg-[#F4EAD5]/65 dark:bg-[#090A10]/65 p-3.5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h4 className="text-xs font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE]">
-                        ارقام مالیاتی این رویداد (نسخهٔ جدید)
-                      </h4>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        مقادیر پیش‌فرض از آخرین ارقام مؤثر قبلی بارگذاری شده‌اند و نسخهٔ قبلی بازنویسی نمی‌شود.
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-[#1E3B2F] dark:bg-[#2F6BFF]/25 border border-[#1E3B2F] dark:border-[#2F6BFF]/60 px-3 py-1.5 text-xs">
-                      <span className="text-[#F4EAD5]/85 dark:text-[#90AEFF] ml-1.5">
-                        بدهی مالیاتی محاسبه‌شده:
-                      </span>
-                      <strong className="text-[#FAF4E6] dark:text-white tabular-nums">
-                        {formatRials(effectiveEventFigures?.taxDebtRials ?? 0)}
-                      </strong>
-                    </div>
-                  </div>
-
-                  {formConfig && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                      {formConfig.fields.map((field) => (
-                        <div key={field.key}>
-                          <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-300 mb-1 truncate">
-                            {field.label}
-                          </label>
-                          {figuresEditable ? (
+                        {primaryFormFields.map((field) => (
+                          <div key={field.key}>
+                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                              {field.label}
+                              {field.required ? ' *' : ''}
+                            </label>
                             <FormattedNumberInput
                               value={figuresInputs[field.key]}
                               onChange={(val) =>
@@ -1573,96 +2239,771 @@ export const EventsCaseWorkflowModal: React.FC<
                                   [field.key]: val,
                                 }))
                               }
-                              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono-num text-left text-slate-900 dark:text-white min-h-[36px]"
+                              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
                             />
-                          ) : (
-                            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-mono-num text-slate-700 dark:text-slate-300 min-h-[36px] flex items-center">
-                              {formatRials(
-                                Number(figuresInputs[field.key] || 0),
-                              )}
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span className="font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] tabular-nums">
+                          بدهی جدید محاسبه‌شده:{' '}
+                          {formatRials(
+                            effectiveEventFigures?.taxDebtRials ?? 0,
+                          )}
+                        </span>
+                        {secondaryFormFields.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllFinancialFields((v) => !v)}
+                            className="inline-flex items-center gap-1 font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 hover:text-[#1E3B2F] dark:hover:text-white aizome:hover:text-[#DCDFE0]"
+                          >
+                            {showAllFinancialFields ? (
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            )}
+                            <span>
+                              {showAllFinancialFields
+                                ? 'بستن سایر کسورات و جرائم'
+                                : `سایر جرائم، پرداختی و کسورات (${toPersianDigits(secondaryFormFields.length)})`}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+
+                      {showAllFinancialFields &&
+                        secondaryFormFields.length > 0 && (
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                            {secondaryFormFields.map((field) => (
+                              <div key={field.key}>
+                                <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1 truncate">
+                                  {field.label}
+                                </label>
+                                <FormattedNumberInput
+                                  value={figuresInputs[field.key]}
+                                  onChange={(val) =>
+                                    setFiguresInputs((prev) => ({
+                                      ...prev,
+                                      [field.key]: val,
+                                    }))
+                                  }
+                                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[34px]"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                    </div>
+                  )}
+
+                  {/* Final Sheet Required Fields */}
+                  {selectedType === 'final_sheet_issued' && (
+                    <div className="space-y-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                            شمارهٔ برگ قطعی *
+                          </label>
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={documentNumber}
+                            onChange={(e) => setDocumentNumber(e.target.value)}
+                            placeholder="1403-99012"
+                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                          />
+                          {showErrors &&
+                            validationResult.fieldErrors.documentNumber && (
+                              <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                {validationResult.fieldErrors.documentNumber}
+                              </p>
+                            )}
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                            تاریخ صدور *
+                          </label>
+                          <JalaliDatePicker
+                            compact
+                            value={issueDate}
+                            onChange={setIssueDate}
+                            ariaLabel="تاریخ صدور برگ قطعی"
+                          />
+                          {showErrors &&
+                            validationResult.fieldErrors.issueDate && (
+                              <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                {validationResult.fieldErrors.issueDate}
+                              </p>
+                            )}
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                            تاریخ ابلاغ *
+                          </label>
+                          <JalaliDatePicker
+                            compact
+                            value={notificationDate}
+                            onChange={setNotificationDate}
+                            ariaLabel="تاریخ ابلاغ برگ قطعی"
+                          />
+                          {showErrors &&
+                            validationResult.fieldErrors.notificationDate && (
+                              <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                {validationResult.fieldErrors.notificationDate}
+                              </p>
+                            )}
+                        </div>
+                      </div>
+
+                      {finalSheetSupremePreview && (
+                        <div className="rounded-xl border border-[#D7C7A8] dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/25 bg-[#EDE0C6]/65 dark:bg-[#111B3D]/65 aizome:bg-[#273661] px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono-num text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                            <span>
+                              مهلت شورا ({toPersianDigits(DEADLINE_CONFIG.supremeCouncil.deadlineMonths)} ماه):{' '}
+                              <strong>
+                                {finalSheetSupremePreview.deadlineDate
+                                  ? toPersianDigits(
+                                      finalSheetSupremePreview.deadlineDate,
+                                    )
+                                  : '—'}
+                              </strong>
+                            </span>
+                            <span>
+                              یادآور ({toPersianDigits(DEADLINE_CONFIG.supremeCouncil.reminderMonths)} ماه):{' '}
+                              <strong>
+                                {finalSheetSupremePreview.reminderDate
+                                  ? toPersianDigits(
+                                      finalSheetSupremePreview.reminderDate,
+                                    )
+                                  : '—'}
+                              </strong>
+                            </span>
+                          </div>
+                          <span className="font-bold text-amber-800 dark:text-amber-300 aizome:text-amber-300">
+                            * {STAGE_LEGAL_NOTES.supremeDeadlineAccountantCheck}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Board Invite / Hearing Session Required Fields */}
+                  {selectedType === 'board_invite' &&
+                    (() => {
+                      const isHearingLabel =
+                        Boolean(
+                          derived.isPostExpertHearingPending ||
+                            derived.isCurrentBoardSessionHearing,
+                        ) ||
+                        Boolean(
+                          isEditingPastEvent &&
+                            editingEvent &&
+                            getCaseEventDisplayTitle(
+                              editingEvent,
+                              tipActiveEvents.slice(0, clampedCursor),
+                            ).includes('جلسه استماع'),
+                        );
+                      return (
+                        <div className="space-y-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                            <div>
+                              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                                {isHearingLabel
+                                  ? 'تاریخ ابلاغ جلسه استماع *'
+                                  : 'تاریخ ابلاغ دعوت‌نامه *'}
+                              </label>
+                              <JalaliDatePicker
+                                compact
+                                value={notificationDate}
+                                onChange={setNotificationDate}
+                                ariaLabel={
+                                  isHearingLabel
+                                    ? 'تاریخ ابلاغ جلسه استماع'
+                                    : 'تاریخ ابلاغ دعوت‌نامه'
+                                }
+                              />
+                              {showErrors &&
+                                validationResult.fieldErrors.notificationDate && (
+                                  <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                    {
+                                      validationResult.fieldErrors
+                                        .notificationDate
+                                    }
+                                  </p>
+                                )}
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                                {isHearingLabel
+                                  ? 'تاریخ جلسه استماع *'
+                                  : 'تاریخ جلسهٔ هیأت *'}
+                              </label>
+                              <JalaliDatePicker
+                                compact
+                                value={hearingDate}
+                                onChange={setHearingDate}
+                                ariaLabel={
+                                  isHearingLabel
+                                    ? 'تاریخ جلسه استماع'
+                                    : 'تاریخ جلسه هیأت'
+                                }
+                              />
+                              {showErrors &&
+                                validationResult.fieldErrors.hearingDate && (
+                                  <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                    {validationResult.fieldErrors.hearingDate}
+                                  </p>
+                                )}
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                                {isHearingLabel
+                                  ? 'ساعت جلسه استماع *'
+                                  : 'ساعت جلسهٔ هیأت *'}
+                              </label>
+                              <input
+                                type="text"
+                                dir="ltr"
+                                value={hearingTime}
+                                onChange={(e) => setHearingTime(e.target.value)}
+                                placeholder="10:30"
+                                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                              />
+                              {showErrors &&
+                                validationResult.fieldErrors.hearingTime && (
+                                  <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                    {validationResult.fieldErrors.hearingTime}
+                                  </p>
+                                )}
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                                {isHearingLabel
+                                  ? 'مکان جلسه استماع *'
+                                  : 'مکان جلسهٔ هیأت *'}
+                              </label>
+                              <input
+                                type="text"
+                                value={hearingLocation}
+                                onChange={(e) =>
+                                  setHearingLocation(e.target.value)
+                                }
+                                placeholder="مثلاً اداره کل مالیات، شعبه ۳"
+                                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                              />
+                              {showErrors &&
+                                validationResult.fieldErrors.hearingLocation && (
+                                  <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                    {validationResult.fieldErrors.hearingLocation}
+                                  </p>
+                                )}
+                            </div>
+                          </div>
+
+                          {reinviteReasonKind === 'taxpayer_request' && (
+                            <div className="rounded-xl border border-amber-300 dark:border-amber-700/70 aizome:border-amber-500/50 bg-amber-50/75 dark:bg-amber-950/35 aizome:bg-amber-950/45 px-3.5 py-2.5 space-y-1">
+                              <label className="flex items-center gap-2 text-xs font-bold text-amber-950 dark:text-amber-100 aizome:text-amber-100 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={taxAdministrationApproved}
+                                  onChange={(e) =>
+                                    setTaxAdministrationApproved(e.target.checked)
+                                  }
+                                />
+                                <span>
+                                  موافقت سازمان امور مالیاتی با درخواست تجدید جلسه مودی اخذ شده است *
+                                </span>
+                              </label>
+                              {showErrors &&
+                                validationResult.fieldErrors
+                                  .taxAdministrationApproved && (
+                                  <p className="text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                    {
+                                      validationResult.fieldErrors
+                                        .taxAdministrationApproved
+                                    }
+                                  </p>
+                                )}
                             </div>
                           )}
                         </div>
-                      ))}
+                      );
+                    })()}
+
+                  {/* Expert Order Required Fields */}
+                  {(selectedType === 'art238_expert_order' ||
+                    selectedType === 'board_expert_order' ||
+                    selectedType === 'divan_official_expert') && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          {selectedType === 'divan_official_expert'
+                            ? 'نام کارشناس رسمی دادگستری *'
+                            : 'نام کارشناس / مجری قرار *'}
+                        </label>
+                        <input
+                          type="text"
+                          value={expertName}
+                          onChange={(e) => setExpertName(e.target.value)}
+                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                        />
+                        {showErrors && validationResult.fieldErrors.expertName && (
+                          <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                            {validationResult.fieldErrors.expertName}
+                          </p>
+                        )}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          تاریخ اجرا / بررسی (اختیاری)
+                        </label>
+                        <JalaliDatePicker
+                          compact
+                          value={expertExecutionDate}
+                          onChange={setExpertExecutionDate}
+                          ariaLabel="تاریخ اجرای قرار"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          خلاصهٔ نتیجهٔ کارشناسی (اختیاری)
+                        </label>
+                        <input
+                          type="text"
+                          value={expertResult}
+                          onChange={(e) => setExpertResult(e.target.value)}
+                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Supreme Complaint Document Number */}
+                  {requiresDocumentNumber &&
+                    selectedType !== 'final_sheet_issued' && (
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          شماره ثبت شکایت شورای عالی *
+                        </label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={documentNumber}
+                          onChange={(e) => setDocumentNumber(e.target.value)}
+                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                        />
+                        {showErrors &&
+                          validationResult.fieldErrors.documentNumber && (
+                            <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                              {validationResult.fieldErrors.documentNumber}
+                            </p>
+                          )}
+                      </div>
+                    )}
+
+                  {/* Date Field */}
+                  {selectedType !== 'board_invite' &&
+                    selectedType !== 'final_sheet_issued' && (
+                      <div
+                        className={
+                          selectedType === 'board_verdict'
+                            ? 'grid grid-cols-1 sm:grid-cols-2 gap-3'
+                            : ''
+                        }
+                      >
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                            {selectedType === 'art238_expert_order' ||
+                            selectedType === 'board_expert_order'
+                              ? 'تاریخ قرار کارشناسی *'
+                              : selectedType === 'divan_official_expert'
+                                ? 'تاریخ ارجاع به کارشناس رسمی *'
+                                : selectedType === 'board_verdict'
+                                  ? 'تاریخ صدور رأی *'
+                                  : 'تاریخ'}
+                          </label>
+                          <JalaliDatePicker
+                            compact
+                            value={eventDate}
+                            onChange={setEventDate}
+                            ariaLabel="تاریخ"
+                          />
+                          {showErrors && validationResult.fieldErrors.eventDate && (
+                            <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                              {validationResult.fieldErrors.eventDate}
+                            </p>
+                          )}
+                        </div>
+
+                        {selectedType === 'board_verdict' && (
+                          <div>
+                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                              تاریخ ابلاغ رأی *
+                            </label>
+                            <JalaliDatePicker
+                              compact
+                              value={notificationDate}
+                              onChange={setNotificationDate}
+                              ariaLabel="تاریخ ابلاغ رأی"
+                            />
+                            {showErrors &&
+                              validationResult.fieldErrors.notificationDate && (
+                                <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                  {validationResult.fieldErrors.notificationDate}
+                                </p>
+                              )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                  {/* Auto-Paired Follow-up Board Re-Invite Section when inserting board_expert_order before board_verdict */}
+                  {requiresPairedBoardReinvite && (
+                    <div className="rounded-2xl border border-teal-300 dark:border-teal-700/70 aizome:border-[#FF5B14]/45 bg-teal-50/75 dark:bg-teal-950/35 aizome:bg-[#273661] p-3.5 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-extrabold text-teal-950 dark:text-teal-200 aizome:text-[#DCDFE0]">
+                          جلسه استماع {BOARD_LEVEL_LABELS[derived.boardLevel ?? 'primary']} پس از اجرای قرار کارشناسی (برای حفظ اعتبار رأی بعدی)
+                        </p>
+                        <span className="text-[11px] text-teal-800 dark:text-teal-300 aizome:text-[#FF7A40]">
+                          با ثبت هم‌زمان، رأی هیأت و مراحل بعدی دست‌نخورده باقی می‌مانند
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                            تاریخ ابلاغ جلسه استماع *
+                          </label>
+                          <JalaliDatePicker
+                            compact
+                            value={reinviteNotificationDate}
+                            onChange={setReinviteNotificationDate}
+                            ariaLabel="تاریخ ابلاغ جلسه استماع"
+                          />
+                          {showErrors &&
+                            reinviteValidation?.fieldErrors.notificationDate && (
+                              <p className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                {reinviteValidation.fieldErrors.notificationDate}
+                              </p>
+                            )}
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                            تاریخ جلسه استماع *
+                          </label>
+                          <JalaliDatePicker
+                            compact
+                            value={reinviteHearingDate}
+                            onChange={setReinviteHearingDate}
+                            ariaLabel="تاریخ جلسه استماع"
+                          />
+                          {showErrors &&
+                            reinviteValidation?.fieldErrors.hearingDate && (
+                              <p className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                {reinviteValidation.fieldErrors.hearingDate}
+                              </p>
+                            )}
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                            ساعت جلسه استماع *
+                          </label>
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={reinviteHearingTime}
+                            onChange={(e) => setReinviteHearingTime(e.target.value)}
+                            placeholder="10:30"
+                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[36px]"
+                          />
+                          {showErrors &&
+                            reinviteValidation?.fieldErrors.hearingTime && (
+                              <p className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                {reinviteValidation.fieldErrors.hearingTime}
+                              </p>
+                            )}
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                            مکان جلسه استماع *
+                          </label>
+                          <input
+                            type="text"
+                            value={reinviteHearingLocation}
+                            onChange={(e) => setReinviteHearingLocation(e.target.value)}
+                            placeholder="شعبه رسیدگی هیأت"
+                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[36px]"
+                          />
+                          {showErrors &&
+                            reinviteValidation?.fieldErrors.hearingLocation && (
+                              <p className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                {reinviteValidation.fieldErrors.hearingLocation}
+                              </p>
+                            )}
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                            شماره دعوت‌نامه (اختیاری)
+                          </label>
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={reinviteDocumentNumber}
+                            onChange={(e) => setReinviteDocumentNumber(e.target.value)}
+                            placeholder="شماره دعوت"
+                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[36px]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Always-Visible Optional Meta: Letter Number, Description, Attachment */}
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                      شماره نامه، توضیح یا پیوست سند (اختیاری)
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 bg-white/75 dark:bg-[#090A10]/65 aizome:bg-[#16203B] p-2.5">
+                      {!requiresDocumentNumber && (
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={documentNumber}
+                          onChange={(e) => setDocumentNumber(e.target.value)}
+                          placeholder="شماره نامه / دادنامه"
+                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[36px]"
+                        />
+                      )}
+                      <input
+                        type="text"
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        placeholder="توضیح کوتاه (اختیاری)..."
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[36px]"
+                      />
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <label className="flex-1 min-w-0 flex items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/30 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 cursor-pointer hover:border-[#1E3B2F] dark:hover:border-[#2F6BFF] aizome:hover:border-[#FF5B14] min-h-[36px]">
+                          <span className="inline-flex items-center gap-1.5 truncate">
+                            {selectedFile ? (
+                              <>
+                                <Paperclip className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] shrink-0" />
+                                <span className="truncate font-semibold">
+                                  {selectedFile.name}
+                                </span>
+                              </>
+                            ) : existingAttachment ? (
+                              <>
+                                <Paperclip className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] shrink-0" />
+                                <span className="truncate font-semibold">
+                                  {existingAttachment.fileName}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <Upload className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">انتخاب فایل پیوست...</span>
+                              </>
+                            )}
+                          </span>
+                          <input
+                            type="file"
+                            accept=".pdf,image/*"
+                            onChange={handleFileChange}
+                            className="hidden"
+                          />
+                        </label>
+                        {!selectedFile && existingAttachment && onPreviewAttachment && (
+                          <button
+                            type="button"
+                            onClick={() => onPreviewAttachment(existingAttachment)}
+                            title="مشاهده پیوست فعلی"
+                            className="shrink-0 h-9 px-2 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#16203B] text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] hover:bg-slate-50 aizome:hover:bg-[#2C3C69]"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {(selectedFile || existingAttachment) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedFile(null);
+                              setExistingAttachment(null);
+                            }}
+                            title="حذف پیوست"
+                            className="shrink-0 h-9 px-2 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#16203B] text-rose-600 dark:text-rose-400 aizome:text-rose-300 hover:bg-rose-50 aizome:hover:bg-rose-950/40"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Dynamic Outcome Prediction Banner */}
+                  {activePreviewText && (
+                    <div className="rounded-xl bg-[#FDF1D6] dark:bg-[#111B3D] aizome:bg-[#273661] border border-[#F2DFB3] dark:border-[#2F6BFF]/35 aizome:border-[#FF5B14]/35 px-3.5 py-2.5 text-xs font-medium text-[#704A0B] dark:text-[#D9E5FF] aizome:text-[#DCDFE0]">
+                      {activePreviewText}
+                    </div>
+                  )}
+
+                  {submitError && (
+                    <div className="rounded-xl border border-rose-300 dark:border-rose-800 aizome:border-rose-500/45 bg-rose-50 dark:bg-rose-950/40 aizome:bg-rose-950/45 px-3 py-2 text-xs font-bold text-rose-700 dark:text-rose-300 aizome:text-rose-200 flex flex-wrap items-center justify-between gap-2">
+                      <span>{submitError}</span>
+                      {pendingBranchVoidCount > 0 &&
+                        (isEditingPastEvent || isInsertBeforeMode) && (
+                          <button
+                            type="button"
+                            onClick={() => saveCurrentStep(true)}
+                            disabled={isSubmitting}
+                            className="rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-3 py-1 text-[11px] font-bold shrink-0"
+                          >
+                            تأیید و اصلاح مراحل بعدی
+                          </button>
+                        )}
+                    </div>
+                  )}
+
+                  {saveSuccessMsg && (
+                    <div className="rounded-xl border border-emerald-300 dark:border-emerald-700 aizome:border-emerald-500/45 bg-emerald-50 dark:bg-emerald-950/40 aizome:bg-emerald-950/45 px-3 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-200 aizome:text-emerald-200 flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>{saveSuccessMsg}</span>
                     </div>
                   )}
                 </div>
               )}
+            </div>
+          )}
+          </div>
+        </div>
 
-              {/* Description + Attachment + Submit */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    توضیحات این اقدام (اختیاری)
-                  </label>
-                  <input
-                    type="text"
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="شرح کوتاه یا شماره دبیرخانه / توضیحات تکمیلی..."
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white min-h-[38px]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    پیوست سند این مرحله (PDF یا تصویر — اختیاری)
-                  </label>
-                  <label className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer hover:border-[#1E3B2F] dark:hover:border-[#2F6BFF] min-h-[38px]">
-                    <span className="inline-flex items-center gap-1.5 truncate">
-                      {selectedFile ? (
-                        <>
-                          <Paperclip className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-[#90AEFF] shrink-0" />
-                          <span className="truncate font-semibold">
-                            {selectedFile.name}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <Upload className="w-3.5 h-3.5 shrink-0" />
-                          <span>انتخاب فایل پیوست...</span>
-                        </>
-                      )}
+        {/* Full-Width Compact Footer */}
+        <footer className="shrink-0 bg-[#F4EAD5]/75 dark:bg-[#090A10]/80 aizome:bg-[#16203B] border-t border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+          {derived.stageId === 'closed' && derived.allowedActions.length === 0 ? (
+            <div className="w-full flex items-center justify-between gap-2">
+              {tipActiveEvents.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => goToCursor(tipActiveEvents.length - 1)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E3B2F] hover:bg-[#162C23] dark:bg-[#2F6BFF] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-white aizome:text-[#12192E] px-5 py-2 text-xs sm:text-sm font-bold"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                  <span>ویرایش مرحلهٔ قبلی</span>
+                </button>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#222F55] px-6 py-2 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-50 aizome:hover:bg-[#2C3C69]"
+              >
+                بستن
+              </button>
+            </div>
+          ) : (
+            <div className="w-full space-y-2.5">
+              {confirmDeleteStep && editingEvent && editingDeleteImpact && onDeleteCaseEventWithHierarchy && (
+                <div className="rounded-xl border border-rose-300 dark:border-rose-800 aizome:border-rose-500/50 bg-rose-50 dark:bg-rose-950/45 aizome:bg-rose-950/50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex items-start gap-2 text-rose-900 dark:text-rose-100 aizome:text-rose-100">
+                    <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 aizome:text-rose-300 shrink-0 mt-0.5" />
+                    <span>
+                      {editingDeleteImpact.dependentEventsCount > 0
+                        ? `حذف این مرحله، ${toPersianDigits(editingDeleteImpact.dependentEventsCount)} مرحلهٔ بعدی را نیز حذف می‌کند (${editingDeleteImpact.dependentEventTitles.join(' ← ')}). ادامه می‌دهید؟`
+                        : editingDeleteImpact.isLastActive
+                          ? 'آیا مطمئن هستید که آخرین مرحله حذف شود؟ با حذف آن، وضعیت پرونده به مرحلهٔ قبلی بازمی‌گردد.'
+                          : 'آیا مطمئن هستید که این مرحله حذف شود؟'}
                     </span>
-                    <input
-                      type="file"
-                      accept=".pdf,image/*"
-                      onChange={handleFileChange}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-              </div>
-
-              {submitError && (
-                <div className="rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs font-bold text-rose-700 dark:text-rose-300">
-                  {submitError}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = onDeleteCaseEventWithHierarchy(
+                          taxCase.id,
+                          editingEvent.id,
+                          'حذف مرحله از فرم پیگیری',
+                          {
+                            cascadeDependent:
+                              editingDeleteImpact.dependentEventsCount > 0,
+                            hardDelete: true,
+                          },
+                        );
+                        if (!res.ok) {
+                          setSubmitError(res.error || 'خطا در حذف مرحله.');
+                          setConfirmDeleteStep(false);
+                          return;
+                        }
+                        setConfirmDeleteStep(false);
+                        onClose();
+                      }}
+                      className="rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 text-xs font-bold"
+                    >
+                      {editingDeleteImpact.dependentEventsCount > 0
+                        ? `حذف با ${toPersianDigits(editingDeleteImpact.dependentEventsCount)} مرحلهٔ بعدی`
+                        : 'بله، حذف شود'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteStep(false)}
+                      className="rounded-lg border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/30 bg-white dark:bg-slate-900 aizome:bg-[#16203B] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]"
+                    >
+                      انصراف
+                    </button>
+                  </div>
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200/80 dark:border-[#2F6BFF]/25">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 min-h-[40px]"
-                >
-                  انصراف
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] px-5 py-2 text-xs font-extrabold transition-colors shadow-sm disabled:opacity-60 min-h-[40px]"
-                >
-                  <FileCheck2 className="w-4 h-4" />
-                  <span>
+              <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="submit"
+                    disabled={isSubmitting || !selectedType}
+                    className="rounded-xl bg-[#1E3B2F] hover:bg-[#162C23] dark:bg-[#2F6BFF] dark:hover:bg-[#1F56E0] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-[#FAF4E6] dark:text-white aizome:text-[#12192E] px-7 py-2 text-xs sm:text-sm font-extrabold transition-colors shadow-sm disabled:opacity-60 min-h-[40px]"
+                  >
                     {isSubmitting
-                      ? 'در حال ثبت...'
-                      : `ثبت رویداد (${EVENT_ACTION_CATALOG[selectedType]?.title})`}
+                      ? 'در حال ذخیره...'
+                      : isInsertBeforeMode
+                        ? requiresPairedBoardReinvite
+                          ? 'ثبت قرار کارشناسی و جلسه استماع در سوابق'
+                          : 'درج این مرحله در سوابق'
+                        : isEditingPastEvent
+                          ? 'ذخیرهٔ تغییرات مرحله'
+                          : 'ثبت'}
+                  </button>
+                  {isEditingPastEvent &&
+                    editingEvent &&
+                    onDeleteCaseEventWithHierarchy && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteStep((v) => !v)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 dark:border-rose-800 aizome:border-rose-500/50 bg-rose-50/80 dark:bg-rose-950/35 aizome:bg-rose-950/40 px-4 py-2 text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-300 aizome:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/45 aizome:hover:bg-rose-900/50 transition-colors min-h-[40px]"
+                      >
+                        <Trash2 className="w-4 h-4 shrink-0" />
+                        <span>حذف این مرحله</span>
+                      </button>
+                    )}
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#222F55] px-5 py-2 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] transition-colors min-h-[40px]"
+                  >
+                    {isEditingPastEvent ? 'بستن' : 'انصراف'}
+                  </button>
+                </div>
+                {isInsertBeforeMode && (
+                  <span className="text-[11px] font-semibold text-teal-800 dark:text-teal-300 aizome:text-[#FF7A40]">
+                    مرحلهٔ جدید دقیقاً پیش از مرحلهٔ انتخاب‌شده در خط زمانی ثبت می‌شود.
                   </span>
-                </button>
+                )}
+                {isEditingPastEvent && (
+                  <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 aizome:text-amber-300">
+                    در حال ویرایش رویداد ثبت‌شده — پس از ذخیره می‌توانید با «مرحلهٔ قبلی / بعدی» مراحل دیگر را نیز ببینید.
+                  </span>
+                )}
               </div>
-            </section>
+            </div>
           )}
-        </div>
+        </footer>
       </form>
     </div>
   );

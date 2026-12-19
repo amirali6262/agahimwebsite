@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   Calculator,
   Check,
-  ChevronDown,
   Copy,
   Edit3,
   Eye,
@@ -29,13 +28,19 @@ import {
 } from '../../config/taxCaseFormConfig';
 import {
   AttachmentMeta,
+  Article193BooksPenaltyKind,
+  DECLARATION_FILING_STATUS_OPTIONS,
+  DeclarationFilingStatus,
+  EntityType,
   isAssessmentDocument,
   NOTIFICATION_TYPES,
   NotificationType,
+  PerformancePenaltyBreakdown,
   REGISTRATION_DOCUMENT_TYPES,
   TAX_SEASONS,
   TAX_TYPES,
   TaxCase,
+  TaxCaseEvent,
   TaxCaseWorkflowStatus,
   TaxDocumentType,
   TaxSeason,
@@ -43,6 +48,13 @@ import {
   WorkflowEvent,
   WorkflowStageId,
 } from '../../types/tax';
+import {getDefaultDeclarationDeadline} from '../../utils/article190';
+import {
+  computeFlatPercentOfTax,
+  getArticle193BooksRate,
+  hasPenaltyBreakdownValues,
+  sumPenaltyBreakdown,
+} from '../../utils/performancePenalties';
 import {
   findMatchingPrimaryCases,
   formatTaxTypeLabel,
@@ -57,7 +69,7 @@ import {
   toEnglishDigits,
   toPersianDigits,
 } from '../../utils/jalali';
-import {saveAttachmentBlob} from '../../utils/storage';
+import {saveAttachmentBlob, validateAttachmentFile} from '../../utils/storage';
 import {FormattedNumberInput} from '../common/FormattedNumberInput';
 import {JalaliDatePicker} from '../common/JalaliDatePicker';
 import {FiscalYearCombobox} from './FiscalYearCombobox';
@@ -65,6 +77,7 @@ import {FiscalYearCombobox} from './FiscalYearCombobox';
 interface TaxCaseFormModalProps {
   businessId: string;
   businessName: string;
+  businessEntityType?: EntityType;
   existingCases?: TaxCase[];
   initialCase?: TaxCase | null;
   draftTemplate?: Partial<TaxCase> | null;
@@ -87,7 +100,6 @@ interface CaseRowDraft {
   notificationDate: string;
   fieldInputs: Record<FinancialFieldKey, string>;
   legacyAmountInput: string;
-  deductionsOpen: boolean;
   notes: string;
   selectedFile: File | null;
   existingAttachment?: AttachmentMeta;
@@ -144,9 +156,9 @@ const ADVANCED_STAGE_OPTIONS: readonly AdvancedStageOption[] = [
   },
   {
     stage: 'board_primary_expert_order',
-    label: 'قرار کارشناسی هیأت حل اختلاف بدوی',
+    label: 'صدور رأی اجرای قرار کارشناسی هیأت حل اختلاف مالیاتی بدوی',
     status: 'ابلاغ رای هیات - اجرای قرار کارشناسی',
-    authorityLabel: 'هیأت حل اختلاف بدوی',
+    authorityLabel: 'هیأت حل اختلاف مالیاتی بدوی',
     defaultDueDays: 30,
     needsRef: true,
     refLabel: 'شماره قرار کارشناسی',
@@ -197,9 +209,9 @@ const ADVANCED_STAGE_OPTIONS: readonly AdvancedStageOption[] = [
   },
   {
     stage: 'board_parallel_objected',
-    label: 'ارجاع به هیأت حل اختلاف همعرض (نقض رای)',
+    label: 'ارجاع به هیأت همعرض حل اختلاف مالیاتی (نقض رای)',
     status: 'رای شورای عالی - نقض و ارجاع به همعرض',
-    authorityLabel: 'هیأت حل اختلاف همعرض',
+    authorityLabel: 'هیأت همعرض حل اختلاف مالیاتی',
     defaultDueDays: 30,
     needsParallelOrigin: true,
   },
@@ -259,12 +271,6 @@ function buildInitialFieldInputs(
 }
 
 function createRowDraft(source?: Partial<TaxCase> | null): CaseRowDraft {
-  const hasDeductions = Boolean(
-    source &&
-      ((source.taxExemptionRials ?? 0) > 0 ||
-        (source.paidTaxRials ?? 0) > 0 ||
-        (source.goodComplianceRewardRials ?? 0) > 0),
-  );
   return {
     rowId: createRowId(),
     season: source?.season ?? '',
@@ -279,7 +285,6 @@ function createRowDraft(source?: Partial<TaxCase> | null): CaseRowDraft {
         : source?.amountRials !== undefined
           ? String(source.amountRials)
           : '',
-    deductionsOpen: hasDeductions,
     notes: source?.notes ?? '',
     selectedFile: null,
     existingAttachment: source?.attachment,
@@ -289,6 +294,7 @@ function createRowDraft(source?: Partial<TaxCase> | null): CaseRowDraft {
 export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   businessId,
   businessName,
+  businessEntityType,
   existingCases = [],
   initialCase,
   draftTemplate,
@@ -330,7 +336,70 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   });
   const [notificationType, setNotificationType] = useState<
     NotificationType | ''
-  >(initialCase?.notificationType ?? draftTemplate?.notificationType ?? '');
+  >(initialCase?.notificationType ?? draftTemplate?.notificationType ?? 'قانونی');
+
+  // Article 190 QMM declaration filing fields (shown for مالیات بر عملکرد برگ تشخیص / برگ مطالبه)
+  const [declarationFilingStatus, setDeclarationFilingStatus] = useState<
+    DeclarationFilingStatus | ''
+  >(
+    initialCase?.declarationFilingStatus ??
+      draftTemplate?.declarationFilingStatus ??
+      'timely',
+  );
+  const [declarationDeadlineDate, setDeclarationDeadlineDate] = useState<string>(
+    initialCase?.declarationDeadlineDate ??
+      draftTemplate?.declarationDeadlineDate ??
+      getDefaultDeclarationDeadline(
+        initialCase?.fiscalYear ?? draftTemplate?.fiscalYear ?? null,
+        businessEntityType,
+      ),
+  );
+  const [deadlineManuallyEdited, setDeadlineManuallyEdited] = useState<boolean>(
+    Boolean(
+      initialCase?.declarationDeadlineDate ??
+        draftTemplate?.declarationDeadlineDate,
+    ),
+  );
+  const [declaredTaxInput, setDeclaredTaxInput] = useState<string>(
+    initialCase?.declaredTaxRials !== undefined
+      ? String(initialCase.declaredTaxRials)
+      : draftTemplate?.declaredTaxRials !== undefined
+        ? String(draftTemplate.declaredTaxRials)
+        : '',
+  );
+
+  // Separated statutory penalties for مالیات بر عملکرد (Articles 190, 192, 193, 272)
+  const initBreakdown =
+    initialCase?.penaltyBreakdown ?? draftTemplate?.penaltyBreakdown;
+  const [pen190Input, setPen190Input] = useState<string>(
+    initBreakdown?.article190Rials !== undefined
+      ? String(initBreakdown.article190Rials)
+      : '',
+  );
+  const [pen192Input, setPen192Input] = useState<string>(
+    initBreakdown?.article192Rials !== undefined
+      ? String(initBreakdown.article192Rials)
+      : '',
+  );
+  const [pen193BalanceInput, setPen193BalanceInput] = useState<string>(
+    initBreakdown?.article193BalanceSheetRials !== undefined
+      ? String(initBreakdown.article193BalanceSheetRials)
+      : '',
+  );
+  const [pen193BooksKind, setPen193BooksKind] =
+    useState<Article193BooksPenaltyKind>(
+      initBreakdown?.article193BooksKind ?? 'none',
+    );
+  const [pen193BooksInput, setPen193BooksInput] = useState<string>(
+    initBreakdown?.article193BooksRials !== undefined
+      ? String(initBreakdown.article193BooksRials)
+      : '',
+  );
+  const [pen272Input, setPen272Input] = useState<string>(
+    initBreakdown?.article272AuditRials !== undefined
+      ? String(initBreakdown.article272AuditRials)
+      : '',
+  );
 
   // Section 1 - Row 2 & Row-level details (1 row for annual / edit; multi-row for seasonal new registration)
   const [rows, setRows] = useState<CaseRowDraft[]>(() => [
@@ -343,6 +412,15 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   const isSeasonalTax = activeConfig?.periodType === 'seasonal';
   const objectionDays =
     activeConfig?.objectionDeadlineDays ?? DEFAULT_OBJECTION_DEADLINE_DAYS;
+
+  const isPerformanceAssessmentDoc = useMemo(() => {
+    if (taxType !== 'مالیات بر عملکرد') return false;
+    const effectiveType =
+      documentType ||
+      initialCase?.documentType ||
+      activeConfig?.defaultDocumentType;
+    return Boolean(effectiveType && isAssessmentDocument(effectiveType));
+  }, [taxType, documentType, initialCase?.documentType, activeConfig]);
 
   // Tax-type switch confirmation state (only triggered when switching seasonal -> annual drops season/extra rows or drops custom fields)
   const [pendingTaxTypeSwitch, setPendingTaxTypeSwitch] =
@@ -679,12 +757,13 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     if (!isEditing) return;
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 15 * 1024 * 1024) {
+    const err = validateAttachmentFile(file);
+    if (err) {
       setFieldErrors((prev) => ({
         ...prev,
-        [rowErrKey(rowId, 'attachment')]:
-          'حجم فایل پیوست نباید بیشتر از ۱۵ مگابایت باشد.',
+        [rowErrKey(rowId, 'attachment')]: err,
       }));
+      e.target.value = '';
       return;
     }
     clearFieldError(rowErrKey(rowId, 'attachment'));
@@ -714,6 +793,20 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
       : ((documentType ||
           activeConfig?.defaultDocumentType ||
           REGISTRATION_DOCUMENT_TYPES[0]) as TaxDocumentType);
+
+    if (
+      taxType === 'مالیات بر عملکرد' &&
+      isAssessmentDocument(effectiveDocType)
+    ) {
+      if (!initialCase && !declarationFilingStatus) {
+        errors.declarationFilingStatus =
+          'لطفاً وضعیت تسلیم اظهارنامه (به‌موقع، خارج از موعد یا عدم تسلیم) را مشخص کنید.';
+      }
+      if (declarationFilingStatus && !parseJalaliString(declarationDeadlineDate)) {
+        errors.declarationDeadlineDate =
+          'تاریخ انقضای مهلت تسلیم اظهارنامه معتبر نیست.';
+      }
+    }
 
     // Per-row validations (Row 2 specs + Uniqueness/Supplementary + Row financials)
     const seenKeys = new Set<string>();
@@ -870,11 +963,9 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         }
 
         const computedDue =
-          !initialCase && isAdvancedStart && advancedDueDate
-            ? advancedDueDate
-            : computeDueDate(row.notificationDate, objectionDays) ||
-              initialCase?.dueDate ||
-              '';
+          computeDueDate(row.notificationDate, objectionDays) ||
+          initialCase?.dueDate ||
+          '';
 
         const defaultStatus =
           effectiveDocType === 'برگ مطالبه'
@@ -898,7 +989,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           : undefined;
 
         // Compute workflow stage/status/meta (Feature 4: advanced-start override)
-        let resolvedWorkflowStatus: TaxCaseWorkflowStatus =
+        let resolvedWorkflowStatus: TaxCaseWorkflowStatus | undefined =
           initialCase?.workflowStatus ??
           draftTemplate?.workflowStatus ??
           defaultStatus;
@@ -942,79 +1033,240 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         let resolvedEvents: WorkflowEvent[] | undefined =
           initialCase?.workflowEvents ?? draftTemplate?.workflowEvents;
 
+        let resolvedInitialEventsEngine: TaxCaseEvent[] | undefined =
+          initialCase?.events;
+
         if (!initialCase && isAdvancedStart) {
           const cleanRef = toEnglishDigits(advancedRefNumber).trim();
-          resolvedWorkflowStage = selectedAdvancedMeta.stage;
-          if (selectedAdvancedMeta.stage === 'board_primary_verdict') {
-            resolvedWorkflowStatus =
-              advancedVerdictOutcome === 'adjust'
-                ? 'رای هیات بدوی - تعدیل برگ تشخیص'
-                : 'رای هیات بدوی - تایید عینی برگ تشخیص';
-          } else if (selectedAdvancedMeta.stage === 'board_parallel_objected') {
-            resolvedParallelOrigin = advancedParallelOrigin;
-            resolvedWorkflowStatus =
-              advancedParallelOrigin === 'divan'
-                ? 'رای دیوان عدالت - نقض و ارجاع به همعرض'
-                : 'رای شورای عالی - نقض و ارجاع به همعرض';
-          } else {
-            resolvedWorkflowStatus = selectedAdvancedMeta.status;
-          }
+          const baseTs = Date.now();
+          const makeEvtId = (suffix: string) => `evt_adv_${baseTs}_${i}_${suffix}`;
+          const advNote =
+            'ثبت‌شده هنگام ایجاد پرونده با گزینه «این پرونده قبلاً پیش رفته است» (قابل ویرایش و تکمیل ارقام در خط زمانی)';
+          const builtEvents: TaxCaseEvent[] = [];
 
-          if (resolvedWorkflowStage === 'art238_objected') {
-            resolvedArt238Date = advancedActionDate;
-          } else if (resolvedWorkflowStage === 'art238_expert_order') {
-            resolvedExpertNum = cleanRef;
-            resolvedExpertDate = advancedActionDate;
-            resolvedExpertName = advancedExpertName.trim();
-          } else if (
-            resolvedWorkflowStage === 'board_primary_objected' ||
-            resolvedWorkflowStage === 'board_appeal_objected' ||
-            resolvedWorkflowStage === 'board_parallel_objected'
-          ) {
-            resolvedBoardObjDate = advancedActionDate;
-          } else if (
-            resolvedWorkflowStage === 'board_primary_invited' ||
-            resolvedWorkflowStage === 'board_appeal_invited'
-          ) {
-            resolvedBoardInviteNum = cleanRef;
-            resolvedBoardInviteDate = advancedActionDate;
-            resolvedHearingDate = advancedHearingDate;
-            resolvedHearingTime = toEnglishDigits(advancedHearingTime).trim();
-            resolvedHearingLocation =
-              advancedHearingLocation.trim() || undefined;
-          } else if (resolvedWorkflowStage === 'board_primary_expert_order') {
-            resolvedExpertNum = cleanRef;
-            resolvedExpertDate = advancedActionDate;
-            resolvedExpertName = advancedExpertName.trim();
-          } else if (resolvedWorkflowStage === 'board_primary_verdict') {
-            resolvedVerdictNum = cleanRef;
-            resolvedVerdictDate = advancedActionDate;
-          }
-
-          resolvedEvents = [
-            {
-              id: `evt_init_${Date.now()}_${i}`,
-              stageId: resolvedWorkflowStage,
-              title: `ثبت پرونده با وضعیت پیش‌رفته: ${resolvedWorkflowStatus}`,
-              authorityLabel: selectedAdvancedMeta.authorityLabel,
-              date: advancedActionDate,
-              referenceNumber: cleanRef || undefined,
-              hearingDate: selectedAdvancedMeta.needsInviteFields
-                ? advancedHearingDate
-                : undefined,
-              hearingTime: selectedAdvancedMeta.needsInviteFields
-                ? toEnglishDigits(advancedHearingTime).trim()
-                : undefined,
-              hearingLocation: selectedAdvancedMeta.needsInviteFields
-                ? advancedHearingLocation.trim() || undefined
-                : undefined,
-              expertName: selectedAdvancedMeta.needsExpertFields
-                ? advancedExpertName.trim()
-                : undefined,
-              notes: 'این پرونده از مرحلهٔ قبلاً پیش‌رفته در سامانه آغاز شده است.',
+          const pushObj238 = () => {
+            builtEvents.push({
+              id: makeEvtId('238'),
+              type: 'objection_238',
+              eventDate: advancedActionDate,
+              description: advNote,
               createdAt: nowIso,
-            },
-          ];
+            });
+          };
+          const pushDisagree238 = () => {
+            builtEvents.push({
+              id: makeEvtId('238res'),
+              type: 'art238_result',
+              eventDate: advancedActionDate,
+              art238Outcome: 'disagreement',
+              description: 'عدم توافق ماده ۲۳۸ و ارجاع به هیأت بدوی',
+              createdAt: nowIso,
+            });
+          };
+          const pushPrimaryVerdict = (outcome: 'confirm_as_is' | 'adjust', ref?: string) => {
+            builtEvents.push({
+              id: makeEvtId('pv'),
+              type: 'board_verdict',
+              boardLevel: 'primary',
+              eventDate: advancedActionDate,
+              notificationDate: advancedActionDate,
+              documentNumber: ref || undefined,
+              verdictOutcome: outcome,
+              description: advNote,
+              createdAt: nowIso,
+            });
+          };
+          const pushFinalSheet = (ref?: string) => {
+            builtEvents.push({
+              id: makeEvtId('fs'),
+              type: 'final_sheet_issued',
+              eventDate: advancedActionDate,
+              issueDate: advancedActionDate,
+              notificationDate: advancedActionDate,
+              documentNumber: ref || undefined,
+              description: advNote,
+              createdAt: nowIso,
+            });
+          };
+
+          switch (selectedAdvancedMeta.stage) {
+            case 'art238_objected':
+              pushObj238();
+              break;
+            case 'art238_expert_order':
+              pushObj238();
+              builtEvents.push({
+                id: makeEvtId('238exp'),
+                type: 'art238_expert_order',
+                eventDate: advancedActionDate,
+                expertOrderDate: advancedActionDate,
+                documentNumber: cleanRef || undefined,
+                expertName: advancedExpertName.trim() || undefined,
+                description: advNote,
+                createdAt: nowIso,
+              });
+              break;
+            case 'board_primary_objected':
+              pushObj238();
+              pushDisagree238();
+              break;
+            case 'board_primary_invited':
+              pushObj238();
+              pushDisagree238();
+              builtEvents.push({
+                id: makeEvtId('pinv'),
+                type: 'board_invite',
+                boardLevel: 'primary',
+                eventDate: advancedActionDate,
+                notificationDate: advancedActionDate,
+                documentNumber: cleanRef || undefined,
+                hearingDate: advancedHearingDate || undefined,
+                hearingTime: toEnglishDigits(advancedHearingTime).trim() || undefined,
+                hearingLocation: advancedHearingLocation.trim() || undefined,
+                description: advNote,
+                createdAt: nowIso,
+              });
+              break;
+            case 'board_primary_expert_order':
+              pushObj238();
+              pushDisagree238();
+              builtEvents.push({
+                id: makeEvtId('pexp'),
+                type: 'board_expert_order',
+                boardLevel: 'primary',
+                eventDate: advancedActionDate,
+                expertOrderDate: advancedActionDate,
+                documentNumber: cleanRef || undefined,
+                expertName: advancedExpertName.trim() || undefined,
+                description: advNote,
+                createdAt: nowIso,
+              });
+              break;
+            case 'board_primary_verdict':
+              pushObj238();
+              pushDisagree238();
+              pushPrimaryVerdict(
+                advancedVerdictOutcome === 'adjust' ? 'adjust' : 'confirm_as_is',
+                cleanRef,
+              );
+              break;
+            case 'board_appeal_objected':
+              pushObj238();
+              pushDisagree238();
+              pushPrimaryVerdict('confirm_as_is');
+              builtEvents.push({
+                id: makeEvtId('app'),
+                type: 'board_primary_post_verdict',
+                eventDate: advancedActionDate,
+                primaryPostVerdictChoice: 'objection',
+                description: advNote,
+                createdAt: nowIso,
+              });
+              break;
+            case 'board_appeal_invited':
+              pushObj238();
+              pushDisagree238();
+              pushPrimaryVerdict('confirm_as_is');
+              builtEvents.push({
+                id: makeEvtId('app'),
+                type: 'board_primary_post_verdict',
+                eventDate: advancedActionDate,
+                primaryPostVerdictChoice: 'objection',
+                createdAt: nowIso,
+              });
+              builtEvents.push({
+                id: makeEvtId('ainv'),
+                type: 'board_invite',
+                boardLevel: 'appeal',
+                eventDate: advancedActionDate,
+                notificationDate: advancedActionDate,
+                documentNumber: cleanRef || undefined,
+                hearingDate: advancedHearingDate || undefined,
+                hearingTime: toEnglishDigits(advancedHearingTime).trim() || undefined,
+                hearingLocation: advancedHearingLocation.trim() || undefined,
+                description: advNote,
+                createdAt: nowIso,
+              });
+              break;
+            case 'finalized':
+              pushFinalSheet(cleanRef);
+              break;
+            case 'supreme_council_objected':
+              pushFinalSheet();
+              builtEvents.push({
+                id: makeEvtId('sup'),
+                type: 'supreme_complaint',
+                eventDate: advancedActionDate,
+                description: advNote,
+                createdAt: nowIso,
+              });
+              break;
+            case 'board_parallel_objected':
+              pushFinalSheet();
+              if (advancedParallelOrigin === 'divan') {
+                builtEvents.push({
+                  id: makeEvtId('div'),
+                  type: 'divan_complaint',
+                  eventDate: advancedActionDate,
+                  createdAt: nowIso,
+                });
+                builtEvents.push({
+                  id: makeEvtId('divv'),
+                  type: 'divan_verdict',
+                  eventDate: advancedActionDate,
+                  notificationDate: advancedActionDate,
+                  divanOutcome: 'remand',
+                  description: advNote,
+                  createdAt: nowIso,
+                });
+              } else {
+                builtEvents.push({
+                  id: makeEvtId('sup'),
+                  type: 'supreme_complaint',
+                  eventDate: advancedActionDate,
+                  createdAt: nowIso,
+                });
+                builtEvents.push({
+                  id: makeEvtId('supv'),
+                  type: 'supreme_verdict',
+                  eventDate: advancedActionDate,
+                  notificationDate: advancedActionDate,
+                  supremeOutcome: 'remand',
+                  description: advNote,
+                  createdAt: nowIso,
+                });
+              }
+              break;
+            case 'divan_objected':
+              pushFinalSheet();
+              builtEvents.push({
+                id: makeEvtId('div'),
+                type: 'divan_complaint',
+                eventDate: advancedActionDate,
+                description: advNote,
+                createdAt: nowIso,
+              });
+              break;
+            case 'art251_objected':
+              pushFinalSheet();
+              builtEvents.push({
+                id: makeEvtId('251'),
+                type: 'art251_objection',
+                eventDate: advancedActionDate,
+                description: advNote,
+                createdAt: nowIso,
+              });
+              break;
+            default:
+              break;
+          }
+
+          resolvedInitialEventsEngine = builtEvents;
+          // Keep legacy workflow fields undefined so resolveCaseEngine() stays on 'events'
+          resolvedWorkflowStage = undefined;
+          resolvedWorkflowStatus = undefined;
+          resolvedParallelOrigin = undefined;
+          resolvedEvents = undefined;
         }
 
         builtCases.push({
@@ -1084,6 +1336,58 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           attachment: attachmentMeta,
           stageAttachments:
             initialCase?.stageAttachments ?? draftTemplate?.stageAttachments,
+          engine:
+            !initialCase && isAdvancedStart
+              ? 'events'
+              : initialCase?.engine,
+          events: resolvedInitialEventsEngine,
+          payments: initialCase?.payments,
+          specialistReferrals: initialCase?.specialistReferrals,
+          declarationFilingStatus:
+            taxType === 'مالیات بر عملکرد' && declarationFilingStatus
+              ? declarationFilingStatus
+              : initialCase?.declarationFilingStatus,
+          declarationDeadlineDate:
+            taxType === 'مالیات بر عملکرد' &&
+            parseJalaliString(declarationDeadlineDate)
+              ? declarationDeadlineDate
+              : initialCase?.declarationDeadlineDate,
+          declaredTaxRials:
+            taxType === 'مالیات بر عملکرد' &&
+            declarationFilingStatus === 'timely'
+              ? parseGroupedNumber(declaredTaxInput)
+              : taxType === 'مالیات بر عملکرد' &&
+                  (declarationFilingStatus === 'late' ||
+                    declarationFilingStatus === 'not_filed')
+                ? 0
+                : initialCase?.declaredTaxRials,
+          article192HasConcealment: initialCase?.article192HasConcealment,
+          article192TaxpayerGroup: initialCase?.article192TaxpayerGroup,
+          article192BaseMode: initialCase?.article192BaseMode,
+          article192ConcealedIncomeRials:
+            initialCase?.article192ConcealedIncomeRials,
+          article192TaxRatePercent: initialCase?.article192TaxRatePercent,
+          article192DirectTaxRials: initialCase?.article192DirectTaxRials,
+          penaltyBreakdown: isPerformanceAssessmentDoc
+            ? (() => {
+                const bd: PerformancePenaltyBreakdown = {
+                  article190Rials: parseGroupedNumber(pen190Input),
+                  article192Rials: parseGroupedNumber(pen192Input),
+                  article193BalanceSheetRials:
+                    parseGroupedNumber(pen193BalanceInput),
+                  article193BooksKind: pen193BooksKind,
+                  article193BooksRials:
+                    pen193BooksKind === 'none'
+                      ? 0
+                      : parseGroupedNumber(pen193BooksInput),
+                  article272AuditRials: parseGroupedNumber(pen272Input),
+                };
+                return hasPenaltyBreakdownValues(bd) ||
+                  pen193BooksKind !== 'none'
+                  ? bd
+                  : initialCase?.penaltyBreakdown;
+              })()
+            : initialCase?.penaltyBreakdown,
           createdAt: initialCase?.createdAt ?? nowIso,
           updatedAt: nowIso,
         });
@@ -1126,7 +1430,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     return (
       <p
         data-field-error="true"
-        className="mt-1 flex items-start gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400"
+        className="mt-1 flex items-start gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400 aizome:text-rose-400"
       >
         <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
         <span>{msg}</span>
@@ -1135,10 +1439,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   };
 
   const renderSeasonalTableSection = () => (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+    <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20">
       <table className="w-full text-right border-collapse">
         <thead>
-          <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 text-[11px] font-bold text-slate-700 dark:text-slate-300">
+          <tr className="border-b border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 bg-slate-50 dark:bg-slate-950/70 aizome:bg-[#151E3A] text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]">
             <th className="py-2 px-2.5 whitespace-nowrap min-w-[92px]">فصل</th>
             {primaryFields.map((field) => (
               <th
@@ -1146,13 +1450,13 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 className="py-2 px-2 min-w-[126px] leading-snug"
               >
                 <span>{field.label}</span>{' '}
-                {field.required && <span className="text-rose-600">*</span>}
+                {field.required && <span className="text-rose-600 aizome:text-rose-400">*</span>}
               </th>
             ))}
             <th className="py-2 px-2 whitespace-nowrap min-w-[132px]">
               کسورات (اختیاری)
             </th>
-            <th className="py-2 px-2 whitespace-nowrap min-w-[148px] text-teal-800 dark:text-teal-300">
+            <th className="py-2 px-2 whitespace-nowrap min-w-[148px] text-teal-800 dark:text-teal-300 aizome:text-[#FF7A40]">
               بدهی مالیاتی (خودکار)
             </th>
             <th className="py-2 px-2 whitespace-nowrap min-w-[130px]">
@@ -1166,7 +1470,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+        <tbody className="divide-y divide-slate-200 dark:divide-slate-800 aizome:divide-[#DCDFE0]/15 text-xs">
           {rows.map((row, idx) => {
             const debtCalculation = rowDebtMap[row.rowId] ?? {
               grossLiability: 0,
@@ -1182,27 +1486,27 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
 
             return (
               <React.Fragment key={`tbl-${row.rowId}`}>
-                <tr className="align-top bg-[#FAF4E6] dark:bg-[#0E1630] hover:bg-[#F4EAD5]/70 dark:hover:bg-[#111B3D]/50">
+                <tr className="align-top bg-[#FAF4E6] dark:bg-[#0E1630] hover:bg-[#F4EAD5]/70 dark:hover:bg-[#111B3D]/50 aizome:bg-[#222F55] aizome:hover:bg-[#273661]">
                   {/* Season Label Cell */}
                   <td className="py-2.5 px-2.5 whitespace-nowrap">
                     {rowHasSeason ? (
                       <div className="space-y-0.5">
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#EDE0C6] dark:bg-[#111B3D] border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 px-2 py-1 text-[11px] font-extrabold text-[#1E3B2F] dark:text-[#90AEFF]">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#EDE0C6] dark:bg-[#111B3D] aizome:bg-[#273661] border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 px-2 py-1 text-[11px] font-extrabold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#DCDFE0]">
                           <span>فصل {row.season}</span>
                           {row.isSupplementary && (
-                            <span className="text-[#1E3B2F]/80 dark:text-[#FF9240]">
+                            <span className="text-[#1E3B2F]/80 dark:text-[#FF9240] aizome:text-[#FF7A40]">
                               · متمم
                             </span>
                           )}
                         </span>
                         {row.documentNumber && (
-                          <div className="text-[10px] text-slate-500 font-mono-num">
+                          <div className="text-[10px] text-slate-500 aizome:text-[#DCDFE0]/65 font-mono-num">
                             {toPersianDigits(row.documentNumber)}
                           </div>
                         )}
                       </div>
                     ) : (
-                      <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 leading-snug">
+                      <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 aizome:text-amber-300 leading-snug">
                         سطر {toPersianDigits(idx + 1)}
                         <div className="text-[10px] font-normal">
                           فصل را انتخاب کنید
@@ -1241,46 +1545,30 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     );
                   })}
 
-                  {/* Deductions Toggle Cell */}
+                  {/* Deductions Summary Cell */}
                   <td className="py-2 px-1.5">
-                    <button
-                      type="button"
-                      disabled={!rowHasSeason}
-                      onClick={() =>
-                        updateRow(row.rowId, (r) => ({
-                          ...r,
-                          deductionsOpen: !r.deductionsOpen,
-                        }))
-                      }
-                      aria-expanded={row.deductionsOpen}
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 disabled:opacity-55 px-2.5 py-1.5 min-h-[36px] flex items-center justify-between gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors"
-                    >
+                    <div className="w-full rounded-xl border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/20 bg-slate-50/80 dark:bg-slate-950/70 aizome:bg-[#151E3A] px-2.5 py-1.5 min-h-[36px] flex items-center justify-between gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]">
                       <span className="truncate tabular-nums">
-                        {debtCalculation.totalDeductions > 0
+                        {rowHasSeason
                           ? formatRials(debtCalculation.totalDeductions)
-                          : '۰ ریال (جزئیات)'}
+                          : '—'}
                       </span>
-                      <ChevronDown
-                        className={`w-3.5 h-3.5 text-slate-500 shrink-0 transition-transform ${
-                          row.deductionsOpen ? 'rotate-180' : ''
-                        }`}
-                      />
-                    </button>
+                    </div>
                   </td>
 
                   {/* Read-only Auto Tax Debt Cell */}
                   <td className="py-2 px-1.5">
-                    <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/75 dark:bg-teal-950/35 px-2.5 py-1.5 min-h-[36px] flex items-center justify-between gap-1.5">
-                      <span className="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums truncate">
+                    <div className="rounded-xl border border-teal-200 dark:border-teal-800 aizome:border-[#FF5B14]/45 bg-teal-50/75 dark:bg-teal-950/35 aizome:bg-[#273661] px-2.5 py-1.5 min-h-[36px] flex items-center justify-between gap-1.5">
+                      <span className="text-xs font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0] tabular-nums truncate">
                         {formatRials(debtCalculation.finalDebt)}
                       </span>
                       <Lock
-                        className="w-3 h-3 text-teal-700 dark:text-teal-400 shrink-0"
+                        className="w-3 h-3 text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] shrink-0"
                         aria-hidden="true"
                       />
                     </div>
                     {debtCalculation.deductionsExceedDebt && (
-                      <p className="mt-1 flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                      <p className="mt-1 flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-400 aizome:text-amber-300">
                         <AlertTriangle className="w-3 h-3 shrink-0" />
                         <span>کسورات بیشتر از بدهی است</span>
                       </p>
@@ -1301,15 +1589,15 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                       }
                       placeholder="توضیحات..."
                       aria-label={`توضیحات سطر ${toPersianDigits(idx + 1)}`}
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 min-h-[36px] text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:bg-slate-100 dark:disabled:bg-slate-900"
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-2.5 py-1.5 min-h-[36px] text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14] disabled:bg-slate-100 dark:disabled:bg-slate-900 aizome:disabled:bg-[#16203B]"
                     />
                   </td>
 
                   {/* Optional Attachment Cell */}
                   <td className="py-2 px-1.5">
                     {row.selectedFile || row.existingAttachment ? (
-                      <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 px-2 py-1 min-h-[36px] flex items-center justify-between gap-1">
-                        <span className="text-[11px] font-semibold text-teal-900 dark:text-teal-200 truncate max-w-[70px]">
+                      <div className="rounded-xl border border-teal-200 dark:border-teal-800 aizome:border-[#DCDFE0]/25 bg-teal-50/60 dark:bg-teal-950/30 aizome:bg-[#16203B] px-2 py-1 min-h-[36px] flex items-center justify-between gap-1">
+                        <span className="text-[11px] font-semibold text-teal-900 dark:text-teal-200 aizome:text-[#DCDFE0] truncate max-w-[70px]">
                           {row.selectedFile
                             ? row.selectedFile.name
                             : row.existingAttachment?.fileName}
@@ -1323,7 +1611,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                                 onClick={() =>
                                   onPreviewAttachment(row.existingAttachment!)
                                 }
-                                className="p-0.5 rounded text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/40"
+                                className="p-0.5 rounded text-teal-700 dark:text-teal-300 aizome:text-[#FF7A40] hover:bg-teal-100 dark:hover:bg-teal-900/40 aizome:hover:bg-[#273661]"
                                 aria-label="مشاهده فایل پیوست"
                               >
                                 <Eye className="w-3.5 h-3.5" />
@@ -1339,7 +1627,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                                   existingAttachment: undefined,
                                 }))
                               }
-                              className="p-0.5 rounded text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-950/40 shrink-0"
+                              className="p-0.5 rounded text-rose-600 aizome:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/40 aizome:hover:bg-rose-950/40 shrink-0"
                               aria-label="حذف فایل پیوست"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1349,9 +1637,9 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                       </div>
                     ) : (
                       <label
-                        className={`w-full rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 px-2 py-1.5 min-h-[36px] flex items-center justify-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 ${
+                        className={`w-full rounded-xl border border-dashed border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/30 bg-slate-50 dark:bg-slate-950/60 aizome:bg-[#151E3A] px-2 py-1.5 min-h-[36px] flex items-center justify-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 ${
                           !inputsDisabled
-                            ? 'cursor-pointer hover:border-teal-600'
+                            ? 'cursor-pointer hover:border-teal-600 aizome:hover:border-[#FF5B14]'
                             : 'opacity-55 cursor-not-allowed'
                         }`}
                       >
@@ -1387,8 +1675,8 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                         }
                         className={`inline-flex items-center justify-center rounded-lg border px-2 py-1.5 min-h-[36px] text-[11px] font-semibold transition-colors ${
                           rowActivelyEditing
-                            ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 hover:bg-teal-100'
-                            : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-teal-600 hover:text-teal-700'
+                            ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 hover:bg-teal-100 aizome:border-[#FF5B14] aizome:bg-[#273661] aizome:text-[#FF7A40] aizome:hover:bg-[#2C3C69]'
+                            : 'border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:border-teal-600 hover:text-teal-700 aizome:hover:border-[#FF5B14] aizome:hover:text-[#FF7A40]'
                         }`}
                       >
                         {rowActivelyEditing ? (
@@ -1416,7 +1704,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                               : 'حذف سطر'
                         }
                         aria-label={`حذف سطر ${toPersianDigits(idx + 1)}`}
-                        className="inline-flex items-center justify-center rounded-lg border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-950 px-2 py-1.5 min-h-[36px] text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        className="inline-flex items-center justify-center rounded-lg border border-rose-200 dark:border-rose-900/60 aizome:border-rose-500/40 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-2 py-1.5 min-h-[36px] text-rose-600 aizome:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 aizome:hover:bg-rose-950/35 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1424,15 +1712,15 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                   </td>
                 </tr>
 
-                {/* Expandable Inline Deductions Sub-row */}
-                {row.deductionsOpen && rowHasSeason && (
-                  <tr className="bg-slate-50/90 dark:bg-slate-950/60">
+                {/* Always-Visible Inline Deductions Sub-row */}
+                {rowHasSeason && (
+                  <tr className="bg-slate-50/90 dark:bg-slate-950/60 aizome:bg-[#16203B]">
                     <td
                       colSpan={primaryFields.length + 6}
-                      className="px-3 py-2.5 border-t border-dashed border-slate-200 dark:border-slate-800"
+                      className="px-3 py-2.5 border-t border-dashed border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/15"
                     >
                       <div className="flex flex-wrap items-center gap-3">
-                        <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 shrink-0">
+                        <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] shrink-0">
                           کسورات فصل {row.season} (در صورت وجود — پیش‌فرض صفر):
                         </span>
                         <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-w-[260px]">
@@ -1440,7 +1728,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                             const errKey = rowErrKey(row.rowId, field.key);
                             return (
                               <div key={field.key} className="min-w-0">
-                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1">
                                   {field.label}
                                 </label>
                                 <FormattedNumberInput
@@ -1486,15 +1774,19 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
       deductionsExceedDebt: false,
     };
 
+    const visiblePrimaryFields = isPerformanceAssessmentDoc
+      ? primaryFields.filter((f) => f.key !== 'taxPenaltiesRials')
+      : primaryFields;
+
     return (
-      <div className="space-y-3">
+      <div className="space-y-5">
         {isLegacySimpleDoc ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="min-w-0">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
                 مبلغ برگه ({documentType}) (ریال){' '}
                 {documentType !== 'دعوت‌نامه ارائه مدارک' && (
-                  <span className="text-rose-600">*</span>
+                  <span className="text-rose-600 aizome:text-rose-400">*</span>
                 )}
               </label>
               <FormattedNumberInput
@@ -1515,16 +1807,16 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           </div>
         ) : (
           <>
-            {/* Config-Driven Primary Financial Fields */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
-              {primaryFields.map((field) => {
+            {/* Config-Driven Primary Financial Fields (clean 3-column grid) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
+              {visiblePrimaryFields.map((field) => {
                 const errKey = rowErrKey(row.rowId, field.key);
                 return (
                   <div key={field.key} className="min-w-0">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 leading-snug">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5 truncate">
                       {field.label}{' '}
                       {field.required && (
-                        <span className="text-rose-600">*</span>
+                        <span className="text-rose-600 aizome:text-rose-400">*</span>
                       )}
                     </label>
                     <FormattedNumberInput
@@ -1550,110 +1842,368 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
               })}
             </div>
 
-            {/* Collapsible Deductions Accordion + Read-Only Debt Result */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-              <div className="lg:col-span-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateRow(row.rowId, (r) => ({
-                      ...r,
-                      deductionsOpen: !r.deductionsOpen,
-                    }))
-                  }
-                  aria-expanded={row.deductionsOpen}
-                  className="w-full px-3 py-2 flex items-center justify-between gap-2 text-right hover:bg-slate-100/70 dark:hover:bg-slate-900/60 transition-colors"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+            {/* Separated Statutory Penalties for مالیات بر عملکرد (Articles 190, 192, 193, 272) — flat hairline layout */}
+            {isPerformanceAssessmentDoc && (() => {
+              const assessedTaxVal =
+                parseGroupedNumber(row.fieldInputs.assessedTaxRials) ?? 0;
+              const syncTotal = (next: {
+                p190?: string;
+                p192?: string;
+                p193Bal?: string;
+                p193Kind?: Article193BooksPenaltyKind;
+                p193Books?: string;
+                p272?: string;
+              }) => {
+                const kind = next.p193Kind ?? pen193BooksKind;
+                const total = sumPenaltyBreakdown({
+                  article190Rials: parseGroupedNumber(next.p190 ?? pen190Input),
+                  article192Rials: parseGroupedNumber(next.p192 ?? pen192Input),
+                  article193BalanceSheetRials: parseGroupedNumber(
+                    next.p193Bal ?? pen193BalanceInput,
+                  ),
+                  article193BooksKind: kind,
+                  article193BooksRials:
+                    kind === 'none'
+                      ? 0
+                      : parseGroupedNumber(next.p193Books ?? pen193BooksInput),
+                  article272AuditRials: parseGroupedNumber(
+                    next.p272 ?? pen272Input,
+                  ),
+                });
+                updateRow(row.rowId, (r) => ({
+                  ...r,
+                  fieldInputs: {
+                    ...r.fieldInputs,
+                    taxPenaltiesRials: String(total),
+                  },
+                }));
+                clearFieldError(rowErrKey(row.rowId, 'taxPenaltiesRials'));
+              };
+
+              const currentSum = sumPenaltyBreakdown({
+                article190Rials: parseGroupedNumber(pen190Input),
+                article192Rials: parseGroupedNumber(pen192Input),
+                article193BalanceSheetRials:
+                  parseGroupedNumber(pen193BalanceInput),
+                article193BooksKind: pen193BooksKind,
+                article193BooksRials:
+                  pen193BooksKind === 'none'
+                    ? 0
+                    : parseGroupedNumber(pen193BooksInput),
+                article272AuditRials: parseGroupedNumber(pen272Input),
+              });
+              const hasLegacyLumpPenalty =
+                Boolean(
+                  initialCase &&
+                    (initialCase.taxPenaltiesRials ?? 0) > 0 &&
+                    !hasPenaltyBreakdownValues(initialCase.penaltyBreakdown),
+                ) && currentSum === 0;
+              const booksRate = getArticle193BooksRate(pen193BooksKind);
+
+              return (
+                <div className="pt-4 border-t border-slate-200/80 dark:border-[#2F6BFF]/20 aizome:border-[#DCDFE0]/15 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+                      <h4 className="text-xs font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                        تفکیک جرائم قانونی (مواد ۱۹۰، ۱۹۲، ۱۹۳ و ۲۷۲)
+                      </h4>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60">
+                        اختیاری · جمع در پنل مالی محاسبه می‌شود
+                      </span>
+                    </div>
+                    {renderFieldError(rowErrKey(row.rowId, 'taxPenaltiesRials'))}
+                  </div>
+
+                  {hasLegacyLumpPenalty && (
+                    <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 rounded-lg px-3 py-1.5">
+                      مبلغ جرائم قبلی پرونده به‌صورت یکجا{' '}
+                      <strong className="font-mono-num">
+                        {formatRials(initialCase!.taxPenaltiesRials!)}
+                      </strong>{' '}
+                      است؛ تا پیش از پر کردن اقلام زیر، همان مبلغ حفظ می‌شود.
+                    </p>
+                  )}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 items-start">
+                    {/* 1. Article 190 */}
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90">
+                          ماده ۱۹۰ (تأخیر پرداخت)
+                        </label>
+                        <span className="text-[11px] text-amber-700 dark:text-amber-300 aizome:text-[#FF7A40]">
+                          ۲.۵٪ ماهانه
+                        </span>
+                      </div>
+                      <FormattedNumberInput
+                        compact
+                        value={pen190Input}
+                        disabled={!isEditing}
+                        onChange={(val) => {
+                          setPen190Input(val);
+                          syncTotal({p190: val});
+                        }}
+                        ariaLabel="جریمه ماده ۱۹۰"
+                      />
+                    </div>
+
+                    {/* 2. Article 192 */}
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90">
+                          ماده ۱۹۲ (اظهارنامه / کتمان درآمد)
+                        </label>
+                        <span className="text-[11px] text-rose-700 dark:text-rose-300">
+                          {fiscalYear && fiscalYear <= 1394 ? '۴۰٪' : '۳۰٪ / ۱۰٪'} غیرقابل بخشودگی
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 min-w-0">
+                          <FormattedNumberInput
+                            compact
+                            value={pen192Input}
+                            disabled={!isEditing}
+                            onChange={(val) => {
+                              setPen192Input(val);
+                              syncTotal({p192: val});
+                            }}
+                            ariaLabel="جریمه ماده ۱۹۲"
+                          />
+                        </div>
+                        {isEditing && assessedTaxVal > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const rate = fiscalYear && fiscalYear <= 1394 ? 40 : 30;
+                              const v = String(
+                                computeFlatPercentOfTax(assessedTaxVal, rate),
+                              );
+                              setPen192Input(v);
+                              syncTotal({p192: v});
+                            }}
+                            className="shrink-0 h-9 rounded-lg border border-rose-300/80 dark:border-rose-700/70 bg-rose-50/70 dark:bg-rose-950/40 px-2.5 text-[11px] font-bold text-rose-800 dark:text-rose-200 hover:bg-rose-100/80 dark:hover:bg-rose-950/70 whitespace-nowrap"
+                          >
+                            {fiscalYear && fiscalYear <= 1394 ? '۴۰٪' : '۳۰٪'} مالیات
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* 3a. Article 193 - Balance Sheet */}
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90">
+                          ماده ۱۹۳ — عدم تسلیم ترازنامه و سود و زیان
+                        </label>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                          ۲۰٪ مقطوع
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 min-w-0">
+                          <FormattedNumberInput
+                            compact
+                            value={pen193BalanceInput}
+                            disabled={!isEditing}
+                            onChange={(val) => {
+                              setPen193BalanceInput(val);
+                              syncTotal({p193Bal: val});
+                            }}
+                            ariaLabel="جریمه ترازنامه ماده ۱۹۳"
+                          />
+                        </div>
+                        {isEditing && assessedTaxVal > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const v = String(
+                                computeFlatPercentOfTax(assessedTaxVal, 20),
+                              );
+                              setPen193BalanceInput(v);
+                              syncTotal({p193Bal: v});
+                            }}
+                            className="shrink-0 h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 px-2.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 whitespace-nowrap"
+                          >
+                            ۲۰٪ مالیات
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* 3b. Article 193 - Legal Books */}
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90">
+                          ماده ۱۹۳ — جریمه دفاتر قانونی
+                        </label>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                          ۲۰٪ یا ۱۰٪
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <select
+                          disabled={!isEditing}
+                          value={pen193BooksKind}
+                          onChange={(e) => {
+                            const nextKind = e.target
+                              .value as Article193BooksPenaltyKind;
+                            setPen193BooksKind(nextKind);
+                            const nextBooksVal =
+                              nextKind === 'none' ? '' : pen193BooksInput;
+                            if (nextKind === 'none') setPen193BooksInput('');
+                            syncTotal({
+                              p193Kind: nextKind,
+                              p193Books: nextBooksVal,
+                            });
+                          }}
+                          className={`h-9 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-2.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14] disabled:bg-slate-100 dark:disabled:bg-slate-900 ${
+                            pen193BooksKind === 'none' ? 'w-full' : 'w-[148px] shrink-0'
+                          }`}
+                          aria-label="نوع جریمه دفاتر ماده ۱۹۳"
+                        >
+                          <option value="none">بدون جریمه دفاتر</option>
+                          <option value="not_provided_20">عدم ارائه (۲۰٪)</option>
+                          <option value="rejected_10">رد دفاتر (۱۰٪)</option>
+                        </select>
+                        {pen193BooksKind !== 'none' && (
+                          <>
+                            <div className="flex-1 min-w-0">
+                              <FormattedNumberInput
+                                compact
+                                value={pen193BooksInput}
+                                disabled={!isEditing}
+                                onChange={(val) => {
+                                  setPen193BooksInput(val);
+                                  syncTotal({p193Books: val});
+                                }}
+                                ariaLabel="جریمه دفاتر ماده ۱۹۳"
+                              />
+                            </div>
+                            {isEditing && assessedTaxVal > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const v = String(
+                                    computeFlatPercentOfTax(
+                                      assessedTaxVal,
+                                      booksRate,
+                                    ),
+                                  );
+                                  setPen193BooksInput(v);
+                                  syncTotal({p193Books: v});
+                                }}
+                                className="shrink-0 h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 px-2.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 whitespace-nowrap"
+                              >
+                                {toPersianDigits(booksRate)}٪
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* 4. Article 272 - Audit Report */}
+                    <div className="min-w-0 md:col-span-2 lg:col-span-1 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90">
+                          ماده ۲۷۲ (عدم ارائه گزارش حسابرسی)
+                        </label>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                          ۲۰٪ مقطوع
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 min-w-0">
+                          <FormattedNumberInput
+                            compact
+                            value={pen272Input}
+                            disabled={!isEditing}
+                            onChange={(val) => {
+                              setPen272Input(val);
+                              syncTotal({p272: val});
+                            }}
+                            ariaLabel="جریمه ماده ۲۷۲"
+                          />
+                        </div>
+                        {isEditing && assessedTaxVal > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const v = String(
+                                computeFlatPercentOfTax(assessedTaxVal, 20),
+                              );
+                              setPen272Input(v);
+                              syncTotal({p272: v});
+                            }}
+                            className="shrink-0 h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 px-2.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 whitespace-nowrap"
+                          >
+                            ۲۰٪ مالیات
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Deductions (flat 3-column grid, hairline separator) */}
+            {deductionFields.length > 0 && (
+              <div className="pt-4 border-t border-slate-200/80 dark:border-[#2F6BFF]/20 aizome:border-[#DCDFE0]/15 space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <h4 className="text-xs font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
                       کسورات (در صورت وجود)
-                    </span>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    </h4>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60">
                       اختیاری · پیش‌فرض صفر
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 tabular-nums">
-                      جمع: {formatRials(debtCalculation.totalDeductions)}
-                    </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-slate-500 transition-transform ${
-                        row.deductionsOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </div>
-                </button>
-
-                {row.deductionsOpen && (
-                  <div className="px-3 pb-3 pt-2 border-t border-slate-200/70 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                    {deductionFields.map((field) => {
-                      const errKey = rowErrKey(row.rowId, field.key);
-                      return (
-                        <div key={field.key} className="min-w-0">
-                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                            {field.label}
-                          </label>
-                          <FormattedNumberInput
-                            compact
-                            value={row.fieldInputs[field.key]}
-                            onChange={(val) => {
-                              updateRow(row.rowId, (r) => ({
-                                ...r,
-                                fieldInputs: {
-                                  ...r.fieldInputs,
-                                  [field.key]: val === '' ? '0' : val,
-                                },
-                              }));
-                              clearFieldError(errKey);
-                            }}
-                            disabled={!isEditing}
-                            ariaLabel={field.label}
-                          />
-                          {renderFieldError(errKey)}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              <div className="lg:col-span-4 rounded-xl border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 bg-[#EDE0C6]/75 dark:bg-[#111B3D] px-3 py-2 space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-extrabold text-[#1E3B2F] dark:text-[#90AEFF]">
-                    بدهی مالیاتی (محاسبه خودکار)
+                  <span className="text-xs font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 tabular-nums">
+                    جمع: {formatRials(debtCalculation.totalDeductions)}
                   </span>
-                  <Lock
-                    className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-[#90AEFF] shrink-0"
-                    aria-hidden="true"
-                  />
                 </div>
 
-                <div className="rounded-lg bg-[#FAF4E6] dark:bg-[#090A10] border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/35 px-3 py-1.5 flex items-center justify-between gap-2">
-                  <span className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tabular-nums">
-                    {formatRials(debtCalculation.finalDebt)}
-                  </span>
-                  {debtCalculation.deductionsExceedDebt && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-400 shrink-0">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <span>کسورات بیشتر از بدهی است</span>
-                    </span>
-                  )}
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
+                  {deductionFields.map((field) => {
+                    const errKey = rowErrKey(row.rowId, field.key);
+                    return (
+                      <div key={field.key} className="min-w-0">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5 truncate">
+                          {field.label}
+                        </label>
+                        <FormattedNumberInput
+                          compact
+                          value={row.fieldInputs[field.key]}
+                          onChange={(val) => {
+                            updateRow(row.rowId, (r) => ({
+                              ...r,
+                              fieldInputs: {
+                                ...r.fieldInputs,
+                                [field.key]: val === '' ? '0' : val,
+                              },
+                            }));
+                            clearFieldError(errKey);
+                          }}
+                          disabled={!isEditing}
+                          ariaLabel={field.label}
+                        />
+                        {renderFieldError(errKey)}
+                      </div>
+                    );
+                  })}
                 </div>
-
-                <p className="text-[10px] text-teal-900/80 dark:text-teal-400">
-                  فرمول: {activeConfig?.formulaDescription}
-                </p>
               </div>
-            </div>
+            )}
           </>
         )}
 
-        {/* Optional Notes & File Attachment */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 items-stretch">
+        {/* Notes & Attachment (balanced 2-column row) */}
+        <div className="pt-4 border-t border-slate-200/80 dark:border-[#2F6BFF]/20 aizome:border-[#DCDFE0]/15 grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
           <div className="flex flex-col min-w-0">
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
               توضیحات{' '}
-              <span className="text-[11px] font-normal text-slate-400">
+              <span className="text-[11px] font-normal text-slate-400 aizome:text-[#DCDFE0]/55">
                 (اختیاری)
               </span>
             </label>
@@ -1665,29 +2215,29 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 updateRow(row.rowId, (r) => ({...r, notes: e.target.value}))
               }
               placeholder="نام ممیز، شماره کلاسه یا توضیحات تکمیلی..."
-              className="w-full flex-1 min-h-[54px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:bg-slate-100 dark:disabled:bg-slate-900 resize-none"
+              className="w-full flex-1 min-h-[56px] rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14] disabled:bg-slate-100 dark:disabled:bg-slate-900 aizome:disabled:bg-[#16203B] resize-none"
             />
           </div>
 
           <div className="flex flex-col min-w-0">
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
               تصویر یا فایل برگه{' '}
-              <span className="text-[11px] font-normal text-slate-400">
+              <span className="text-[11px] font-normal text-slate-400 aizome:text-[#DCDFE0]/55">
                 (اختیاری)
               </span>
             </label>
 
             {row.selectedFile || row.existingAttachment ? (
-              <div className="flex-1 min-h-[54px] flex items-center justify-between gap-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 px-3 py-1.5">
+              <div className="flex-1 min-h-[56px] flex items-center justify-between gap-2 rounded-xl border border-teal-200 dark:border-teal-800 aizome:border-[#DCDFE0]/25 bg-teal-50/50 dark:bg-teal-950/25 aizome:bg-[#16203B] px-3 py-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <Paperclip className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
+                  <Paperclip className="w-4 h-4 text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] shrink-0" />
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                    <p className="text-xs font-semibold text-slate-900 dark:text-white aizome:text-[#DCDFE0] truncate">
                       {row.selectedFile
                         ? row.selectedFile.name
                         : row.existingAttachment?.fileName}
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-num">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 font-mono-num">
                       {toPersianDigits(
                         (
                           (row.selectedFile?.size ??
@@ -1708,7 +2258,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                         onClick={() =>
                           onPreviewAttachment(row.existingAttachment!)
                         }
-                        className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-900 border border-teal-200 dark:border-teal-800 px-2.5 py-1 text-[11px] font-semibold text-teal-700 dark:text-teal-400 hover:bg-teal-50"
+                        className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-900 aizome:bg-[#222F55] border border-teal-200 dark:border-teal-800 aizome:border-[#DCDFE0]/25 px-2.5 py-1 text-[11px] font-semibold text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] hover:bg-teal-50 aizome:hover:bg-[#273661]"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>مشاهده</span>
@@ -1724,7 +2274,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                           existingAttachment: undefined,
                         }))
                       }
-                      className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-950/40"
+                      className="p-1.5 rounded-lg text-rose-600 aizome:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/40 aizome:hover:bg-rose-950/40"
                       aria-label="حذف فایل پیوست"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1734,21 +2284,21 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
               </div>
             ) : (
               <label
-                className={`flex-1 min-h-[54px] flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 px-3 py-1.5 transition-colors ${
+                className={`flex-1 min-h-[56px] flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/30 bg-slate-50/70 dark:bg-slate-950/50 aizome:bg-[#151E3A] px-3 py-2 transition-colors ${
                   isEditing
-                    ? 'cursor-pointer hover:border-teal-600'
+                    ? 'cursor-pointer hover:border-teal-600 aizome:hover:border-[#FF5B14]'
                     : 'opacity-70 cursor-not-allowed'
                 }`}
               >
-                <Upload className="w-4 h-4 text-slate-400 shrink-0" />
+                <Upload className="w-4 h-4 text-slate-400 aizome:text-[#DCDFE0]/60 shrink-0" />
                 <div className="text-right">
-                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]">
                     {isEditing
                       ? 'انتخاب تصویر یا PDF (اختیاری)'
                       : 'فایلی ضمیمه نشده'}
                   </p>
                   {isEditing && (
-                    <p className="text-[10px] text-slate-500">
+                    <p className="text-[10px] text-slate-500 aizome:text-[#DCDFE0]/60">
                       حداکثر ۱۵ مگابایت
                     </p>
                   )}
@@ -1772,30 +2322,30 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   return (
     <div
       dir="rtl"
-      className="fixed inset-0 z-50 w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] flex flex-col overflow-hidden"
+      className="fixed inset-0 z-[55] w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] flex flex-col overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label={initialCase ? 'مدیریت پرونده مالیاتی' : 'ثبت پرونده مالیاتی جدید'}
     >
       {/* Header */}
-      <header className="shrink-0 bg-[#FAF4E6] dark:bg-[#0E1630] border-b border-slate-200 dark:border-[#2F6BFF]/35 px-3 sm:px-5 h-11 flex items-center justify-between gap-3">
+      <header className="shrink-0 bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#16203B] border-b border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 px-3 sm:px-5 h-11 flex items-center justify-between gap-3">
         <div className="w-full flex items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-[#1E3B2F] dark:bg-[#2F6BFF]/25 border border-[#1E3B2F] dark:border-[#2F6BFF]/45 flex items-center justify-center shrink-0">
-              <FileText className="w-3.5 h-3.5 text-[#F4EAD5] dark:text-[#90AEFF]" />
+            <div className="w-7 h-7 rounded-lg bg-[#1E3B2F] dark:bg-[#2F6BFF]/25 aizome:bg-[#222F55] border border-[#1E3B2F] dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 flex items-center justify-center shrink-0">
+              <FileText className="w-3.5 h-3.5 text-[#F4EAD5] dark:text-[#90AEFF] aizome:text-[#FF7A40]" />
             </div>
             <div className="flex flex-wrap items-baseline gap-x-2 min-w-0">
-              <h2 className="text-xs sm:text-sm font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] truncate">
+              <h2 className="text-xs sm:text-sm font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] truncate">
                 {initialCase
                   ? 'مشاهده و ویرایش پرونده مالیاتی'
                   : 'ثبت پرونده مالیاتی جدید'}
               </h2>
-              <span className="hidden sm:inline text-slate-300 dark:text-slate-700">
+              <span className="hidden sm:inline text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/25">
                 |
               </span>
-              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 truncate">
                 {businessName} ·{' '}
-                <span className="font-semibold text-teal-700 dark:text-teal-400">
+                <span className="font-semibold text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40]">
                   {initialCase
                     ? isEditing
                       ? 'در حال ویرایش'
@@ -1809,7 +2359,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 h-8 shrink-0"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#222F55] px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] h-8 shrink-0"
             aria-label="بستن صفحه ثبت پرونده"
           >
             <X className="w-3.5 h-3.5" />
@@ -1826,1072 +2376,1400 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         noValidate
         className="flex-1 overflow-y-auto overflow-x-hidden"
       >
-        <div
-          className={`w-full px-3 sm:px-5 py-2.5 space-y-2.5 ${
-            !isEditing ? 'opacity-95' : ''
-          }`}
-        >
-          {/* Independent Case Rule Hint */}
-          {!initialCase && (
-            <div className="rounded-xl border border-slate-200 dark:border-[#2F6BFF]/35 bg-[#FAF4E6]/90 dark:bg-[#0E1630] px-3 py-1.5 flex items-center gap-2 text-[11px] text-[#1E3B2F]/85 dark:text-slate-300">
-              <Info className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-[#90AEFF] shrink-0" />
-              <span>
-                هر برگ تشخیص یا برگ مطالبه به عنوان یک پروندهٔ مستقل ثبت می‌شود؛ مراحل بعدی (اعتراض، توافق، هیأت و برگ قطعی) در ادامه روی همین پرونده ثبت خواهند شد.
-              </span>
-            </div>
-          )}
+        {(() => {
+          const singleRow = rows[0];
+          const singleDebt = singleRow
+            ? (rowDebtMap[singleRow.rowId] ?? {
+                grossLiability: 0,
+                totalDeductions: 0,
+                rawDebt: 0,
+                finalDebt: 0,
+                deductionsExceedDebt: false,
+              })
+            : {
+                grossLiability: 0,
+                totalDeductions: 0,
+                rawDebt: 0,
+                finalDebt: 0,
+                deductionsExceedDebt: false,
+              };
+          const singleDue = singleRow
+            ? computeDueDate(singleRow.notificationDate, objectionDays) ||
+              (initialCase ? initialCase.dueDate : '')
+            : '';
+          const totalSeasonalGross = rows.reduce(
+            (acc, r) => acc + (rowDebtMap[r.rowId]?.grossLiability ?? 0),
+            0,
+          );
+          const totalSeasonalDeductions = rows.reduce(
+            (acc, r) => acc + (rowDebtMap[r.rowId]?.totalDeductions ?? 0),
+            0,
+          );
+          const totalSeasonalDebt = rows.reduce(
+            (acc, r) => acc + (rowDebtMap[r.rowId]?.finalDebt ?? 0),
+            0,
+          );
+          const p190Val = parseGroupedNumber(pen190Input) ?? 0;
+          const p192Val = parseGroupedNumber(pen192Input) ?? 0;
+          const p193BalVal = parseGroupedNumber(pen193BalanceInput) ?? 0;
+          const p193BooksVal =
+            pen193BooksKind === 'none'
+              ? 0
+              : (parseGroupedNumber(pen193BooksInput) ?? 0);
+          const p193SumVal = p193BalVal + p193BooksVal;
+          const p272Val = parseGroupedNumber(pen272Input) ?? 0;
+          const breakdownTotalVal = p190Val + p192Val + p193SumVal + p272Val;
+          const displayedPenaltyTotal = isPerformanceAssessmentDoc
+            ? breakdownTotalVal ||
+              (singleRow
+                ? (parseGroupedNumber(singleRow.fieldInputs.taxPenaltiesRials) ??
+                  0)
+                : 0)
+            : singleRow
+              ? (parseGroupedNumber(singleRow.fieldInputs.taxPenaltiesRials) ?? 0)
+              : 0;
+          const principalOnlyVal =
+            singleRow && isPerformanceAssessmentDoc
+              ? (parseGroupedNumber(singleRow.fieldInputs.assessedTaxRials) ?? 0)
+              : singleDebt.grossLiability;
 
-          {/* Preserved Previous Assessment Snapshot */}
-          {previousAssessment && (
-            <div className="rounded-xl border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 bg-[#EDE0C6] dark:bg-[#111B3D] px-3 py-1.5 space-y-1">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <History className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-[#90AEFF] shrink-0" />
-                  <h3 className="text-[11px] font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE]">
-                    ارقام حفظ‌شده برگه قبلی (شماره:{' '}
-                    {previousAssessment.documentNumber
-                      ? toPersianDigits(previousAssessment.documentNumber)
-                      : '—'}
-                    {' · '}صدور: {toPersianDigits(previousAssessment.issueDate)})
-                  </h3>
-                </div>
-                {isEditing && !initialCase && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const firstRow = rows[0];
-                      if (!firstRow) return;
-                      updateRow(firstRow.rowId, (r) => ({
-                        ...r,
-                        fieldInputs: {
-                          ...r.fieldInputs,
-                          taxableIncomeRials:
-                            previousAssessment.taxableIncomeRials !== undefined
-                              ? String(previousAssessment.taxableIncomeRials)
-                              : r.fieldInputs.taxableIncomeRials,
-                          article105IncentiveRials:
-                            previousAssessment.article105IncentiveRials !==
-                            undefined
-                              ? String(
-                                  previousAssessment.article105IncentiveRials,
-                                )
-                              : r.fieldInputs.article105IncentiveRials,
-                          assessedTaxRials:
-                            previousAssessment.assessedTaxRials !== undefined
-                              ? String(previousAssessment.assessedTaxRials)
-                              : r.fieldInputs.assessedTaxRials,
-                          taxPenaltiesRials:
-                            previousAssessment.taxPenaltiesRials !== undefined
-                              ? String(previousAssessment.taxPenaltiesRials)
-                              : r.fieldInputs.taxPenaltiesRials,
-                          taxExemptionRials:
-                            previousAssessment.taxExemptionRials !== undefined
-                              ? String(previousAssessment.taxExemptionRials)
-                              : r.fieldInputs.taxExemptionRials,
-                          paidTaxRials:
-                            previousAssessment.paidTaxRials !== undefined
-                              ? String(previousAssessment.paidTaxRials)
-                              : r.fieldInputs.paidTaxRials,
-                          goodComplianceRewardRials:
-                            previousAssessment.goodComplianceRewardRials !==
-                            undefined
-                              ? String(
-                                  previousAssessment.goodComplianceRewardRials,
-                                )
-                              : r.fieldInputs.goodComplianceRewardRials,
-                        },
-                      }));
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100/60"
-                  >
-                    <Copy className="w-3 h-3" />
-                    <span>کپی ارقام قبلی</span>
-                  </button>
-                )}
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-[10px]">
-                <div>
-                  <span className="text-slate-500">بدهی قبلی: </span>
-                  <span className="font-bold text-amber-800 dark:text-amber-300 tabular-nums">
-                    {formatRials(
-                      previousAssessment.taxDebtRials ??
-                        previousAssessment.amountRials,
-                    )}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Tax-Type Switch Confirmation Prompt */}
-          {pendingTaxTypeSwitch && (
-            <div className="rounded-xl border border-[#1E3B2F]/35 bg-[#EDE0C6] dark:border-[#2F6BFF]/55 dark:bg-[#111B3D] px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-2 text-xs text-[#1E3B2F] dark:text-[#F6F4EE]">
-                <AlertTriangle className="w-4 h-4 text-[#1E3B2F] dark:text-[#FF9240] shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold">
-                    تغییر نوع مالیات به «{pendingTaxTypeSwitch}»
-                  </p>
-                  <p className="text-[11px] mt-0.5 text-[#1E3B2F]/80 dark:text-[#90AEFF]">
-                    {rows.length > 1
-                      ? 'نوع مالیات جدید سالانه است؛ سطرهای فصلی اضافی و انتخاب فصل پاک می‌شوند و اطلاعات سطر اول بدون تغییر حفظ می‌گردد. ادامه می‌دهید؟'
-                      : 'فیلد «فصل» در نوع مالیات جدید وجود ندارد و مقدار انتخاب‌شدهٔ آن پاک می‌شود؛ سایر فیلدهای مشترک بدون تغییر حفظ می‌شوند. ادامه می‌دهید؟'}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => applyTaxTypeSwitch(pendingTaxTypeSwitch)}
-                  className="rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] px-3 py-1.5 text-xs font-bold shadow-sm"
-                >
-                  تأیید و تغییر نوع
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPendingTaxTypeSwitch(null)}
-                  className="rounded-lg border border-slate-300 dark:border-[#2F6BFF]/40 bg-[#FAF4E6] dark:bg-[#090A10] px-3 py-1.5 text-xs font-semibold text-[#1E3B2F] dark:text-[#F6F4EE]"
-                >
-                  انصراف
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* ==================== SECTION 1: مشخصات برگه ==================== */}
-          <section className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 p-3 sm:p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-[#2F6BFF]/25">
-              <div className="flex items-center gap-2">
-                <FolderOpen className="w-4 h-4 text-[#1E3B2F] dark:text-[#2F6BFF] shrink-0" />
-                <h3 className="text-xs sm:text-sm font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE]">
-                  بخش ۱: مشخصات برگه
-                </h3>
-              </div>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                فیلدهای ستاره‌دار (<span className="text-rose-600">*</span>) اجباری هستند
-              </span>
-            </div>
-
-            {/* Row 1: ۱) سال مالی | ۲) نوع مالیات | ۳) نوع برگه (خودکار و قفل) | ۴) نوع ابلاغ */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
-              {/* 1) Fiscal Year */}
-              <div
-                className={`min-w-0 ${!isEditing ? 'pointer-events-none opacity-80' : ''}`}
-              >
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  ۱) سال مالی <span className="text-rose-600">*</span>
-                </label>
-                <FiscalYearCombobox
-                  compact
-                  value={fiscalYear}
-                  placeholder="انتخاب سال مالی..."
-                  onChange={(yr) => {
-                    setFiscalYear(yr);
-                    clearFieldError('fiscalYear');
-                  }}
-                />
-                {renderFieldError('fiscalYear')}
-              </div>
-
-              {/* 2) Tax Type */}
-              <div className="min-w-0">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  ۲) نوع مالیات <span className="text-rose-600">*</span>
-                </label>
-                <select
-                  disabled={!isEditing}
-                  value={taxType}
-                  onChange={(e) => handleTaxTypeSelect(e.target.value)}
-                  className={`w-full rounded-xl border bg-white dark:bg-slate-950 px-3 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:bg-slate-100 dark:disabled:bg-slate-900 min-h-[36px] ${
-                    fieldErrors.taxType
-                      ? 'border-rose-500'
-                      : 'border-slate-300 dark:border-slate-700'
-                  }`}
-                >
-                  <option value="">انتخاب نوع مالیات...</option>
-                  {TAX_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-                {renderFieldError('taxType')}
-              </div>
-
-              {/* 3) Document Type (Auto-assigned & Locked by Tax Type; legacy preserved) */}
-              <div className="min-w-0">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  ۳) نوع برگه <span className="text-rose-600">*</span>
-                </label>
-                <div
-                  aria-label="نوع برگه خودکار و غیرقابل ویرایش"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900/90 px-3 py-1.5 min-h-[36px] flex items-center justify-between gap-2"
-                >
-                  <span
-                    className={`text-xs sm:text-sm font-semibold truncate ${
-                      documentType
-                        ? 'text-slate-900 dark:text-white'
-                        : 'text-slate-400 dark:text-slate-500 font-normal'
-                    }`}
-                  >
-                    {documentType
-                      ? !isSeasonalTax && rows[0]?.isSupplementary
-                        ? `${documentType} متمم`
-                        : isSeasonalTax &&
-                            rows.length > 0 &&
-                            rows.every((r) => r.isSupplementary)
-                          ? `${documentType} متمم`
-                          : documentType
-                      : 'تعیین خودکار پس از انتخاب نوع مالیات'}
-                  </span>
-                  <Lock
-                    className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0"
-                    aria-hidden="true"
-                  />
-                </div>
-                {!isSeasonalTax &&
-                  !isLegacySimpleDoc &&
-                  documentType &&
-                  rows[0] &&
-                  !initialCase?.parentCaseId && (
-                    <label className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        disabled={!isEditing}
-                        checked={rows[0].isSupplementary}
-                        onChange={(e) => {
-                          const checked = e.target.checked;
-                          updateRow(rows[0].rowId, (r) => ({
-                            ...r,
-                            isSupplementary: checked,
-                          }));
-                          clearFieldError(
-                            rowErrKey(rows[0].rowId, 'uniqueness'),
-                          );
-                        }}
-                        className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
-                      />
-                      <span>ثبت به‌عنوان برگ متمم</span>
-                    </label>
-                  )}
-                {isLegacyNonRegistrationDoc && (
-                  <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
-                    نوع برگهٔ پروندهٔ قدیمی حفظ شده است.
-                  </p>
-                )}
-              </div>
-
-              {/* 4) Notification Type (Moved to Row 1) */}
-              <div className="min-w-0">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  ۴) نوع ابلاغ <span className="text-rose-600">*</span>
-                </label>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {NOTIFICATION_TYPES.map((nt) => {
-                    const active = notificationType === nt;
-                    return (
+          return (
+            <div
+              className={`w-full px-3 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start ${
+                !isEditing ? 'opacity-95' : ''
+              }`}
+            >
+              {/* ==================== MAIN FORM COLUMN ==================== */}
+              <div className="lg:col-span-8 xl:col-span-9 min-w-0 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200/80 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/15 divide-y divide-slate-200/80 dark:divide-[#2F6BFF]/20 aizome:divide-[#DCDFE0]/15">
+                {/* Preserved Previous Assessment Snapshot */}
+                {previousAssessment && (
+                  <div className="px-4 sm:px-6 py-3 bg-[#EDE0C6]/70 dark:bg-[#111B3D] aizome:bg-[#273661] rounded-t-2xl flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                      <History className="w-4 h-4 text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] shrink-0" />
+                      <span className="font-bold">
+                        ارقام برگه قبلی (شماره:{' '}
+                        {previousAssessment.documentNumber
+                          ? toPersianDigits(previousAssessment.documentNumber)
+                          : '—'}
+                        {' · '}صدور: {toPersianDigits(previousAssessment.issueDate)})
+                      </span>
+                      <span className="font-mono-num text-amber-800 dark:text-amber-300 aizome:text-[#FF7A40] font-bold">
+                        {formatRials(
+                          previousAssessment.taxDebtRials ??
+                            previousAssessment.amountRials,
+                        )}
+                      </span>
+                    </div>
+                    {isEditing && !initialCase && (
                       <button
-                        key={nt}
                         type="button"
-                        disabled={!isEditing}
                         onClick={() => {
-                          setNotificationType(nt);
-                          clearFieldError('notificationType');
+                          const firstRow = rows[0];
+                          if (!firstRow) return;
+                          updateRow(firstRow.rowId, (r) => ({
+                            ...r,
+                            fieldInputs: {
+                              ...r.fieldInputs,
+                              taxableIncomeRials:
+                                previousAssessment.taxableIncomeRials !==
+                                undefined
+                                  ? String(previousAssessment.taxableIncomeRials)
+                                  : r.fieldInputs.taxableIncomeRials,
+                              article105IncentiveRials:
+                                previousAssessment.article105IncentiveRials !==
+                                undefined
+                                  ? String(
+                                      previousAssessment.article105IncentiveRials,
+                                    )
+                                  : r.fieldInputs.article105IncentiveRials,
+                              assessedTaxRials:
+                                previousAssessment.assessedTaxRials !== undefined
+                                  ? String(previousAssessment.assessedTaxRials)
+                                  : r.fieldInputs.assessedTaxRials,
+                              taxPenaltiesRials:
+                                previousAssessment.taxPenaltiesRials !==
+                                undefined
+                                  ? String(previousAssessment.taxPenaltiesRials)
+                                  : r.fieldInputs.taxPenaltiesRials,
+                              taxExemptionRials:
+                                previousAssessment.taxExemptionRials !==
+                                undefined
+                                  ? String(previousAssessment.taxExemptionRials)
+                                  : r.fieldInputs.taxExemptionRials,
+                              paidTaxRials:
+                                previousAssessment.paidTaxRials !== undefined
+                                  ? String(previousAssessment.paidTaxRials)
+                                  : r.fieldInputs.paidTaxRials,
+                              goodComplianceRewardRials:
+                                previousAssessment.goodComplianceRewardRials !==
+                                undefined
+                                  ? String(
+                                      previousAssessment.goodComplianceRewardRials,
+                                    )
+                                  : r.fieldInputs.goodComplianceRewardRials,
+                            },
+                          }));
                         }}
-                        className={`rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors min-h-[36px] ${
-                          active
-                            ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white'
-                            : fieldErrors.notificationType
-                              ? 'border-rose-400 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300'
-                              : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:border-slate-400'
-                        } disabled:opacity-75`}
+                        className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-900 aizome:bg-[#16203B] border border-amber-300 dark:border-amber-700 aizome:border-[#FF5B14]/45 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:text-amber-300 aizome:text-[#FF7A40] hover:bg-amber-50 aizome:hover:bg-[#1C2747]"
                       >
-                        ابلاغ {nt}
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>کپی ارقام قبلی</span>
                       </button>
-                    );
-                  })}
-                </div>
-                {renderFieldError('notificationType')}
-                {notificationType === 'قانونی' && (
-                  <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                    <span>آثار ابلاغ قانونی بر مهلت و قطعیت را بررسی کنید</span>
-                  </p>
+                    )}
+                  </div>
                 )}
-              </div>
-            </div>
 
-            {/* Row 2 Header & Items */}
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
-              {isSeasonalTax && !initialCase && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
-                    <span>سطرهای فصلی برگه</span>
-                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      ({toPersianDigits(rows.length)} سطر فصلی)
+                {/* Tax-Type Switch Confirmation Prompt */}
+                {pendingTaxTypeSwitch && (
+                  <div className="px-4 sm:px-6 py-3 bg-[#EDE0C6] dark:bg-[#111B3D] aizome:bg-[#273661] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-2 text-xs text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                      <AlertTriangle className="w-4 h-4 text-[#1E3B2F] dark:text-[#FF9240] aizome:text-[#FF7A40] shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-bold">
+                          تغییر نوع مالیات به «{pendingTaxTypeSwitch}»
+                        </p>
+                        <p className="text-[11px] mt-0.5 text-[#1E3B2F]/80 dark:text-[#90AEFF] aizome:text-[#DCDFE0]/80">
+                          {rows.length > 1
+                            ? 'نوع مالیات جدید سالانه است؛ سطرهای فصلی اضافی و انتخاب فصل پاک می‌شوند و اطلاعات سطر اول بدون تغییر حفظ می‌گردد. ادامه می‌دهید؟'
+                            : 'فیلد «فصل» در نوع مالیات جدید وجود ندارد و مقدار انتخاب‌شدهٔ آن پاک می‌شود؛ سایر فیلدهای مشترک بدون تغییر حفظ می‌شوند. ادامه می‌دهید؟'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => applyTaxTypeSwitch(pendingTaxTypeSwitch)}
+                        className="rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] px-3 py-1.5 text-xs font-bold shadow-sm"
+                      >
+                        تأیید و تغییر نوع
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingTaxTypeSwitch(null)}
+                        className="rounded-lg border border-slate-300 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/25 bg-[#FAF4E6] dark:bg-[#090A10] aizome:bg-[#16203B] px-3 py-1.5 text-xs font-semibold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]"
+                      >
+                        انصراف
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* ==================== SECTION 1: مشخصات پرونده ==================== */}
+                <section className="p-4 sm:p-6 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <FolderOpen className="w-4 h-4 text-[#1E3B2F] dark:text-[#2F6BFF] aizome:text-[#FF7A40] shrink-0" />
+                      <h3 className="text-sm font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                        مشخصات پرونده
+                      </h3>
+                    </div>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60">
+                      فیلدهای ستاره‌دار (<span className="text-rose-600 aizome:text-rose-400">*</span>) الزامی هستند
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    disabled={!isEditing || rows.length >= TAX_SEASONS.length * 2}
-                    onClick={handleAddSeasonalRow}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-teal-600 dark:border-teal-500 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-950/70 disabled:opacity-45 disabled:cursor-not-allowed px-3 py-1 text-xs font-semibold text-teal-800 dark:text-teal-300 transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>افزودن سطر فصل</span>
-                  </button>
-                </div>
-              )}
 
-              {/* Shared Desktop Column Labels for seasonal layout */}
-              {isSeasonalTax && (
-                <div className="hidden lg:grid lg:grid-cols-12 gap-2.5 px-2.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                  <div className="lg:col-span-2">
-                    فصل <span className="text-rose-600">*</span>
-                  </div>
-                  <div className="lg:col-span-3">
-                    شماره برگه <span className="text-rose-600">*</span>
-                  </div>
-                  <div className="lg:col-span-2">
-                    تاریخ صدور <span className="text-rose-600">*</span>
-                  </div>
-                  <div className="lg:col-span-2">
-                    تاریخ ابلاغ <span className="text-rose-600">*</span>
-                  </div>
-                  <div className="lg:col-span-2">
-                    مهلت اعتراض ({toPersianDigits(objectionDays)} روزه)
-                  </div>
-                  <div className="lg:col-span-1 text-center">عملیات</div>
-                </div>
-              )}
-
-              {/* Row 2 Items */}
-              <div className="space-y-2">
-                {rows.map((row, idx) => {
-                  const rowDue =
-                    computeDueDate(row.notificationDate, objectionDays) ||
-                    (initialCase && idx === 0 ? initialCase.dueDate : '');
-                  const isDupDoc = getRowDuplicateDocWarning(row);
-                  const seasonErrKey = rowErrKey(row.rowId, 'season');
-                  const docNumErrKey = rowErrKey(row.rowId, 'documentNumber');
-                  const issueErrKey = rowErrKey(row.rowId, 'issueDate');
-                  const notifErrKey = rowErrKey(row.rowId, 'notificationDate');
-                  const showPerRowLabels = !isSeasonalTax;
-                  const rowLocked = Boolean(lockedRowIds[row.rowId]);
-                  const rowActivelyEditing = isEditing && !rowLocked;
-
-                  return (
+                  {/* Row A: سال مالی | نوع مالیات (با نمایش نوع برگه زیر آن) | نوع ابلاغ (کشویی با پیش‌فرض قانونی) */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                    {/* 1) Fiscal Year */}
                     <div
-                      key={row.rowId}
-                      className={
-                        isSeasonalTax
-                          ? 'rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-2.5'
-                          : ''
-                      }
+                      className={`min-w-0 ${!isEditing ? 'pointer-events-none opacity-80' : ''}`}
                     >
-                      <div
-                        className={`grid grid-cols-1 md:grid-cols-2 ${
-                          isSeasonalTax ? 'lg:grid-cols-12' : 'lg:grid-cols-4'
-                        } gap-2.5 items-start`}
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                        سال مالی <span className="text-rose-600 aizome:text-rose-400">*</span>
+                      </label>
+                      <FiscalYearCombobox
+                        compact
+                        value={fiscalYear}
+                        placeholder="انتخاب سال مالی..."
+                        onChange={(yr) => {
+                          setFiscalYear(yr);
+                          clearFieldError('fiscalYear');
+                          if (!deadlineManuallyEdited) {
+                            setDeclarationDeadlineDate(
+                              getDefaultDeclarationDeadline(
+                                yr,
+                                businessEntityType,
+                              ),
+                            );
+                          }
+                        }}
+                      />
+                      {renderFieldError('fiscalYear')}
+                    </div>
+
+                    {/* 2) Tax Type (with Document Type shown right beneath it) */}
+                    <div className="min-w-0">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                        نوع مالیات <span className="text-rose-600 aizome:text-rose-400">*</span>
+                      </label>
+                      <select
+                        disabled={!isEditing}
+                        value={taxType}
+                        onChange={(e) => handleTaxTypeSelect(e.target.value)}
+                        className={`w-full h-9 rounded-xl border bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3 text-xs sm:text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14] disabled:bg-slate-100 dark:disabled:bg-slate-900 aizome:disabled:bg-[#16203B] ${
+                          fieldErrors.taxType
+                            ? 'border-rose-500'
+                            : 'border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25'
+                        }`}
                       >
-                        {/* Season Dropdown Column (ONLY when seasonal tax type is active) */}
-                        {isSeasonalTax && (
-                          <div className="min-w-0 lg:col-span-2">
-                            <label
-                              className={`${showPerRowLabels ? 'block' : 'block lg:hidden'} text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1`}
-                            >
-                              فصل{' '}
-                              {!initialCase && rows.length > 1
-                                ? `(سطر ${toPersianDigits(idx + 1)})`
-                                : ''}{' '}
-                              <span className="text-rose-600">*</span>
-                            </label>
-                            <select
-                              disabled={!rowActivelyEditing}
-                              value={row.season}
-                              onChange={(e) => {
-                                const nextSeason = e.target.value as
-                                  | TaxSeason
-                                  | '';
-                                updateRow(row.rowId, (r) => ({
-                                  ...r,
-                                  season: nextSeason,
-                                }));
-                                clearFieldError(seasonErrKey);
-                              }}
-                              aria-label={`فصل سطر ${toPersianDigits(idx + 1)}`}
-                              className={`w-full rounded-xl border bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:bg-slate-100 dark:disabled:bg-slate-900 min-h-[36px] ${
-                                fieldErrors[seasonErrKey]
-                                  ? 'border-rose-500'
-                                  : 'border-slate-300 dark:border-slate-700'
-                              }`}
-                            >
-                              <option value="">انتخاب فصل...</option>
-                              {TAX_SEASONS.map((s) => {
-                                const usedByOther = rows.some(
-                                  (other) =>
-                                    other.rowId !== row.rowId &&
-                                    other.season === s &&
-                                    other.isSupplementary ===
-                                      row.isSupplementary,
-                                );
-                                return (
-                                  <option
-                                    key={s}
-                                    value={s}
-                                    disabled={usedByOther}
-                                  >
-                                    {usedByOther
-                                      ? `${s} (انتخاب‌شده)`
-                                      : s}
-                                  </option>
-                                );
-                              })}
-                            </select>
-                            {!initialCase?.parentCaseId && (
-                              <label className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                        <option value="">انتخاب نوع مالیات...</option>
+                        {TAX_TYPES.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                      {renderFieldError('taxType')}
+
+                      {documentType && (
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                          <span className="text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                            نوع برگه:{' '}
+                            <strong className="font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                              {!isSeasonalTax && rows[0]?.isSupplementary
+                                ? `${documentType} متمم`
+                                : isSeasonalTax &&
+                                    rows.length > 0 &&
+                                    rows.every((r) => r.isSupplementary)
+                                  ? `${documentType} متمم`
+                                  : documentType}
+                            </strong>
+                          </span>
+
+                          {!isSeasonalTax &&
+                            !isLegacySimpleDoc &&
+                            rows[0] &&
+                            !initialCase?.parentCaseId && (
+                              <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 cursor-pointer select-none">
                                 <input
                                   type="checkbox"
-                                  disabled={!rowActivelyEditing}
-                                  checked={row.isSupplementary}
+                                  disabled={!isEditing}
+                                  checked={rows[0].isSupplementary}
                                   onChange={(e) => {
                                     const checked = e.target.checked;
-                                    updateRow(row.rowId, (r) => ({
+                                    updateRow(rows[0].rowId, (r) => ({
                                       ...r,
                                       isSupplementary: checked,
                                     }));
                                     clearFieldError(
-                                      rowErrKey(row.rowId, 'uniqueness'),
+                                      rowErrKey(rows[0].rowId, 'uniqueness'),
                                     );
-                                    clearFieldError(seasonErrKey);
                                   }}
-                                  className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                                  className="rounded border-slate-300 aizome:border-[#DCDFE0]/35 aizome:bg-[#151E3A] text-teal-700 aizome:accent-[#FF5B14] focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
                                 />
                                 <span>برگ متمم</span>
                               </label>
                             )}
-                            {renderFieldError(seasonErrKey)}
-                          </div>
-                        )}
-
-                        {/* Document Number */}
-                        <div
-                          className={`min-w-0 ${isSeasonalTax ? 'lg:col-span-3' : ''}`}
-                        >
-                          <label
-                            className={`${showPerRowLabels ? 'block' : 'block lg:hidden'} text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1`}
-                          >
-                            شماره برگه <span className="text-rose-600">*</span>
-                          </label>
-                          <input
-                            type="text"
-                            dir="ltr"
-                            disabled={!rowActivelyEditing}
-                            value={row.documentNumber}
-                            onChange={(e) => {
-                              updateRow(row.rowId, (r) => ({
-                                ...r,
-                                documentNumber: e.target.value,
-                              }));
-                              clearFieldError(docNumErrKey);
-                            }}
-                            placeholder="1405-98241"
-                            className={`w-full rounded-xl border bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-white font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:bg-slate-100 dark:disabled:bg-slate-900 min-h-[36px] ${
-                              fieldErrors[docNumErrKey]
-                                ? 'border-rose-500'
-                                : isDupDoc
-                                  ? 'border-amber-500'
-                                  : 'border-slate-300 dark:border-slate-700'
-                            }`}
-                          />
-                          {renderFieldError(docNumErrKey)}
-                          {isDupDoc && (
-                            <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400">
-                              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                              <span>
-                                هشدار: این شماره برگه تکراری است (ذخیره همچنان مجاز است).
-                              </span>
-                            </p>
-                          )}
                         </div>
-
-                        {/* Issue Date */}
-                        <div
-                          className={`min-w-0 ${isSeasonalTax ? 'lg:col-span-2' : ''} ${!rowActivelyEditing ? 'pointer-events-none opacity-80' : ''}`}
-                        >
-                          <label
-                            className={`${showPerRowLabels ? 'block' : 'block lg:hidden'} text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1`}
-                          >
-                            تاریخ صدور <span className="text-rose-600">*</span>
-                          </label>
-                          <JalaliDatePicker
-                            compact
-                            value={row.issueDate}
-                            placeholder="تاریخ صدور..."
-                            onChange={(nextIssue) => {
-                              updateRow(row.rowId, (r) => ({
-                                ...r,
-                                issueDate: nextIssue,
-                              }));
-                              clearFieldError(issueErrKey);
-                              if (row.notificationDate) {
-                                const err = validateNotificationDateValue(
-                                  row.notificationDate,
-                                  nextIssue,
-                                );
-                                setFieldErrors((prev) => {
-                                  const next = {...prev};
-                                  if (err) next[notifErrKey] = err;
-                                  else delete next[notifErrKey];
-                                  return next;
-                                });
-                              }
-                            }}
-                            ariaLabel="انتخاب تاریخ صدور شمسی"
-                          />
-                          {renderFieldError(issueErrKey)}
-                        </div>
-
-                        {/* Notification Date */}
-                        <div
-                          className={`min-w-0 ${isSeasonalTax ? 'lg:col-span-2' : ''} ${!rowActivelyEditing ? 'pointer-events-none opacity-80' : ''}`}
-                        >
-                          <label
-                            className={`${showPerRowLabels ? 'block' : 'block lg:hidden'} text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1`}
-                          >
-                            تاریخ ابلاغ <span className="text-rose-600">*</span>
-                          </label>
-                          <JalaliDatePicker
-                            compact
-                            value={row.notificationDate}
-                            placeholder="تاریخ ابلاغ..."
-                            onChange={(nextNotif) => {
-                              updateRow(row.rowId, (r) => ({
-                                ...r,
-                                notificationDate: nextNotif,
-                              }));
-                              const err = validateNotificationDateValue(
-                                nextNotif,
-                                row.issueDate,
-                              );
-                              setFieldErrors((prev) => {
-                                const next = {...prev};
-                                if (err) next[notifErrKey] = err;
-                                else delete next[notifErrKey];
-                                return next;
-                              });
-                            }}
-                            ariaLabel="انتخاب تاریخ ابلاغ شمسی"
-                          />
-                          {renderFieldError(notifErrKey)}
-                        </div>
-
-                        {/* Read-only Calculated Objection Deadline */}
-                        <div
-                          className={`min-w-0 ${isSeasonalTax ? 'lg:col-span-2' : ''}`}
-                        >
-                          <label
-                            className={`${showPerRowLabels ? 'block' : 'block lg:hidden'} text-xs font-semibold text-teal-800 dark:text-teal-300 mb-1`}
-                          >
-                            مهلت اعتراض ({toPersianDigits(objectionDays)} روزه)
-                          </label>
-                          <div
-                            aria-label="مهلت اعتراض فقط خواندنی"
-                            className="w-full rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/35 px-2.5 py-1.5 min-h-[36px] flex items-center justify-between gap-2"
-                          >
-                            <span className="font-mono-num text-xs sm:text-sm font-extrabold text-teal-950 dark:text-teal-200 tabular-nums truncate">
-                              {rowDue
-                                ? toPersianDigits(rowDue)
-                                : 'پس از تاریخ ابلاغ'}
-                            </span>
-                            <Lock
-                              className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0"
-                              aria-hidden="true"
-                            />
-                          </div>
-                        </div>
-
-                        {/* Row-level Edit / Delete Controls for Seasonal Rows */}
-                        {isSeasonalTax && (
-                          <div className="min-w-0 lg:col-span-1 flex items-center justify-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleToggleRowEdit(row.rowId)}
-                              title={
-                                rowActivelyEditing
-                                  ? 'تأیید و قفل موقت سطر'
-                                  : 'ویرایش سطر'
-                              }
-                              aria-label={
-                                rowActivelyEditing
-                                  ? `تأیید سطر ${toPersianDigits(idx + 1)}`
-                                  : `ویرایش سطر ${toPersianDigits(idx + 1)}`
-                              }
-                              className={`inline-flex items-center justify-center rounded-xl border px-2 py-1.5 min-h-[36px] text-xs font-semibold transition-colors ${
-                                rowActivelyEditing
-                                  ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 hover:bg-teal-100'
-                                  : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-teal-600 hover:text-teal-700'
-                              }`}
-                            >
-                              {rowActivelyEditing ? (
-                                <Check className="w-3.5 h-3.5" />
-                              ) : (
-                                <Edit3 className="w-3.5 h-3.5" />
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={
-                                initialCase
-                                  ? Boolean(deleteBlockedReason) || !onDelete
-                                  : !isEditing
-                              }
-                              onClick={() =>
-                                handleDeleteOrResetSeasonalRow(row.rowId)
-                              }
-                              title={
-                                initialCase && deleteBlockedReason
-                                  ? deleteBlockedReason
-                                  : !initialCase && rows.length === 1
-                                    ? 'پاک کردن سطر'
-                                    : 'حذف سطر'
-                              }
-                              aria-label={`حذف سطر ${toPersianDigits(idx + 1)}`}
-                              className="inline-flex items-center justify-center rounded-xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900 px-2 py-1.5 min-h-[36px] text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Uniqueness & Supplementary Live Feedback Per Row */}
-                      {(() => {
-                        const uniq = getRowUniquenessState(row);
-                        const uniqErrKey = rowErrKey(row.rowId, 'uniqueness');
-                        if (!uniq && !fieldErrors[uniqErrKey]) return null;
-
-                        if (uniq?.kind === 'duplicate_primary') {
-                          return (
-                            <div
-                              data-field-error="true"
-                              className="mt-2 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800 dark:text-rose-200"
-                            >
-                              <div className="flex items-start gap-1.5">
-                                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                                <span>
-                                  برای سال مالی {toPersianDigits(fiscalYear!)} و «
-                                  {formatTaxTypeLabel(
-                                    taxType as TaxType,
-                                    isSeasonalTax
-                                      ? (row.season as TaxSeason)
-                                      : undefined,
-                                  )}
-                                  » قبلاً برگهٔ اصلی ثبت شده است (شماره{' '}
-                                  <span className="font-mono-num font-bold">
-                                    {uniq.primaryCase.documentNumber
-                                      ? toPersianDigits(
-                                          uniq.primaryCase.documentNumber,
-                                        )
-                                      : '—'}
-                                  </span>
-                                  ) و ثبت مجدد برگهٔ اصلی مجاز نیست.
-                                </span>
-                              </div>
-                              {isEditing && !initialCase?.parentCaseId && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    updateRow(row.rowId, (r) => ({
-                                      ...r,
-                                      isSupplementary: true,
-                                    }));
-                                    clearFieldError(uniqErrKey);
-                                  }}
-                                  className="rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] px-2.5 py-1 text-[11px] font-bold shrink-0"
-                                >
-                                  تبدیل به برگ متمم
-                                </button>
-                              )}
-                            </div>
-                          );
-                        }
-
-                        if (uniq?.kind === 'missing_primary') {
-                          return (
-                            <div
-                              data-field-error="true"
-                              className="mt-2 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800 dark:text-rose-200"
-                            >
-                              <div className="flex items-start gap-1.5">
-                                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                                <span>
-                                  برای ثبت برگ متمم، ابتدا باید برگهٔ اصلی همین
-                                  سال مالی{isSeasonalTax ? ' و فصل' : ''} ثبت شده
-                                  باشد.
-                                </span>
-                              </div>
-                              {isEditing && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    updateRow(row.rowId, (r) => ({
-                                      ...r,
-                                      isSupplementary: false,
-                                    }));
-                                    clearFieldError(uniqErrKey);
-                                  }}
-                                  className="rounded-lg border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300 shrink-0"
-                                >
-                                  تغییر به برگه اصلی
-                                </button>
-                              )}
-                            </div>
-                          );
-                        }
-
-                        if (uniq?.kind === 'linked_primary') {
-                          return (
-                            <div className="mt-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 px-3 py-1.5 flex items-center gap-1.5 text-[11px] font-medium text-teal-800 dark:text-teal-300">
-                              <Info className="w-3.5 h-3.5 shrink-0" />
-                              <span>
-                                این برگه به‌عنوان <strong>متمم</strong> به برگهٔ
-                                اصلی شماره{' '}
-                                <span className="font-mono-num font-bold">
-                                  {uniq.primaryCase.documentNumber
-                                    ? toPersianDigits(
-                                        uniq.primaryCase.documentNumber,
-                                      )
-                                    : '—'}
-                                </span>{' '}
-                                متصل می‌شود.
-                              </span>
-                            </div>
-                          );
-                        }
-
-                        return renderFieldError(uniqErrKey);
-                      })()}
+                      )}
+                      {isLegacyNonRegistrationDoc && (
+                        <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60">
+                          نوع برگهٔ پروندهٔ قدیمی حفظ شده است.
+                        </p>
+                      )}
                     </div>
-                  );
-                })}
-              </div>
 
-              {/* Feature 4: Optional "این پرونده قبلاً پیش رفته است" (start from a real-world stage) */}
-              {!initialCase && !isLegacySimpleDoc && (
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-                  <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={isAdvancedStart}
-                      onChange={(e) => setIsAdvancedStart(e.target.checked)}
-                      className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
-                    />
-                    <span>
-                      این پرونده قبلاً پیش رفته است (شروع مستقیم از مرحلهٔ فعلی
-                      پرونده)
-                    </span>
-                  </label>
+                    {/* 3) Notification Type Dropdown (default: قانونی) */}
+                    <div className="min-w-0">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                        نوع ابلاغ <span className="text-rose-600 aizome:text-rose-400">*</span>
+                      </label>
+                      <select
+                        disabled={!isEditing}
+                        value={notificationType}
+                        onChange={(e) => {
+                          setNotificationType(
+                            e.target.value as NotificationType | '',
+                          );
+                          clearFieldError('notificationType');
+                        }}
+                        className={`w-full h-9 rounded-xl border bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3 text-xs sm:text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14] disabled:bg-slate-100 dark:disabled:bg-slate-900 aizome:disabled:bg-[#16203B] ${
+                          fieldErrors.notificationType
+                            ? 'border-rose-500'
+                            : 'border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25'
+                        }`}
+                      >
+                        {NOTIFICATION_TYPES.map((nt) => (
+                          <option key={nt} value={nt}>
+                            ابلاغ {nt}
+                          </option>
+                        ))}
+                      </select>
+                      {renderFieldError('notificationType')}
+                      {notificationType === 'قانونی' && (
+                        <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400 aizome:text-amber-300">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>آثار ابلاغ قانونی بر مهلت و قطعیت بررسی شود</span>
+                        </p>
+                      )}
+                    </div>
+                  </div>
 
-                  {isAdvancedStart && (
-                    <div className="rounded-xl border border-teal-200 dark:border-teal-800/80 bg-teal-50/40 dark:bg-teal-950/20 p-3 space-y-3">
-                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                        اگر این برگه در واقعیت از مراحل اولیه گذشته است، مرحلهٔ
-                        فعلی آن را انتخاب کنید تا پرونده مستقیماً از همان نقطه در
-                        سامانه ادامه یابد:
-                      </p>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
-                        <div className="sm:col-span-2">
-                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                            مرحلهٔ فعلی پرونده{' '}
-                            <span className="text-rose-600">*</span>
+                  {/* Row B (Conditional): Declaration Filing Status Dropdown (Article 190 QMM) */}
+                  {isPerformanceAssessmentDoc && (
+                    <div className="pt-4 border-t border-slate-200/80 dark:border-[#2F6BFF]/20 aizome:border-[#DCDFE0]/15 space-y-2.5">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                        <div className="min-w-0">
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                            وضعیت تسلیم اظهارنامه عملکرد{' '}
+                            {!initialCase && (
+                              <span className="text-rose-600 aizome:text-rose-400">*</span>
+                            )}
                           </label>
                           <select
-                            value={advancedStage}
+                            disabled={!isEditing}
+                            value={declarationFilingStatus}
                             onChange={(e) => {
-                              const nextStage = e.target
-                                .value as WorkflowStageId;
-                              setAdvancedStage(nextStage);
-                              const meta = ADVANCED_STAGE_OPTIONS.find(
-                                (o) => o.stage === nextStage,
-                              );
-                              if (meta && parseJalaliString(advancedActionDate)) {
-                                const p = parseJalaliString(advancedActionDate)!;
-                                setAdvancedDueDate(
-                                  addDaysToJalali(
-                                    p.jy,
-                                    p.jm,
-                                    p.jd,
-                                    meta.defaultDueDays,
+                              const nextVal = e.target
+                                .value as DeclarationFilingStatus | '';
+                              setDeclarationFilingStatus(nextVal);
+                              clearFieldError('declarationFilingStatus');
+                              if (!declarationDeadlineDate && fiscalYear) {
+                                setDeclarationDeadlineDate(
+                                  getDefaultDeclarationDeadline(
+                                    fiscalYear,
+                                    businessEntityType,
                                   ),
                                 );
                               }
                             }}
-                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-white min-h-[36px]"
+                            className={`w-full h-9 rounded-xl border bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3 text-xs sm:text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14] disabled:bg-slate-100 dark:disabled:bg-slate-900 aizome:disabled:bg-[#16203B] ${
+                              fieldErrors.declarationFilingStatus
+                                ? 'border-rose-500'
+                                : 'border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25'
+                            }`}
                           >
-                            {ADVANCED_STAGE_OPTIONS.map((opt) => (
-                              <option key={opt.stage} value={opt.stage}>
+                            {DECLARATION_FILING_STATUS_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
                                 {opt.label}
                               </option>
                             ))}
                           </select>
+                          {renderFieldError('declarationFilingStatus')}
                         </div>
 
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                            تاریخ ثبت / ابلاغ مرحلهٔ فعلی{' '}
-                            <span className="text-rose-600">*</span>
-                          </label>
-                          <JalaliDatePicker
-                            compact
-                            value={advancedActionDate}
-                            placeholder="تاریخ مرحله..."
-                            onChange={(nextDate) => {
-                              setAdvancedActionDate(nextDate);
-                              clearFieldError('advancedActionDate');
-                              const p = parseJalaliString(nextDate);
-                              if (p && !selectedAdvancedMeta.needsInviteFields) {
-                                setAdvancedDueDate(
-                                  addDaysToJalali(
-                                    p.jy,
-                                    p.jm,
-                                    p.jd,
-                                    selectedAdvancedMeta.defaultDueDays,
-                                  ),
-                                );
-                                clearFieldError('advancedDueDate');
+                        {declarationFilingStatus && (
+                          <div className="min-w-0">
+                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5 truncate">
+                              مهلت قانونی تسلیم اظهارنامه{' '}
+                              <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60">
+                                ({businessEntityType === 'حقیقی' ? '۳۱ خرداد' : '۳۱ تیر'})
+                              </span>
+                            </label>
+                            <div
+                              className={
+                                !isEditing
+                                  ? 'pointer-events-none opacity-75'
+                                  : undefined
                               }
-                            }}
-                            ariaLabel="تاریخ ثبت یا ابلاغ مرحله فعلی"
-                          />
-                          {renderFieldError('advancedActionDate')}
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                            مهلت اقدام / سررسید فعلی{' '}
-                            <span className="text-rose-600">*</span>
-                          </label>
-                          <JalaliDatePicker
-                            compact
-                            value={advancedDueDate}
-                            placeholder="تاریخ مهلت فعلی..."
-                            onChange={(nextDue) => {
-                              setAdvancedDueDate(nextDue);
-                              clearFieldError('advancedDueDate');
-                            }}
-                            ariaLabel="تاریخ مهلت فعلی پرونده"
-                          />
-                          {renderFieldError('advancedDueDate')}
-                        </div>
-
-                        {selectedAdvancedMeta.needsRef && (
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                              {selectedAdvancedMeta.refLabel ||
-                                'شماره ابلاغ / رای'}{' '}
-                              <span className="text-rose-600">*</span>
-                            </label>
-                            <input
-                              type="text"
-                              dir="ltr"
-                              value={advancedRefNumber}
-                              onChange={(e) => {
-                                setAdvancedRefNumber(e.target.value);
-                                clearFieldError('advancedRefNumber');
-                              }}
-                              placeholder="شماره ابلاغیه..."
-                              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm font-mono-num text-left min-h-[36px]"
-                            />
-                            {renderFieldError('advancedRefNumber')}
-                          </div>
-                        )}
-
-                        {selectedAdvancedMeta.needsExpertFields && (
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                              نام کارشناس <span className="text-rose-600">*</span>
-                            </label>
-                            <input
-                              type="text"
-                              value={advancedExpertName}
-                              onChange={(e) => {
-                                setAdvancedExpertName(e.target.value);
-                                clearFieldError('advancedExpertName');
-                              }}
-                              placeholder="نام کارشناس..."
-                              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm min-h-[36px]"
-                            />
-                            {renderFieldError('advancedExpertName')}
-                          </div>
-                        )}
-
-                        {selectedAdvancedMeta.needsInviteFields && (
-                          <>
-                            <div>
-                              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                                تاریخ جلسه رسیدگی{' '}
-                                <span className="text-rose-600">*</span>
-                              </label>
+                            >
                               <JalaliDatePicker
-                                compact
-                                value={advancedHearingDate}
-                                placeholder="تاریخ جلسه..."
-                                onChange={(d) => {
-                                  setAdvancedHearingDate(d);
-                                  clearFieldError('advancedHearingDate');
-                                  if (parseJalaliString(d)) {
-                                    setAdvancedDueDate(d);
-                                    clearFieldError('advancedDueDate');
-                                  }
+                                value={declarationDeadlineDate}
+                                onChange={(val) => {
+                                  setDeadlineManuallyEdited(true);
+                                  setDeclarationDeadlineDate(val);
+                                  clearFieldError('declarationDeadlineDate');
                                 }}
-                                ariaLabel="تاریخ جلسه رسیدگی هیأت"
+                                placeholder="انتخاب تاریخ مهلت"
+                                compact
                               />
-                              {renderFieldError('advancedHearingDate')}
                             </div>
+                            {renderFieldError('declarationDeadlineDate')}
+                          </div>
+                        )}
+
+                        {declarationFilingStatus === 'timely' && (
+                          <div className="min-w-0">
+                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5 truncate">
+                              مالیات ابرازی اظهارنامه (ریال)
+                            </label>
+                            <FormattedNumberInput
+                              compact
+                              value={declaredTaxInput}
+                              disabled={!isEditing}
+                              onChange={(val) => setDeclaredTaxInput(val)}
+                              placeholder="اختیاری"
+                              ariaLabel="مبلغ مالیات ابرازی اظهارنامه"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {declarationFilingStatus && (
+                        <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                          <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400 aizome:text-[#FF7A40]" />
+                          <span>
+                            {
+                              DECLARATION_FILING_STATUS_OPTIONS.find(
+                                (o) => o.value === declarationFilingStatus,
+                              )?.hint
+                            }
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Row C: Document Number & Dates (related fields grouped together) */}
+                  <div className="pt-4 border-t border-slate-200/80 dark:border-[#2F6BFF]/20 aizome:border-[#DCDFE0]/15 space-y-3">
+                    {isSeasonalTax && !initialCase && (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200 aizome:text-[#DCDFE0]">
+                          <span>سطرهای فصلی برگه</span>
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                            ({toPersianDigits(rows.length)} سطر فصلی)
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={
+                            !isEditing || rows.length >= TAX_SEASONS.length * 2
+                          }
+                          onClick={handleAddSeasonalRow}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-teal-600 dark:border-teal-500 aizome:border-[#FF5B14]/60 bg-teal-50 dark:bg-teal-950/40 aizome:bg-[#16203B] hover:bg-teal-100 dark:hover:bg-teal-950/70 disabled:opacity-45 disabled:cursor-not-allowed px-3 py-1 text-xs font-semibold text-teal-800 dark:text-teal-300 aizome:text-[#FF7A40] transition-colors h-8"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>افزودن سطر فصل</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Shared Desktop Column Labels for seasonal layout */}
+                    {isSeasonalTax && (
+                      <div className="hidden lg:grid lg:grid-cols-12 gap-3 px-2.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                        <div className="lg:col-span-2">
+                          فصل <span className="text-rose-600 aizome:text-rose-400">*</span>
+                        </div>
+                        <div className="lg:col-span-3">
+                          شماره برگه <span className="text-rose-600 aizome:text-rose-400">*</span>
+                        </div>
+                        <div className="lg:col-span-2">
+                          تاریخ صدور <span className="text-rose-600 aizome:text-rose-400">*</span>
+                        </div>
+                        <div className="lg:col-span-2">
+                          تاریخ ابلاغ <span className="text-rose-600 aizome:text-rose-400">*</span>
+                        </div>
+                        <div className="lg:col-span-2">
+                          مهلت اعتراض ({toPersianDigits(objectionDays)} روزه)
+                        </div>
+                        <div className="lg:col-span-1 text-center">عملیات</div>
+                      </div>
+                    )}
+
+                    {/* Row Items */}
+                    <div className="space-y-3">
+                      {rows.map((row, idx) => {
+                        const rowDue =
+                          computeDueDate(row.notificationDate, objectionDays) ||
+                          (initialCase && idx === 0 ? initialCase.dueDate : '');
+                        const isDupDoc = getRowDuplicateDocWarning(row);
+                        const seasonErrKey = rowErrKey(row.rowId, 'season');
+                        const docNumErrKey = rowErrKey(
+                          row.rowId,
+                          'documentNumber',
+                        );
+                        const issueErrKey = rowErrKey(row.rowId, 'issueDate');
+                        const notifErrKey = rowErrKey(
+                          row.rowId,
+                          'notificationDate',
+                        );
+                        const showPerRowLabels = !isSeasonalTax;
+                        const rowLocked = Boolean(lockedRowIds[row.rowId]);
+                        const rowActivelyEditing = isEditing && !rowLocked;
+
+                        return (
+                          <div
+                            key={row.rowId}
+                            className={
+                              isSeasonalTax
+                                ? 'rounded-xl bg-[#F4EAD5]/55 dark:bg-[#090A10]/45 aizome:bg-[#16203B] p-3'
+                                : ''
+                            }
+                          >
+                            <div
+                              className={`grid grid-cols-1 md:grid-cols-3 ${
+                                isSeasonalTax ? 'lg:grid-cols-12' : ''
+                              } gap-4 items-start`}
+                            >
+                              {/* Season Dropdown (ONLY when seasonal tax type is active) */}
+                              {isSeasonalTax && (
+                                <div className="min-w-0 lg:col-span-2">
+                                  <label
+                                    className={`${showPerRowLabels ? 'block' : 'block lg:hidden'} text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5`}
+                                  >
+                                    فصل{' '}
+                                    {!initialCase && rows.length > 1
+                                      ? `(سطر ${toPersianDigits(idx + 1)})`
+                                      : ''}{' '}
+                                    <span className="text-rose-600 aizome:text-rose-400">*</span>
+                                  </label>
+                                  <select
+                                    disabled={!rowActivelyEditing}
+                                    value={row.season}
+                                    onChange={(e) => {
+                                      const nextSeason = e.target.value as
+                                        | TaxSeason
+                                        | '';
+                                      updateRow(row.rowId, (r) => ({
+                                        ...r,
+                                        season: nextSeason,
+                                      }));
+                                      clearFieldError(seasonErrKey);
+                                    }}
+                                    aria-label={`فصل سطر ${toPersianDigits(idx + 1)}`}
+                                    className={`w-full h-9 rounded-xl border bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-2.5 text-xs sm:text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14] disabled:bg-slate-100 dark:disabled:bg-slate-900 ${
+                                      fieldErrors[seasonErrKey]
+                                        ? 'border-rose-500'
+                                        : 'border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25'
+                                    }`}
+                                  >
+                                    <option value="">انتخاب فصل...</option>
+                                    {TAX_SEASONS.map((s) => {
+                                      const usedByOther = rows.some(
+                                        (other) =>
+                                          other.rowId !== row.rowId &&
+                                          other.season === s &&
+                                          other.isSupplementary ===
+                                            row.isSupplementary,
+                                      );
+                                      return (
+                                        <option
+                                          key={s}
+                                          value={s}
+                                          disabled={usedByOther}
+                                        >
+                                          {usedByOther
+                                            ? `${s} (انتخاب‌شده)`
+                                            : s}
+                                        </option>
+                                      );
+                                    })}
+                                  </select>
+                                  {!initialCase?.parentCaseId && (
+                                    <label className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 cursor-pointer select-none">
+                                      <input
+                                        type="checkbox"
+                                        disabled={!rowActivelyEditing}
+                                        checked={row.isSupplementary}
+                                        onChange={(e) => {
+                                          const checked = e.target.checked;
+                                          updateRow(row.rowId, (r) => ({
+                                            ...r,
+                                            isSupplementary: checked,
+                                          }));
+                                          clearFieldError(
+                                            rowErrKey(row.rowId, 'uniqueness'),
+                                          );
+                                          clearFieldError(seasonErrKey);
+                                        }}
+                                        className="rounded border-slate-300 aizome:border-[#DCDFE0]/35 aizome:bg-[#151E3A] text-teal-700 aizome:accent-[#FF5B14]"
+                                      />
+                                      <span>برگ متمم</span>
+                                    </label>
+                                  )}
+                                  {renderFieldError(seasonErrKey)}
+                                </div>
+                              )}
+
+                              {/* Document Number */}
+                              <div
+                                className={`min-w-0 ${isSeasonalTax ? 'lg:col-span-3' : ''}`}
+                              >
+                                <label
+                                  className={`${showPerRowLabels ? 'block' : 'block lg:hidden'} text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5`}
+                                >
+                                  شماره برگه <span className="text-rose-600 aizome:text-rose-400">*</span>
+                                </label>
+                                <input
+                                  type="text"
+                                  dir="ltr"
+                                  disabled={!rowActivelyEditing}
+                                  value={row.documentNumber}
+                                  onChange={(e) => {
+                                    updateRow(row.rowId, (r) => ({
+                                      ...r,
+                                      documentNumber: e.target.value,
+                                    }));
+                                    clearFieldError(docNumErrKey);
+                                  }}
+                                  placeholder="1405-98241"
+                                  className={`w-full h-9 rounded-xl border bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3 text-xs sm:text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14] disabled:bg-slate-100 dark:disabled:bg-slate-900 ${
+                                    fieldErrors[docNumErrKey]
+                                      ? 'border-rose-500'
+                                      : isDupDoc
+                                        ? 'border-amber-500'
+                                        : 'border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25'
+                                  }`}
+                                />
+                                {renderFieldError(docNumErrKey)}
+                                {isDupDoc && (
+                                  <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400 aizome:text-amber-300">
+                                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                    <span>شماره برگه تکراری است (ذخیره مجاز است).</span>
+                                  </p>
+                                )}
+                              </div>
+
+                              {/* Issue Date */}
+                              <div
+                                className={`min-w-0 ${isSeasonalTax ? 'lg:col-span-2' : ''} ${!rowActivelyEditing ? 'pointer-events-none opacity-80' : ''}`}
+                              >
+                                <label
+                                  className={`${showPerRowLabels ? 'block' : 'block lg:hidden'} text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5`}
+                                >
+                                  تاریخ صدور <span className="text-rose-600 aizome:text-rose-400">*</span>
+                                </label>
+                                <JalaliDatePicker
+                                  compact
+                                  value={row.issueDate}
+                                  placeholder="تاریخ صدور..."
+                                  onChange={(nextIssue) => {
+                                    updateRow(row.rowId, (r) => ({
+                                      ...r,
+                                      issueDate: nextIssue,
+                                    }));
+                                    clearFieldError(issueErrKey);
+                                    if (row.notificationDate) {
+                                      const err = validateNotificationDateValue(
+                                        row.notificationDate,
+                                        nextIssue,
+                                      );
+                                      setFieldErrors((prev) => {
+                                        const next = {...prev};
+                                        if (err) next[notifErrKey] = err;
+                                        else delete next[notifErrKey];
+                                        return next;
+                                      });
+                                    }
+                                  }}
+                                  ariaLabel="انتخاب تاریخ صدور شمسی"
+                                />
+                                {renderFieldError(issueErrKey)}
+                              </div>
+
+                              {/* Notification Date */}
+                              <div
+                                className={`min-w-0 ${isSeasonalTax ? 'lg:col-span-2' : ''} ${!rowActivelyEditing ? 'pointer-events-none opacity-80' : ''}`}
+                              >
+                                <label
+                                  className={`${showPerRowLabels ? 'block' : 'block lg:hidden'} text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5`}
+                                >
+                                  تاریخ ابلاغ <span className="text-rose-600 aizome:text-rose-400">*</span>
+                                </label>
+                                <JalaliDatePicker
+                                  compact
+                                  value={row.notificationDate}
+                                  placeholder="تاریخ ابلاغ..."
+                                  onChange={(nextNotif) => {
+                                    updateRow(row.rowId, (r) => ({
+                                      ...r,
+                                      notificationDate: nextNotif,
+                                    }));
+                                    const err = validateNotificationDateValue(
+                                      nextNotif,
+                                      row.issueDate,
+                                    );
+                                    setFieldErrors((prev) => {
+                                      const next = {...prev};
+                                      if (err) next[notifErrKey] = err;
+                                      else delete next[notifErrKey];
+                                      return next;
+                                    });
+                                  }}
+                                  ariaLabel="انتخاب تاریخ ابلاغ شمسی"
+                                />
+                                {renderFieldError(notifErrKey)}
+                                {!isSeasonalTax && rowDue && (
+                                  <p className="mt-1 text-[11px] font-medium text-teal-800 dark:text-teal-300 aizome:text-[#FF7A40] font-mono-num">
+                                    مهلت اعتراض ({toPersianDigits(objectionDays)} روزه): {toPersianDigits(rowDue)}
+                                  </p>
+                                )}
+                              </div>
+
+                              {/* Read-only Calculated Objection Deadline (seasonal table column) */}
+                              {isSeasonalTax && (
+                                <div className="min-w-0 lg:col-span-2">
+                                  <label className="block lg:hidden text-xs font-semibold text-teal-800 dark:text-teal-300 aizome:text-[#FF7A40] mb-1.5">
+                                    مهلت اعتراض ({toPersianDigits(objectionDays)} روزه)
+                                  </label>
+                                  <div
+                                    aria-label="مهلت اعتراض فقط خواندنی"
+                                    className="w-full h-9 rounded-xl bg-teal-50/70 dark:bg-teal-950/35 aizome:bg-[#273661] px-2.5 flex items-center justify-between gap-2"
+                                  >
+                                    <span className="font-mono-num text-xs font-bold text-teal-950 dark:text-teal-200 aizome:text-[#DCDFE0] tabular-nums truncate">
+                                      {rowDue
+                                        ? toPersianDigits(rowDue)
+                                        : '—'}
+                                    </span>
+                                    <Lock
+                                      className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 aizome:text-[#FF7A40] shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Row-level Edit / Delete Controls for Seasonal Rows */}
+                              {isSeasonalTax && (
+                                <div className="min-w-0 lg:col-span-1 flex items-center justify-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleRowEdit(row.rowId)}
+                                    title={
+                                      rowActivelyEditing
+                                        ? 'تأیید و قفل موقت سطر'
+                                        : 'ویرایش سطر'
+                                    }
+                                    aria-label={
+                                      rowActivelyEditing
+                                        ? `تأیید سطر ${toPersianDigits(idx + 1)}`
+                                        : `ویرایش سطر ${toPersianDigits(idx + 1)}`
+                                    }
+                                    className={`inline-flex items-center justify-center rounded-xl border px-2 h-9 text-xs font-semibold transition-colors ${
+                                      rowActivelyEditing
+                                        ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 aizome:border-[#FF5B14] aizome:bg-[#273661] aizome:text-[#FF7A40]'
+                                        : 'border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-900 aizome:bg-[#151E3A] text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]'
+                                    }`}
+                                  >
+                                    {rowActivelyEditing ? (
+                                      <Check className="w-3.5 h-3.5" />
+                                    ) : (
+                                      <Edit3 className="w-3.5 h-3.5" />
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      initialCase
+                                        ? Boolean(deleteBlockedReason) ||
+                                          !onDelete
+                                        : !isEditing
+                                    }
+                                    onClick={() =>
+                                      handleDeleteOrResetSeasonalRow(row.rowId)
+                                    }
+                                    aria-label={`حذف سطر ${toPersianDigits(idx + 1)}`}
+                                    className="inline-flex items-center justify-center rounded-xl border border-rose-200 dark:border-rose-900/60 aizome:border-rose-500/40 bg-white dark:bg-slate-900 aizome:bg-[#151E3A] px-2 h-9 text-xs font-semibold text-rose-600 aizome:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Uniqueness & Supplementary Live Feedback Per Row */}
+                            {(() => {
+                              const uniq = getRowUniquenessState(row);
+                              const uniqErrKey = rowErrKey(
+                                row.rowId,
+                                'uniqueness',
+                              );
+                              if (!uniq && !fieldErrors[uniqErrKey]) return null;
+
+                              if (uniq?.kind === 'duplicate_primary') {
+                                return (
+                                  <div
+                                    data-field-error="true"
+                                    className="mt-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 aizome:bg-rose-950/40 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800 dark:text-rose-200"
+                                  >
+                                    <div className="flex items-start gap-1.5">
+                                      <AlertCircle className="w-4 h-4 text-rose-600 aizome:text-rose-400 shrink-0 mt-0.5" />
+                                      <span>
+                                        برای سال مالی{' '}
+                                        {toPersianDigits(fiscalYear!)} و «
+                                        {formatTaxTypeLabel(
+                                          taxType as TaxType,
+                                          isSeasonalTax
+                                            ? (row.season as TaxSeason)
+                                            : undefined,
+                                        )}
+                                        » قبلاً برگهٔ اصلی ثبت شده است (شماره{' '}
+                                        <span className="font-mono-num font-bold">
+                                          {uniq.primaryCase.documentNumber
+                                            ? toPersianDigits(
+                                                uniq.primaryCase.documentNumber,
+                                              )
+                                            : '—'}
+                                        </span>
+                                        ).
+                                      </span>
+                                    </div>
+                                    {isEditing && !initialCase?.parentCaseId && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          updateRow(row.rowId, (r) => ({
+                                            ...r,
+                                            isSupplementary: true,
+                                          }));
+                                          clearFieldError(uniqErrKey);
+                                        }}
+                                        className="rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:text-[#12192E] px-2.5 py-1 text-[11px] font-bold shrink-0"
+                                      >
+                                        تبدیل به برگ متمم
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              }
+
+                              if (uniq?.kind === 'missing_primary') {
+                                return (
+                                  <div
+                                    data-field-error="true"
+                                    className="mt-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 aizome:bg-rose-950/40 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800 dark:text-rose-200"
+                                  >
+                                    <div className="flex items-start gap-1.5">
+                                      <AlertCircle className="w-4 h-4 text-rose-600 aizome:text-rose-400 shrink-0 mt-0.5" />
+                                      <span>
+                                        برای ثبت برگ متمم، ابتدا باید برگهٔ اصلی
+                                        همین سال مالی
+                                        {isSeasonalTax ? ' و فصل' : ''} ثبت شده
+                                        باشد.
+                                      </span>
+                                    </div>
+                                    {isEditing && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          updateRow(row.rowId, (r) => ({
+                                            ...r,
+                                            isSupplementary: false,
+                                          }));
+                                          clearFieldError(uniqErrKey);
+                                        }}
+                                        className="rounded-lg border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900 aizome:bg-[#16203B] px-2.5 py-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300 shrink-0"
+                                      >
+                                        تغییر به برگه اصلی
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              }
+
+                              if (uniq?.kind === 'linked_primary') {
+                                return (
+                                  <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-teal-800 dark:text-teal-300 aizome:text-[#DCDFE0]">
+                                    <Info className="w-3.5 h-3.5 aizome:text-[#FF7A40] shrink-0" />
+                                    <span>
+                                      این برگه به‌عنوان <strong>متمم</strong> به
+                                      برگهٔ اصلی شماره{' '}
+                                      <span className="font-mono-num font-bold">
+                                        {uniq.primaryCase.documentNumber
+                                          ? toPersianDigits(
+                                              uniq.primaryCase.documentNumber,
+                                            )
+                                          : '—'}
+                                      </span>{' '}
+                                      متصل می‌شود.
+                                    </span>
+                                  </p>
+                                );
+                              }
+
+                              return renderFieldError(uniqErrKey);
+                            })()}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
+
+                {/* ==================== SECTION 2: ارقام و پیوست (Conditional) ==================== */}
+                {!isSection2Visible ? (
+                  <section className="px-4 sm:px-6 py-8 text-center space-y-1">
+                    <p className="text-xs sm:text-sm font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                      بخش ارقام و پیوست پس از تکمیل مشخصات دوره نمایش داده می‌شود
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                      لطفاً ابتدا «سال مالی»، «نوع مالیات»
+                      {isSeasonalTax ? ' و «فصل»' : ''} را انتخاب نمایید.
+                    </p>
+                  </section>
+                ) : (
+                  <section className="p-4 sm:p-6 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Calculator className="w-4 h-4 text-[#1E3B2F] dark:text-[#2F6BFF] aizome:text-[#FF7A40] shrink-0" />
+                        <h3 className="text-sm font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                          ارقام مالی و پیوست
+                        </h3>
+                      </div>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60">
+                        مبالغ به ریال
+                      </span>
+                    </div>
+
+                    {renderFieldError('form')}
+
+                    {isSeasonalTax && !isLegacySimpleDoc
+                      ? renderSeasonalTableSection()
+                      : renderSingleRowFinancialSection(rows[0])}
+                  </section>
+                )}
+
+                {/* ==================== SECTION 3 (Optional): پس از برگ تشخیص / مطالبه ==================== */}
+                {isSection2Visible && !initialCase && !isLegacySimpleDoc && (
+                  <section className="p-4 sm:p-6 space-y-4">
+                    <label className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={isAdvancedStart}
+                        onChange={(e) => setIsAdvancedStart(e.target.checked)}
+                        className="rounded border-slate-300 aizome:border-[#DCDFE0]/35 aizome:bg-[#151E3A] text-teal-700 aizome:accent-[#FF5B14] focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                      />
+                      <span>
+                        این پرونده قبلاً از مرحلهٔ برگ تشخیص / مطالبه جلوتر رفته است (اختیاری)
+                      </span>
+                    </label>
+
+                    {isAdvancedStart && (
+                      <div className="space-y-4 pt-1">
+                        <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/75">
+                          مشخصات و ارقام برگ اولیه حفظ می‌شود و پرونده در مسیر رویدادمحور جدید از مرحلهٔ انتخاب‌شده ادامه می‌یابد.
+                        </p>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
+                          <div className="md:col-span-2 xl:col-span-1">
+                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                              مرحلهٔ فعلی پرونده{' '}
+                              <span className="text-rose-600 aizome:text-rose-400">*</span>
+                            </label>
+                            <select
+                              value={advancedStage}
+                              onChange={(e) => {
+                                const nextStage = e.target
+                                  .value as WorkflowStageId;
+                                setAdvancedStage(nextStage);
+                                const meta = ADVANCED_STAGE_OPTIONS.find(
+                                  (o) => o.stage === nextStage,
+                                );
+                                if (meta && parseJalaliString(advancedActionDate)) {
+                                  const p = parseJalaliString(advancedActionDate)!;
+                                  setAdvancedDueDate(
+                                    addDaysToJalali(
+                                      p.jy,
+                                      p.jm,
+                                      p.jd,
+                                      meta.defaultDueDays,
+                                    ),
+                                  );
+                                }
+                              }}
+                              className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3 text-xs sm:text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                            >
+                              {ADVANCED_STAGE_OPTIONS.map((opt) => (
+                                <option key={opt.stage} value={opt.stage}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                              تاریخ ثبت / ابلاغ مرحلهٔ فعلی{' '}
+                              <span className="text-rose-600 aizome:text-rose-400">*</span>
+                            </label>
+                            <JalaliDatePicker
+                              compact
+                              value={advancedActionDate}
+                              placeholder="تاریخ مرحله..."
+                              onChange={(nextDate) => {
+                                setAdvancedActionDate(nextDate);
+                                clearFieldError('advancedActionDate');
+                                const p = parseJalaliString(nextDate);
+                                if (p && !selectedAdvancedMeta.needsInviteFields) {
+                                  setAdvancedDueDate(
+                                    addDaysToJalali(
+                                      p.jy,
+                                      p.jm,
+                                      p.jd,
+                                      selectedAdvancedMeta.defaultDueDays,
+                                    ),
+                                  );
+                                  clearFieldError('advancedDueDate');
+                                }
+                              }}
+                              ariaLabel="تاریخ ثبت یا ابلاغ مرحله فعلی"
+                            />
+                            {renderFieldError('advancedActionDate')}
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                              مهلت اقدام / سررسید فعلی{' '}
+                              <span className="text-rose-600 aizome:text-rose-400">*</span>
+                            </label>
+                            <JalaliDatePicker
+                              compact
+                              value={advancedDueDate}
+                              placeholder="تاریخ مهلت فعلی..."
+                              onChange={(nextDue) => {
+                                setAdvancedDueDate(nextDue);
+                                clearFieldError('advancedDueDate');
+                              }}
+                              ariaLabel="تاریخ مهلت فعلی پرونده"
+                            />
+                            {renderFieldError('advancedDueDate')}
+                          </div>
+
+                          {selectedAdvancedMeta.needsRef && (
                             <div>
-                              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                                ساعت رسیدگی{' '}
-                                <span className="text-rose-600">*</span>
+                              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                                {selectedAdvancedMeta.refLabel || 'شماره ابلاغ / رای'}{' '}
+                                <span className="text-rose-600 aizome:text-rose-400">*</span>
                               </label>
                               <input
                                 type="text"
                                 dir="ltr"
-                                value={advancedHearingTime}
+                                value={advancedRefNumber}
                                 onChange={(e) => {
-                                  setAdvancedHearingTime(e.target.value);
-                                  clearFieldError('advancedHearingTime');
+                                  setAdvancedRefNumber(e.target.value);
+                                  clearFieldError('advancedRefNumber');
                                 }}
-                                placeholder="10:00"
-                                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm font-mono-num text-left min-h-[36px]"
+                                placeholder="شماره ابلاغیه..."
+                                className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 px-3 text-xs sm:text-sm font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
                               />
-                              {renderFieldError('advancedHearingTime')}
+                              {renderFieldError('advancedRefNumber')}
                             </div>
+                          )}
+
+                          {selectedAdvancedMeta.needsExpertFields && (
                             <div>
-                              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                                محل تشکیل جلسه (اختیاری)
+                              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                                نام کارشناس{' '}
+                                <span className="text-rose-600 aizome:text-rose-400">*</span>
                               </label>
                               <input
                                 type="text"
-                                value={advancedHearingLocation}
-                                onChange={(e) =>
-                                  setAdvancedHearingLocation(e.target.value)
-                                }
-                                placeholder="مثلاً هیأت بدوی شماره ۳"
-                                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm min-h-[36px]"
+                                value={advancedExpertName}
+                                onChange={(e) => {
+                                  setAdvancedExpertName(e.target.value);
+                                  clearFieldError('advancedExpertName');
+                                }}
+                                placeholder="نام کارشناس..."
+                                className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 px-3 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
                               />
+                              {renderFieldError('advancedExpertName')}
                             </div>
-                          </>
-                        )}
+                          )}
 
-                        {selectedAdvancedMeta.needsVerdictOutcome && (
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                              نتیجه رای هیأت بدوی
-                            </label>
-                            <select
-                              value={advancedVerdictOutcome}
-                              onChange={(e) =>
-                                setAdvancedVerdictOutcome(
-                                  e.target.value as 'confirm' | 'adjust',
-                                )
-                              }
-                              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm min-h-[36px]"
-                            >
-                              <option value="confirm">
-                                تایید عینی برگ تشخیص/مطالبه
-                              </option>
-                              <option value="adjust">
-                                تعدیل ارقام برگ تشخیص/مطالبه
-                              </option>
-                            </select>
-                          </div>
-                        )}
+                          {selectedAdvancedMeta.needsInviteFields && (
+                            <>
+                              <div>
+                                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                                  تاریخ جلسه رسیدگی{' '}
+                                  <span className="text-rose-600 aizome:text-rose-400">*</span>
+                                </label>
+                                <JalaliDatePicker
+                                  compact
+                                  value={advancedHearingDate}
+                                  placeholder="تاریخ جلسه..."
+                                  onChange={(d) => {
+                                    setAdvancedHearingDate(d);
+                                    clearFieldError('advancedHearingDate');
+                                    if (parseJalaliString(d)) {
+                                      setAdvancedDueDate(d);
+                                      clearFieldError('advancedDueDate');
+                                    }
+                                  }}
+                                  ariaLabel="تاریخ جلسه رسیدگی هیأت"
+                                />
+                                {renderFieldError('advancedHearingDate')}
+                              </div>
+                              <div>
+                                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                                  ساعت رسیدگی{' '}
+                                  <span className="text-rose-600 aizome:text-rose-400">*</span>
+                                </label>
+                                <input
+                                  type="text"
+                                  dir="ltr"
+                                  value={advancedHearingTime}
+                                  onChange={(e) => {
+                                    setAdvancedHearingTime(e.target.value);
+                                    clearFieldError('advancedHearingTime');
+                                  }}
+                                  placeholder="10:00"
+                                  className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 px-3 text-xs sm:text-sm font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                                />
+                                {renderFieldError('advancedHearingTime')}
+                              </div>
+                              <div>
+                                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                                  محل تشکیل جلسه (اختیاری)
+                                </label>
+                                <input
+                                  type="text"
+                                  value={advancedHearingLocation}
+                                  onChange={(e) =>
+                                    setAdvancedHearingLocation(e.target.value)
+                                  }
+                                  placeholder="مثلاً هیأت بدوی شماره ۳"
+                                  className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 px-3 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                                />
+                              </div>
+                            </>
+                          )}
 
-                        {selectedAdvancedMeta.needsParallelOrigin && (
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                              مرجع نقض‌کننده
-                            </label>
-                            <select
-                              value={advancedParallelOrigin}
-                              onChange={(e) =>
-                                setAdvancedParallelOrigin(
-                                  e.target.value as 'supreme_council' | 'divan',
-                                )
-                              }
-                              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs sm:text-sm min-h-[36px]"
-                            >
-                              <option value="supreme_council">
-                                شورای عالی مالیاتی
-                              </option>
-                              <option value="divan">دیوان عدالت اداری</option>
-                            </select>
-                          </div>
-                        )}
+                          {selectedAdvancedMeta.needsVerdictOutcome && (
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                                نتیجه رای هیأت بدوی
+                              </label>
+                              <select
+                                value={advancedVerdictOutcome}
+                                onChange={(e) =>
+                                  setAdvancedVerdictOutcome(
+                                    e.target.value as 'confirm' | 'adjust',
+                                  )
+                                }
+                                className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] aizome:text-[#DCDFE0] px-3 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                              >
+                                <option value="confirm">
+                                  تایید عینی برگ تشخیص/مطالبه
+                                </option>
+                                <option value="adjust">
+                                  تعدیل ارقام برگ تشخیص/مطالبه
+                                </option>
+                              </select>
+                            </div>
+                          )}
+
+                          {selectedAdvancedMeta.needsParallelOrigin && (
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                                مرجع نقض‌کننده
+                              </label>
+                              <select
+                                value={advancedParallelOrigin}
+                                onChange={(e) =>
+                                  setAdvancedParallelOrigin(
+                                    e.target.value as
+                                      | 'supreme_council'
+                                      | 'divan',
+                                  )
+                                }
+                                className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] aizome:text-[#DCDFE0] px-3 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                              >
+                                <option value="supreme_council">
+                                  شورای عالی مالیاتی
+                                </option>
+                                <option value="divan">دیوان عدالت اداری</option>
+                              </select>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* ==================== SECTION 2: ارقام و پیوست (Conditional) ==================== */}
-          {!isSection2Visible ? (
-            <section className="rounded-2xl border border-dashed border-[#1E3B2F]/25 dark:border-[#2F6BFF]/40 bg-[#FAF4E6]/70 dark:bg-[#0E1630]/60 px-4 py-5 text-center space-y-1">
-              <p className="text-xs sm:text-sm font-bold text-[#1E3B2F] dark:text-[#F6F4EE]">
-                بخش ۲ (ارقام و پیوست) پس از تکمیل مشخصات دوره نمایش داده می‌شود
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                لطفاً ابتدا «سال مالی»، «نوع مالیات»
-                {isSeasonalTax
-                  ? ' و «فصل» را در سطر دوم بخش اول'
-                  : ' را در بخش اول'}{' '}
-                انتخاب نمایید.
-              </p>
-            </section>
-          ) : (
-            <section className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 p-3 sm:p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-[#2F6BFF]/25">
-                <div className="flex items-center gap-2">
-                  <Calculator className="w-4 h-4 text-[#1E3B2F] dark:text-[#2F6BFF] shrink-0" />
-                  <h3 className="text-xs sm:text-sm font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE]">
-                    بخش ۲: ارقام و پیوست
-                  </h3>
-                </div>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  مبالغ به ریال با جداکننده سه‌رقمی
-                  {activeConfig && ` · فرمول بدهی: ${activeConfig.formulaDescription}`}
-                </span>
+                    )}
+                  </section>
+                )}
               </div>
 
-              {renderFieldError('form')}
+              {/* ==================== INDEPENDENT STICKY FINANCIAL SUMMARY PANEL ==================== */}
+              <aside
+                aria-label="پنل محاسبات مالی"
+                className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-4 min-w-0 rounded-2xl bg-[#1E3B2F] text-[#FAF4E6] dark:bg-[#0E1630] dark:border dark:border-[#2F6BFF]/40 aizome:bg-[#151E3A] aizome:border aizome:border-[#DCDFE0]/20 p-5 space-y-4 shadow-sm"
+              >
+                <div className="flex items-start justify-between gap-2 pb-3 border-b border-white/15">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-extrabold text-[#FAF4E6] dark:text-white aizome:text-[#DCDFE0]">
+                      محاسبات مالی
+                    </h3>
+                    <p className="mt-0.5 text-[11px] text-[#F4EAD5]/70 dark:text-slate-400 aizome:text-[#DCDFE0]/65 truncate">
+                      {taxType && fiscalYear
+                        ? `${taxType} · سال ${toPersianDigits(fiscalYear)}`
+                        : 'محاسبه زنده بر اساس ورودی‌ها'}
+                    </p>
+                  </div>
+                  <Calculator className="w-4 h-4 text-[#FF3EA5] dark:text-[#FF7A1A] aizome:text-[#FF5B14] shrink-0 mt-0.5" />
+                </div>
 
-              {isSeasonalTax && !isLegacySimpleDoc
-                ? renderSeasonalTableSection()
-                : renderSingleRowFinancialSection(rows[0])}
-            </section>
-          )}
-        </div>
+                {!isSection2Visible ? (
+                  <p className="text-xs leading-relaxed text-[#F4EAD5]/75 dark:text-slate-400 aizome:text-[#DCDFE0]/70 py-3">
+                    پس از انتخاب سال مالی و نوع مالیات
+                    {isSeasonalTax ? ' و فصل' : ''}، خلاصهٔ اصل مالیات، جرائم،
+                    کسورات و بدهی نهایی اینجا نمایش داده می‌شود.
+                  </p>
+                ) : isSeasonalTax && !isLegacySimpleDoc ? (
+                  <div className="space-y-3 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#F4EAD5]/75 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                        تعداد دوره‌های فصلی
+                      </span>
+                      <span className="font-bold tabular-nums">
+                        {toPersianDigits(rows.length)} مورد
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#F4EAD5]/75 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                        جمع اصل و جرائم
+                      </span>
+                      <span className="font-bold font-mono-num tabular-nums">
+                        {formatRials(totalSeasonalGross)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#F4EAD5]/75 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                        جمع کسورات
+                      </span>
+                      <span className="font-bold font-mono-num tabular-nums text-emerald-300">
+                        {totalSeasonalDeductions > 0 ? '− ' : ''}
+                        {formatRials(totalSeasonalDeductions)}
+                      </span>
+                    </div>
+                    <div className="pt-3 border-t border-white/15 space-y-1">
+                      <span className="block text-[11px] font-semibold text-[#F4EAD5]/80 dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                        جمع کل بدهی مالیاتی
+                      </span>
+                      <p className="text-lg sm:text-xl font-extrabold font-mono-num tabular-nums text-white">
+                        {formatRials(totalSeasonalDebt)}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3 text-xs">
+                    {!isLegacySimpleDoc && (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#F4EAD5]/75 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                            {isPerformanceAssessmentDoc
+                              ? 'اصل مالیات تشخیصی'
+                              : 'جمع اصل مالیات'}
+                          </span>
+                          <span className="font-bold font-mono-num tabular-nums">
+                            {formatRials(principalOnlyVal)}
+                          </span>
+                        </div>
+
+                        {isPerformanceAssessmentDoc && (
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[#F4EAD5]/75 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                                جمع جرائم قانونی
+                              </span>
+                              <span className="font-bold font-mono-num tabular-nums text-rose-300">
+                                {formatRials(displayedPenaltyTotal)}
+                              </span>
+                            </div>
+                            {breakdownTotalVal > 0 && (
+                              <div className="pr-2.5 border-r border-white/20 space-y-1 text-[11px] text-[#F4EAD5]/75 dark:text-slate-400 aizome:text-[#DCDFE0]/75">
+                                {p190Val > 0 && (
+                                  <div className="flex justify-between gap-2">
+                                    <span>ماده ۱۹۰</span>
+                                    <span className="font-mono-num tabular-nums">
+                                      {formatRials(p190Val)}
+                                    </span>
+                                  </div>
+                                )}
+                                {p192Val > 0 && (
+                                  <div className="flex justify-between gap-2">
+                                    <span>ماده ۱۹۲</span>
+                                    <span className="font-mono-num tabular-nums">
+                                      {formatRials(p192Val)}
+                                    </span>
+                                  </div>
+                                )}
+                                {p193SumVal > 0 && (
+                                  <div className="flex justify-between gap-2">
+                                    <span>ماده ۱۹۳</span>
+                                    <span className="font-mono-num tabular-nums">
+                                      {formatRials(p193SumVal)}
+                                    </span>
+                                  </div>
+                                )}
+                                {p272Val > 0 && (
+                                  <div className="flex justify-between gap-2">
+                                    <span>ماده ۲۷۲</span>
+                                    <span className="font-mono-num tabular-nums">
+                                      {formatRials(p272Val)}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#F4EAD5]/75 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                            جمع کسورات
+                          </span>
+                          <span className="font-bold font-mono-num tabular-nums text-emerald-300">
+                            {singleDebt.totalDeductions > 0 ? '− ' : ''}
+                            {formatRials(singleDebt.totalDeductions)}
+                          </span>
+                        </div>
+                      </>
+                    )}
+
+                    <div className="pt-3 border-t border-white/15 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-[#F4EAD5]/85 dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                          بدهی مالیاتی نهایی
+                        </span>
+                        <Lock
+                          className="w-3.5 h-3.5 text-[#F4EAD5]/60 dark:text-[#90AEFF]/80 aizome:text-[#FF7A40]"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <p className="text-xl font-extrabold font-mono-num tabular-nums text-white tracking-tight">
+                        {formatRials(
+                          isLegacySimpleDoc
+                            ? (parseGroupedNumber(
+                                singleRow?.legacyAmountInput ?? '',
+                              ) ?? 0)
+                            : singleDebt.finalDebt,
+                        )}
+                      </p>
+                      {!isLegacySimpleDoc && singleDebt.deductionsExceedDebt && (
+                        <p className="flex items-center gap-1 text-[11px] font-semibold text-amber-300 pt-0.5">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>کسورات بیشتر از بدهی است</span>
+                        </p>
+                      )}
+                      {activeConfig && !isLegacySimpleDoc && (
+                        <p className="text-[10px] leading-relaxed text-[#F4EAD5]/60 dark:text-slate-400 aizome:text-[#DCDFE0]/55 pt-1">
+                          فرمول: {activeConfig.formulaDescription}
+                        </p>
+                      )}
+                    </div>
+
+                    {singleDue && (
+                      <div className="pt-3 border-t border-white/15 flex items-center justify-between gap-2 text-[11px]">
+                        <span className="text-[#F4EAD5]/75 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                          مهلت اعتراض ({toPersianDigits(objectionDays)} روزه)
+                        </span>
+                        <span className="font-bold font-mono-num tabular-nums text-[#FF3EA5] dark:text-[#FF7A1A] aizome:text-[#FF7A40]">
+                          {toPersianDigits(singleDue)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </aside>
+            </div>
+          );
+        })()}
       </form>
 
-      {/* Sticky Bottom Action Bar - Full Width */}
-      <footer className="shrink-0 bg-[#FAF4E6] dark:bg-[#0E1630] border-t border-slate-200 dark:border-[#2F6BFF]/35 px-3 sm:px-5 py-2">
-        <div className="w-full flex flex-wrap items-center justify-between gap-2">
+      {/* Sticky Bottom Action Bar - Always Accessible */}
+      <footer className="shrink-0 bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#16203B] border-t border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 px-4 sm:px-6 py-2.5">
+        <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
             {initialCase && deleteBlockedReason ? (
-              <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 aizome:text-amber-300 shrink-0" />
                 <span>{deleteBlockedReason}</span>
               </div>
             ) : (
               initialCase &&
               onDelete &&
               (confirmDelete ? (
-                <div className="flex items-center gap-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 px-3 py-1">
-                  <span className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                <div className="flex items-center gap-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 aizome:bg-rose-950/40 border border-rose-200 dark:border-rose-900 aizome:border-rose-500/45 px-3 py-1">
+                  <span className="text-xs font-semibold text-rose-700 dark:text-rose-300 aizome:text-rose-200">
                     حذف قطعی پرونده؟
                   </span>
                   <button
@@ -2905,7 +3783,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(false)}
-                    className="rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1 text-xs text-slate-700 dark:text-slate-300"
+                    className="rounded-lg border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 px-2 py-1 text-xs text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]"
                   >
                     لغو
                   </button>
@@ -2914,7 +3792,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition-colors min-h-[38px]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 aizome:border-rose-500/45 text-rose-700 dark:text-rose-400 aizome:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 aizome:hover:bg-rose-950/35 px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition-colors min-h-[38px]"
                 >
                   <Trash2 className="w-4 h-4" />
                   <span>حذف پرونده</span>
@@ -2928,7 +3806,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIsEditing(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] px-5 py-1.5 text-xs sm:text-sm font-bold transition-colors min-h-[38px] shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] px-5 py-1.5 text-xs sm:text-sm font-bold transition-colors min-h-[38px] shadow-sm"
               >
                 <Edit3 className="w-4 h-4" />
                 <span>ویرایش پرونده</span>
@@ -2939,7 +3817,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsEditing(false)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 min-h-[38px]"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#222F55] px-3.5 py-1.5 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] min-h-[38px]"
                   >
                     <Edit3 className="w-4 h-4" />
                     <span>حالت مشاهده</span>
@@ -2976,14 +3854,14 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                             );
                           }
                         }}
-                        className="pointer-events-none fixed bottom-16 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[#1E3B2F] border border-[#F4EAD5]/35 dark:bg-[#0E1630] dark:border-[#2F6BFF]/55 px-4 py-2.5 shadow-2xl flex items-center gap-2.5"
+                        className="pointer-events-none fixed bottom-16 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[#1E3B2F] border border-[#F4EAD5]/35 dark:bg-[#0E1630] dark:border-[#2F6BFF]/55 aizome:bg-[#16203B] aizome:border-[#DCDFE0]/35 px-4 py-2.5 shadow-2xl flex items-center gap-2.5"
                       >
                         <img
-                          src="/agahim-logo.jpg"
+                          src="/assets/aistudio/download_4bf2ed15.png"
                           alt="آگاهیم"
                           className="h-8 w-auto object-contain rounded"
                         />
-                        <span className="text-xs font-bold text-[#FAF4E6] dark:text-white whitespace-nowrap">
+                        <span className="text-xs font-bold text-[#FAF4E6] dark:text-white aizome:text-[#DCDFE0] whitespace-nowrap">
                           {pendingSavePayload.length > 1
                             ? `تعداد ${toPersianDigits(pendingSavePayload.length)} پرونده با موفقیت ثبت شد`
                             : 'پرونده با موفقیت ثبت شد'}
@@ -2992,7 +3870,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     )}
                   </AnimatePresence>
                   {Object.keys(fieldErrors).length > 0 && (
-                    <span className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-rose-600 dark:text-rose-400 ml-2">
+                    <span className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-rose-600 dark:text-rose-400 aizome:text-rose-400 ml-2">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                       <span>لطفاً خطاهای مشخص‌شده در فرم را برطرف کنید.</span>
                     </span>
@@ -3001,7 +3879,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     type="submit"
                     form="full-screen-tax-case-form"
                     disabled={saving || !!pendingSavePayload}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] disabled:opacity-60 px-5 py-1.5 text-xs sm:text-sm font-bold transition-colors min-h-[38px] shadow-sm"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] disabled:opacity-60 px-5 py-1.5 text-xs sm:text-sm font-bold transition-colors min-h-[38px] shadow-sm"
                   >
                     <Save className="w-4 h-4" />
                     <span>

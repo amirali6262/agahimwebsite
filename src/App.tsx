@@ -3,24 +3,59 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {Suspense, lazy, useCallback, useEffect, useMemo, useState} from 'react';
 import {
   Globe,
   LogOut,
   MessageSquare,
-  Moon,
-  Sun,
 } from 'lucide-react';
 import {OfflineIndicator} from './components/common/OfflineIndicator';
 import {PWAInstallButton} from './components/common/PWAInstallButton';
 import {SmsSimulatorOverlay} from './components/common/SmsSimulatorOverlay';
-import {BusinessDashboard} from './components/portal/BusinessDashboard';
-import {BusinessSelector} from './components/portal/BusinessSelector';
-import {PortalAuth} from './components/portal/PortalAuth';
-import {ContactPage} from './components/public/ContactPage';
+import {ThemeSwitcher} from './components/common/ThemeSwitcher';
 import {HomeSliderPage} from './components/public/HomeSliderPage';
 import {PublicNavbar, PublicPage} from './components/public/PublicNavbar';
-import {RulesPage} from './components/public/RulesPage';
+
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  factory: () => Promise<{default: T}>,
+) {
+  return lazy(() =>
+    factory().catch(async (err) => {
+      await new Promise((r) => setTimeout(r, 350));
+      try {
+        return await factory();
+      } catch {
+        throw err;
+      }
+    }),
+  );
+}
+
+const BusinessDashboard = lazyWithRetry(() =>
+  import('./components/portal/BusinessDashboard').then((m) => ({
+    default: m.BusinessDashboard,
+  })),
+);
+const BusinessSelector = lazyWithRetry(() =>
+  import('./components/portal/BusinessSelector').then((m) => ({
+    default: m.BusinessSelector,
+  })),
+);
+const PortalAuth = lazyWithRetry(() =>
+  import('./components/portal/PortalAuth').then((m) => ({
+    default: m.PortalAuth,
+  })),
+);
+const ContactPage = lazyWithRetry(() =>
+  import('./components/public/ContactPage').then((m) => ({
+    default: m.ContactPage,
+  })),
+);
+const RulesPage = lazyWithRetry(() =>
+  import('./components/public/RulesPage').then((m) => ({
+    default: m.RulesPage,
+  })),
+);
 import {
   ActiveSession,
   AlertSettings,
@@ -36,6 +71,8 @@ import {
 import {resolveCaseEngine} from './utils/caseLifecycle';
 import {toPersianDigits} from './utils/jalali';
 import {
+  AppTheme,
+  collectCaseAttachmentIds,
   deleteAttachmentBlob,
   loadAlertSettings,
   loadBusinesses,
@@ -54,7 +91,7 @@ import {
 } from './utils/storage';
 
 export default function App() {
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => loadTheme());
+  const [theme, setTheme] = useState<AppTheme>(() => loadTheme());
   const [appMode, setAppMode] = useState<'public' | 'portal'>('public');
   const [publicPage, setPublicPage] = useState<PublicPage>('home');
   const [dashboardTab, setDashboardTab] = useState<
@@ -85,7 +122,20 @@ export default function App() {
   const [autoFillOtp, setAutoFillOtp] = useState<string | null>(null);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    const root = document.documentElement;
+    root.classList.toggle('dark', theme === 'dark');
+    root.classList.toggle('aizome', theme === 'aizome');
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute(
+        'content',
+        theme === 'dark'
+          ? '#090A10'
+          : theme === 'aizome'
+            ? '#1C2747'
+            : '#1E3B2F',
+      );
+    }
     saveTheme(theme);
   }, [theme]);
 
@@ -267,24 +317,12 @@ export default function App() {
   const handleDeleteBusiness = (businessId: string) => {
     const casesToRemove = taxCases.filter((c) => c.businessId === businessId);
     casesToRemove.forEach((c) => {
-      if (c.attachment?.id) {
-        deleteAttachmentBlob(c.attachment.id).catch(() => {});
-      }
-      c.stageAttachments?.forEach((att) => {
-        deleteAttachmentBlob(att.id).catch(() => {});
-      });
-      c.workflowEvents?.forEach((evt) => {
-        if (evt.attachment?.id) {
-          deleteAttachmentBlob(evt.attachment.id).catch(() => {});
-        }
-      });
-      c.events?.forEach((evt) => {
-        if (evt.attachment?.id) {
-          deleteAttachmentBlob(evt.attachment.id).catch(() => {});
-        }
+      collectCaseAttachmentIds(c).forEach((attId) => {
+        deleteAttachmentBlob(attId).catch(() => {});
       });
     });
     setTaxCases((prev) => prev.filter((c) => c.businessId !== businessId));
+    setSmsMessages((prev) => prev.filter((m) => m.businessId !== businessId));
     setBusinesses((prev) => prev.filter((b) => b.id !== businessId));
     if (session?.activeBusinessId === businessId) {
       setSession((prev) =>
@@ -333,26 +371,16 @@ export default function App() {
 
     const candidateIds: string[] = [];
     for (const target of targets) {
-      if (target.attachment?.id) candidateIds.push(target.attachment.id);
-      target.stageAttachments?.forEach((att) => candidateIds.push(att.id));
-      target.workflowEvents?.forEach((evt) => {
-        if (evt.attachment?.id) candidateIds.push(evt.attachment.id);
-      });
-      target.events?.forEach((evt) => {
-        if (evt.attachment?.id) candidateIds.push(evt.attachment.id);
-      });
+      candidateIds.push(...collectCaseAttachmentIds(target));
     }
 
     const remaining = taxCases.filter((c) => !deleteSet.has(c.id));
+    const remainingIds = new Set<string>();
+    for (const c of remaining) {
+      collectCaseAttachmentIds(c).forEach((id) => remainingIds.add(id));
+    }
     candidateIds.forEach((attId) => {
-      const stillReferenced = remaining.some(
-        (c) =>
-          c.attachment?.id === attId ||
-          c.stageAttachments?.some((att) => att.id === attId) ||
-          c.workflowEvents?.some((evt) => evt.attachment?.id === attId) ||
-          c.events?.some((evt) => evt.attachment?.id === attId),
-      );
-      if (!stillReferenced) {
+      if (!remainingIds.has(attId)) {
         deleteAttachmentBlob(attId).catch(() => {});
       }
     });
@@ -389,6 +417,9 @@ export default function App() {
       }
     }
 
+    setSmsMessages((prev) =>
+      prev.filter((m) => !m.taxCaseId || !deleteSet.has(m.taxCaseId)),
+    );
     setTaxCases(
       remaining.map((c) => {
         const updated = revertedParentMap.get(c.id) ?? c;
@@ -410,7 +441,7 @@ export default function App() {
   const unreadSmsCount = smsMessages.filter((m) => !m.read).length;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4EAD5] dark:bg-[#090A10] text-[#1E3B2F] dark:text-[#F6F4EE]">
+    <div className="min-h-screen flex flex-col bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
       {appMode === 'public' ? (
         <>
           <PublicNavbar
@@ -433,16 +464,24 @@ export default function App() {
                 }}
               />
             )}
-            {publicPage === 'rules' && (
-              <RulesPage onOpenPortal={() => setAppMode('portal')} />
-            )}
-            {publicPage === 'contact' && <ContactPage />}
+            <Suspense
+              fallback={
+                <div className="min-h-[50vh] flex items-center justify-center text-sm font-medium text-[#1E3B2F]/70 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                  در حال بارگذاری...
+                </div>
+              }
+            >
+              {publicPage === 'rules' && (
+                <RulesPage onOpenPortal={() => setAppMode('portal')} />
+              )}
+              {publicPage === 'contact' && <ContactPage />}
+            </Suspense>
           </main>
 
-          <footer className="border-t border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30 bg-[#F4EAD5] dark:bg-[#090A10] py-8">
+          <footer className="border-t border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] py-8">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-4 text-xs text-[#284A3C] dark:text-[#90AEFF]">
-                <span className="inline-flex items-center rounded-lg bg-[#1E3B2F] dark:bg-[#0E1630] dark:border dark:border-[#2F6BFF]/40 px-2 py-1">
+              <div className="flex flex-wrap items-center gap-4 text-xs text-[#284A3C] dark:text-[#90AEFF] aizome:text-[#DCDFE0]/80">
+                <span className="inline-flex items-center rounded-lg bg-[#1E3B2F] dark:bg-[#0E1630] dark:border dark:border-[#2F6BFF]/40 aizome:bg-[#16203B] aizome:border aizome:border-[#DCDFE0]/25 px-2 py-1">
                   <img
                     src="/assets/aistudio/download_4bf2ed15.png"
                     alt="آگاهیم"
@@ -455,7 +494,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setPublicPage('rules')}
-                  className="hover:text-slate-900 dark:hover:text-white"
+                  className="hover:text-slate-900 dark:hover:text-white aizome:hover:text-[#DCDFE0]"
                 >
                   قوانین و مقررات
                 </button>
@@ -463,7 +502,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setPublicPage('contact')}
-                  className="hover:text-slate-900 dark:hover:text-white"
+                  className="hover:text-slate-900 dark:hover:text-white aizome:hover:text-[#DCDFE0]"
                 >
                   تماس با ما
                 </button>
@@ -471,40 +510,38 @@ export default function App() {
 
               <div className="flex items-center gap-2.5">
                 <PWAInstallButton variant="subtle" />
-                <button
-                  type="button"
-                  onClick={() =>
-                    setTheme((t) => (t === 'light' ? 'dark' : 'light'))
-                  }
-                  className="p-2 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 min-w-[40px] min-h-[40px] flex items-center justify-center"
-                  aria-label={
-                    theme === 'light' ? 'تغییر به تم تیره' : 'تغییر به تم روشن'
-                  }
-                >
-                  {theme === 'light' ? (
-                    <Moon className="w-4 h-4" />
-                  ) : (
-                    <Sun className="w-4 h-4" />
-                  )}
-                </button>
+                <ThemeSwitcher
+                  theme={theme}
+                  onChange={setTheme}
+                  direction="up"
+                  buttonClassName="p-2 rounded-lg border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/25 text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#222F55] min-w-[40px] min-h-[40px] flex items-center justify-center transition-colors"
+                />
               </div>
             </div>
           </footer>
         </>
       ) : !activeCustomer ? (
-        <PortalAuth
-          customers={customers}
-          onBackToWebsite={() => setAppMode('public')}
-          onSendOtpSms={handleSendOtpSms}
-          onCompleteRegister={handleCompleteRegister}
-          onCompleteLogin={handleCompleteLogin}
-          autoFillOtp={autoFillOtp}
-          onClearAutoFillOtp={() => setAutoFillOtp(null)}
-        />
+        <Suspense
+          fallback={
+            <div className="min-h-screen flex items-center justify-center text-sm font-medium text-[#1E3B2F]/70 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+              در حال بارگذاری پرتال...
+            </div>
+          }
+        >
+          <PortalAuth
+            customers={customers}
+            onBackToWebsite={() => setAppMode('public')}
+            onSendOtpSms={handleSendOtpSms}
+            onCompleteRegister={handleCompleteRegister}
+            onCompleteLogin={handleCompleteLogin}
+            autoFillOtp={autoFillOtp}
+            onClearAutoFillOtp={() => setAutoFillOtp(null)}
+          />
+        </Suspense>
       ) : (
         <div className="min-h-screen flex flex-col">
           {/* Portal Top App Bar */}
-          <header className="no-print sticky top-0 z-40 bg-[#F4EAD5]/95 dark:bg-[#090A10]/95 backdrop-blur-md border-b border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30">
+          <header className="no-print sticky top-0 z-40 bg-[#F4EAD5]/95 dark:bg-[#090A10]/95 aizome:bg-[#1C2747]/95 backdrop-blur-md border-b border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
                 <button
@@ -515,7 +552,7 @@ export default function App() {
                     )
                   }
                   aria-label="لیست کسب‌وکارهای آگاهیم"
-                  className="inline-flex items-center rounded-xl bg-[#1E3B2F] dark:bg-[#0E1630] px-2.5 py-1 border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 shrink-0"
+                  className="inline-flex items-center rounded-xl bg-[#1E3B2F] dark:bg-[#0E1630] aizome:bg-[#16203B] px-2.5 py-1 border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/25 shrink-0"
                 >
                   <img
                     src="/assets/aistudio/download_4bf2ed15.png"
@@ -523,10 +560,10 @@ export default function App() {
                     className="h-8 w-auto object-contain"
                   />
                 </button>
-                <span className="hidden sm:inline text-[#1E3B2F]/35 dark:text-[#2F6BFF]/50">
+                <span className="hidden sm:inline text-[#1E3B2F]/35 dark:text-[#2F6BFF]/50 aizome:text-[#DCDFE0]/40">
                   /
                 </span>
-                <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-[#1E3B2F]/10 dark:bg-[#2F6BFF]/20 border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 text-xs font-semibold text-[#1E3B2F] dark:text-[#F6F4EE] truncate">
+                <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-[#1E3B2F]/10 dark:bg-[#2F6BFF]/20 aizome:bg-[#222F55] border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/25 text-xs font-semibold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] truncate">
                   پرتال مشتریان · {activeCustomer.fullName}
                 </span>
               </div>
@@ -535,7 +572,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setAppMode('public')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/40 px-3 py-2 text-xs font-medium text-[#1E3B2F] dark:text-[#F6F4EE] hover:bg-[#1E3B2F]/10 dark:hover:bg-[#2F6BFF]/20 min-h-[40px]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/30 px-3 py-2 text-xs font-medium text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] hover:bg-[#1E3B2F]/10 dark:hover:bg-[#2F6BFF]/20 aizome:hover:bg-[#222F55] min-h-[40px]"
                   title="مشاهده وب‌سایت عمومی"
                 >
                   <Globe className="w-4 h-4" />
@@ -545,39 +582,29 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setSmsInboxOpen(true)}
-                  className="relative inline-flex items-center gap-1.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] px-3 py-2 text-xs font-bold text-[#090A10] min-h-[40px] transition-colors"
+                  className="relative inline-flex items-center gap-1.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] px-3 py-2 text-xs font-bold text-[#090A10] aizome:text-[#12192E] min-h-[40px] transition-colors"
                   aria-label="صندوق پیامک‌های شبیه‌سازی‌شده"
                 >
-                  <MessageSquare className="w-4 h-4 text-[#090A10]" />
+                  <MessageSquare className="w-4 h-4 text-[#090A10] aizome:text-[#12192E]" />
                   <span className="hidden sm:inline">صندوق پیامک</span>
                   {unreadSmsCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#090A10] dark:text-[#FF7A1A] text-[10px] font-bold tabular-nums">
+                    <span className="px-1.5 py-0.5 rounded-md bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#090A10] dark:text-[#FF7A1A] aizome:bg-[#1C2747] aizome:text-[#DCDFE0] text-[10px] font-bold tabular-nums">
                       {toPersianDigits(unreadSmsCount)}
                     </span>
                   )}
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    setTheme((t) => (t === 'light' ? 'dark' : 'light'))
-                  }
-                  className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 min-w-[40px] min-h-[40px] flex items-center justify-center"
-                  aria-label={
-                    theme === 'light' ? 'تغییر به تم تیره' : 'تغییر به تم روشن'
-                  }
-                >
-                  {theme === 'light' ? (
-                    <Moon className="w-4 h-4" />
-                  ) : (
-                    <Sun className="w-4 h-4" />
-                  )}
-                </button>
+                <ThemeSwitcher
+                  theme={theme}
+                  onChange={setTheme}
+                  direction="down"
+                  buttonClassName="p-2 rounded-xl border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/25 text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0] hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#222F55] min-w-[40px] min-h-[40px] flex items-center justify-center transition-colors"
+                />
 
                 <button
                   type="button"
                   onClick={() => setSession(null)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 min-h-[40px]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 aizome:border-rose-500/40 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-400 aizome:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 aizome:hover:bg-rose-950/40 min-h-[40px]"
                 >
                   <LogOut className="w-4 h-4" />
                   <span className="hidden sm:inline">خروج</span>
@@ -587,51 +614,59 @@ export default function App() {
           </header>
 
           <main className="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
-            {!activeBusiness ? (
-              <BusinessSelector
-                customer={activeCustomer}
-                businesses={customerBusinesses}
-                taxCases={taxCases}
-                onSelectBusiness={(id) => {
-                  setSession({
-                    customerId: activeCustomer.id,
-                    activeBusinessId: id,
-                  });
-                  setDashboardTab('dashboard');
-                }}
-                onAddBusiness={handleAddBusiness}
-                onUpdateBusiness={handleUpdateBusiness}
-                onDeleteBusiness={handleDeleteBusiness}
-              />
-            ) : (
-              <BusinessDashboard
-                business={activeBusiness}
-                allBusinesses={customerBusinesses}
-                cases={activeBusinessCases}
-                alertSettings={alertSettings}
-                onUpdateAlertSettings={setAlertSettings}
-                onSwitchBusiness={(id) => {
-                  setSession({
-                    customerId: activeCustomer.id,
-                    activeBusinessId: id,
-                  });
-                  setDashboardTab('dashboard');
-                }}
-                onOpenBusinessList={() =>
-                  setSession({
-                    customerId: activeCustomer.id,
-                    activeBusinessId: null,
-                  })
-                }
-                onAddCase={handleAddTaxCase}
-                onUpdateCase={handleUpdateTaxCase}
-                onDeleteCase={handleDeleteTaxCase}
-                onDeleteCases={handleDeleteTaxCases}
-                onSendDeadlineSms={handleSendDeadlineSms}
-                activeTab={dashboardTab}
-                onChangeTab={setDashboardTab}
-              />
-            )}
+            <Suspense
+              fallback={
+                <div className="min-h-[50vh] flex items-center justify-center text-sm font-medium text-[#1E3B2F]/70 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                  در حال بارگذاری داشبورد...
+                </div>
+              }
+            >
+              {!activeBusiness ? (
+                <BusinessSelector
+                  customer={activeCustomer}
+                  businesses={customerBusinesses}
+                  taxCases={taxCases}
+                  onSelectBusiness={(id) => {
+                    setSession({
+                      customerId: activeCustomer.id,
+                      activeBusinessId: id,
+                    });
+                    setDashboardTab('dashboard');
+                  }}
+                  onAddBusiness={handleAddBusiness}
+                  onUpdateBusiness={handleUpdateBusiness}
+                  onDeleteBusiness={handleDeleteBusiness}
+                />
+              ) : (
+                <BusinessDashboard
+                  business={activeBusiness}
+                  allBusinesses={customerBusinesses}
+                  cases={activeBusinessCases}
+                  alertSettings={alertSettings}
+                  onUpdateAlertSettings={setAlertSettings}
+                  onSwitchBusiness={(id) => {
+                    setSession({
+                      customerId: activeCustomer.id,
+                      activeBusinessId: id,
+                    });
+                    setDashboardTab('dashboard');
+                  }}
+                  onOpenBusinessList={() =>
+                    setSession({
+                      customerId: activeCustomer.id,
+                      activeBusinessId: null,
+                    })
+                  }
+                  onAddCase={handleAddTaxCase}
+                  onUpdateCase={handleUpdateTaxCase}
+                  onDeleteCase={handleDeleteTaxCase}
+                  onDeleteCases={handleDeleteTaxCases}
+                  onSendDeadlineSms={handleSendDeadlineSms}
+                  activeTab={dashboardTab}
+                  onChangeTab={setDashboardTab}
+                />
+              )}
+            </Suspense>
           </main>
         </div>
       )}

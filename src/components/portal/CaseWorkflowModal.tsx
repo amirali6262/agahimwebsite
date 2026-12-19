@@ -32,7 +32,10 @@ import {
   formatDocumentTitle,
   getEffectiveWorkflowStage,
 } from '../../utils/caseChains';
-import {resolveCaseEngine} from '../../utils/caseLifecycle';
+import {
+  CaseEventUpdateResult,
+  resolveCaseEngine,
+} from '../../utils/caseLifecycle';
 import {
   addDaysToJalali,
   formatGroupedDigits,
@@ -44,10 +47,11 @@ import {
   toEnglishDigits,
   toPersianDigits,
 } from '../../utils/jalali';
-import {saveAttachmentBlob} from '../../utils/storage';
+import {saveAttachmentBlob, validateAttachmentFile} from '../../utils/storage';
 import {FormattedNumberInput} from '../common/FormattedNumberInput';
 import {JalaliDatePicker} from '../common/JalaliDatePicker';
 import {EventsCaseWorkflowModal} from './EventsCaseWorkflowModal';
+import {SpecialistReferralButton} from './SpecialistReferralModal';
 
 export type BoardAuthority = 'primary' | 'appeal' | 'parallel';
 
@@ -62,6 +66,8 @@ export type WorkflowActionId =
   | 'board_invite'
   | 'board_expert'
   | 'board_reinvite'
+  | 'board_invite_reschedule_not_held'
+  | 'board_invite_reschedule_taxpayer'
   | 'board_verdict_confirm'
   | 'board_verdict_adjust'
   | 'primary_verdict_final'
@@ -135,13 +141,34 @@ interface CaseWorkflowModalProps {
   businessName: string;
   taxCase: TaxCase;
   initialSelectedEventType?: CaseEventType;
+  initialStepCursor?: number;
+  insertBeforeEventId?: string;
   onClose: () => void;
   onSubmit: (payload: WorkflowSubmissionPayload) => void;
   onAppendEvent?: (taxCaseId: string, newEvent: TaxCaseEvent) => void;
+  onInsertEventsBefore?: (
+    taxCaseId: string,
+    beforeEventId: string,
+    newEvents: TaxCaseEvent[],
+    options?: { allowVoidIncompatibleDownstream?: boolean },
+  ) => CaseEventUpdateResult;
+  onUpdateEvent?: (
+    taxCaseId: string,
+    eventId: string,
+    updatedEvent: TaxCaseEvent,
+    options?: { allowVoidIncompatibleDownstream?: boolean },
+  ) => CaseEventUpdateResult;
   onVoidLastEvent?: (taxCaseId: string, reason: string) => void;
+  onDeleteCaseEventWithHierarchy?: (
+    taxCaseId: string,
+    eventId: string,
+    reason: string,
+    options?: { cascadeDependent?: boolean; hardDelete?: boolean },
+  ) => CaseEventUpdateResult;
   onDeleteWorkflowEvent?: (taxCaseId: string, eventId: string) => void;
   onRequestDeleteCase?: (taxCase: TaxCase) => void;
   onPreviewAttachment?: (attachment: AttachmentMeta) => void;
+  onOpenSpecialistReferral?: (taxCase: TaxCase) => void;
 }
 
 interface ActionOption {
@@ -153,9 +180,9 @@ interface ActionOption {
 }
 
 const AUTHORITY_LABEL: Record<BoardAuthority, string> = {
-  primary: 'هیأت حل اختلاف بدوی',
-  appeal: 'هیأت حل اختلاف تجدیدنظر',
-  parallel: 'هیأت حل اختلاف همعرض',
+  primary: 'هیأت حل اختلاف مالیاتی بدوی',
+  appeal: 'هیأت حل اختلاف مالیاتی تجدیدنظر',
+  parallel: 'هیأت همعرض حل اختلاف مالیاتی',
 };
 
 function getBoardAuthorityFromStage(stage: WorkflowStageId): BoardAuthority {
@@ -181,6 +208,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
   onDeleteWorkflowEvent,
   onRequestDeleteCase,
   onPreviewAttachment,
+  onOpenSpecialistReferral,
 }) => {
   const today = getTodayJalali();
   const todayStr = getTodayJalaliString();
@@ -385,6 +413,20 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
             tone: 'teal',
             icon: <FileCheck2 className="w-4 h-4" />,
           },
+          {
+            id: 'board_invite_reschedule_not_held',
+            title: 'ابلاغ مجدد دعوت (عدم برگزاری جلسه قبلی)',
+            subtitle: 'تنظیم و ابلاغ دعوت جدید به دلیل عدم برگزاری جلسه قبلی',
+            tone: 'amber',
+            icon: <CalendarClock className="w-4 h-4" />,
+          },
+          {
+            id: 'board_invite_reschedule_taxpayer',
+            title: 'تجدید دعوت به درخواست مودی',
+            subtitle: 'ثبت دعوت جدید در صورت موافقت سازمان امور مالیاتی',
+            tone: 'amber',
+            icon: <CalendarClock className="w-4 h-4" />,
+          },
         ];
 
       case 'board_primary_expert_order':
@@ -393,8 +435,8 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
         return [
           {
             id: 'board_reinvite',
-            title: `ابلاغ دعوت مجدد ${AUTHORITY_LABEL[boardAuthority]} (پس از قرار)`,
-            subtitle: 'ثبت شماره ابلاغ، تاریخ، ساعت و مکان جلسه رسیدگی پس از قرار',
+            title: `جلسه استماع ${AUTHORITY_LABEL[boardAuthority]} (پس از اجرای قرار کارشناسی)`,
+            subtitle: 'ثبت شماره ابلاغ، تاریخ، ساعت و مکان جلسه استماع پس از قرار',
             tone: 'amber',
             icon: <CalendarClock className="w-4 h-4" />,
           },
@@ -423,6 +465,20 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                 : 'ثبت ارقام جدید تعدیل‌شده بر اساس گزارش کارشناسی',
             tone: 'teal',
             icon: <FileCheck2 className="w-4 h-4" />,
+          },
+          {
+            id: 'board_invite_reschedule_not_held',
+            title: 'ابلاغ مجدد جلسه استماع (عدم برگزاری جلسه قبلی)',
+            subtitle: 'تنظیم و ابلاغ جلسه استماع جدید پس از قرار کارشناسی',
+            tone: 'amber',
+            icon: <CalendarClock className="w-4 h-4" />,
+          },
+          {
+            id: 'board_invite_reschedule_taxpayer',
+            title: 'تجدید جلسه استماع به درخواست مودی',
+            subtitle: 'در صورت موافقت سازمان امور مالیاتی با درخواست تجدید جلسه',
+            tone: 'amber',
+            icon: <CalendarClock className="w-4 h-4" />,
           },
         ];
 
@@ -486,8 +542,9 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
         return [
           {
             id: 'supreme_remand',
-            title: 'نقض رای و ارجاع به هیأت همعرض',
-            subtitle: 'نقض توسط شورای عالی مالیاتی و شروع رسیدگی در هیأت همعرض',
+            title: 'نقض رای و ارجاع به هیأت همعرض حل اختلاف مالیاتی',
+            subtitle:
+              'نقض توسط شورای عالی مالیاتی و شروع رسیدگی در هیأت همعرض حل اختلاف مالیاتی',
             tone: 'amber',
             icon: <Gavel className="w-4 h-4" />,
           },
@@ -500,12 +557,16 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
           },
         ];
 
-      case 'divan_objected':
-        return [
+      case 'divan_objected': {
+        const hasVisitedArt251 = Boolean(
+          taxCase.workflowEvents?.some((e) => e.stageId === 'art251_objected'),
+        );
+        const actions: ActionOption[] = [
           {
             id: 'divan_remand',
-            title: 'نقض رای و ارجاع به هیأت همعرض',
-            subtitle: 'نقض در دیوان عدالت اداری و ارجاع مجدد به هیأت همعرض مالیاتی',
+            title: 'نقض رای و ارجاع به هیأت همعرض حل اختلاف مالیاتی',
+            subtitle:
+              'نقض در دیوان عدالت اداری و ارجاع مجدد به هیأت همعرض حل اختلاف مالیاتی',
             tone: 'amber',
             icon: <Gavel className="w-4 h-4" />,
           },
@@ -517,9 +578,24 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
             icon: <CheckCircle2 className="w-4 h-4" />,
           },
         ];
+        if (!hasVisitedArt251) {
+          actions.push({
+            id: 'art251_object',
+            title: 'ثبت هم‌زمان اعتراض ماده ۲۵۱ مکرر',
+            subtitle:
+              'رسیدگی ۲۵۱ مکرر تا تعیین تکلیف نهایی دیوان عدالت متوقف می‌ماند',
+            tone: 'amber',
+            icon: <ShieldCheck className="w-4 h-4" />,
+          });
+        }
+        return actions;
+      }
 
-      case 'divan_direct_requested':
-        return [
+      case 'divan_direct_requested': {
+        const hasVisitedArt251 = Boolean(
+          taxCase.workflowEvents?.some((e) => e.stageId === 'art251_objected'),
+        );
+        const actions: ActionOption[] = [
           {
             id: 'divan_direct_accept_expert',
             title: 'پذیرش دیوان و ارجاع به کارشناس رسمی',
@@ -535,9 +611,24 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
             icon: <CheckCircle2 className="w-4 h-4" />,
           },
         ];
+        if (!hasVisitedArt251) {
+          actions.push({
+            id: 'art251_object',
+            title: 'ثبت هم‌زمان اعتراض ماده ۲۵۱ مکرر',
+            subtitle:
+              'رسیدگی ۲۵۱ مکرر تا تعیین تکلیف نهایی دیوان عدالت متوقف می‌ماند',
+            tone: 'amber',
+            icon: <ShieldCheck className="w-4 h-4" />,
+          });
+        }
+        return actions;
+      }
 
-      case 'divan_direct_expert_order':
-        return [
+      case 'divan_direct_expert_order': {
+        const hasVisitedArt251 = Boolean(
+          taxCase.workflowEvents?.some((e) => e.stageId === 'art251_objected'),
+        );
+        const actions: ActionOption[] = [
           {
             id: 'divan_direct_verdict_confirm',
             title: 'رای مستقیم دیوان: تایید عینی',
@@ -553,9 +644,28 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
             icon: <FileCheck2 className="w-4 h-4" />,
           },
         ];
+        if (!hasVisitedArt251) {
+          actions.push({
+            id: 'art251_object',
+            title: 'ثبت هم‌زمان اعتراض ماده ۲۵۱ مکرر',
+            subtitle:
+              'رسیدگی ۲۵۱ مکرر تا تعیین تکلیف نهایی دیوان عدالت متوقف می‌ماند',
+            tone: 'amber',
+            icon: <ShieldCheck className="w-4 h-4" />,
+          });
+        }
+        return actions;
+      }
 
-      case 'art251_objected':
-        return [
+      case 'art251_objected': {
+        const hasVisitedDivan = Boolean(
+          taxCase.workflowEvents?.some(
+            (e) =>
+              e.stageId === 'divan_objected' ||
+              e.stageId === 'divan_direct_requested',
+          ),
+        );
+        const actions: ActionOption[] = [
           {
             id: 'art251_verdict_confirm',
             title: 'رای نهایی ماده ۲۵۱ مکرر: تایید / رد',
@@ -571,18 +681,56 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
             icon: <FileCheck2 className="w-4 h-4" />,
           },
         ];
+        if (!hasVisitedDivan) {
+          actions.push({
+            id: 'divan_object',
+            title: 'ثبت هم‌زمان شکایت به دیوان عدالت اداری',
+            subtitle:
+              'حفظ مهلت قانونی دیوان؛ رسیدگی ۲۵۱ مکرر تا رأی دیوان متوقف می‌شود',
+            tone: 'rose',
+            icon: <Landmark className="w-4 h-4" />,
+          });
+        }
+        return actions;
+      }
 
-      case 'finalized':
-      case 'closed_no_remand':
-      default:
+      case 'closed_no_remand': {
+        const hasVisitedArt251 = Boolean(
+          taxCase.workflowEvents?.some((e) => e.stageId === 'art251_objected'),
+        );
+        if (hasVisitedArt251) return [];
         return [
           {
+            id: 'art251_object',
+            title: 'اعتراض ماده ۲۵۱ مکرر ق.م.م',
+            subtitle:
+              'ثبت شکایت در هیأت ویژه ماده ۲۵۱ مکرر (صدور رای مستقیم نهایی)',
+            tone: 'teal',
+            icon: <ShieldCheck className="w-4 h-4" />,
+          },
+        ];
+      }
+
+      case 'finalized':
+      default: {
+        const hasVisitedSupreme =
+          taxCase.parallelOrigin === 'supreme_council' ||
+          Boolean(
+            taxCase.workflowEvents?.some(
+              (e) => e.stageId === 'supreme_council_objected',
+            ),
+          );
+        const actions: ActionOption[] = [];
+        if (!hasVisitedSupreme) {
+          actions.push({
             id: 'supreme_object',
             title: 'اعتراض به شورای عالی مالیاتی',
             subtitle: 'ثبت دادخواست/اعتراض به رای تجدیدنظر در شورای عالی مالیاتی',
             tone: 'amber',
             icon: <Scale className="w-4 h-4" />,
-          },
+          });
+        }
+        actions.push(
           {
             id: 'divan_object',
             title: 'شکایت به دیوان عدالت اداری',
@@ -597,15 +745,20 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
             tone: 'teal',
             icon: <ShieldCheck className="w-4 h-4" />,
           },
-        ];
+        );
+        return actions;
+      }
     }
-  }, [currentStage, boardAuthority, taxCase.parallelOrigin, taxCase.documentType]);
+  }, [currentStage, boardAuthority, taxCase.parallelOrigin, taxCase.documentType, taxCase.workflowEvents]);
 
   const [selectedAction, setSelectedAction] = useState<WorkflowActionId>(
-    () => availableActions[0].id,
+    () => availableActions[0]?.id ?? 'divan_object',
   );
   useEffect(() => {
-    setSelectedAction(availableActions[0].id);
+    if (availableActions[0]) {
+      setSelectedAction(availableActions[0].id);
+    }
+    setTaxAdminApproved(false);
     setError('');
   }, [availableActions]);
 
@@ -620,6 +773,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
   const [hearingDate, setHearingDate] = useState(defaultHearingDue);
   const [hearingTime, setHearingTime] = useState('');
   const [hearingLocation, setHearingLocation] = useState('');
+  const [taxAdminApproved, setTaxAdminApproved] = useState(false);
   const [expertName, setExpertName] = useState('');
   const [dueDate, setDueDate] = useState(defaultDue);
   const [actionNotes, setActionNotes] = useState('');
@@ -794,8 +948,10 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 15 * 1024 * 1024) {
-      setError('حجم فایل پیوست نباید بیشتر از ۱۵ مگابایت باشد.');
+    const err = validateAttachmentFile(file);
+    if (err) {
+      setError(err);
+      e.target.value = '';
       return;
     }
     setError('');
@@ -819,7 +975,10 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
   };
 
   const isInviteForm =
-    selectedAction === 'board_invite' || selectedAction === 'board_reinvite';
+    selectedAction === 'board_invite' ||
+    selectedAction === 'board_reinvite' ||
+    selectedAction === 'board_invite_reschedule_not_held' ||
+    selectedAction === 'board_invite_reschedule_taxpayer';
   const isExpertForm =
     selectedAction === 'art238_expert' ||
     selectedAction === 'board_expert' ||
@@ -844,7 +1003,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || !currentOption) return;
     setError('');
 
     const cleanRef = toEnglishDigits(referenceNumber).trim();
@@ -875,6 +1034,13 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
       }
       if (!cleanTime) {
         setError('لطفاً ساعت رسیدگی جلسه هیأت را وارد نمایید.');
+        return;
+      }
+      if (
+        selectedAction === 'board_invite_reschedule_taxpayer' &&
+        !taxAdminApproved
+      ) {
+        setError('برای تجدید دعوت به درخواست مودی، تأیید موافقت سازمان امور مالیاتی الزامی است.');
         return;
       }
     } else if (isExpertForm) {
@@ -1052,8 +1218,12 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
           break;
 
         case 'board_invite':
-        case 'board_reinvite': {
-          const isRe = selectedAction === 'board_reinvite';
+        case 'board_reinvite':
+        case 'board_invite_reschedule_not_held':
+        case 'board_invite_reschedule_taxpayer': {
+          const isRe =
+            selectedAction === 'board_reinvite' ||
+            currentStage.endsWith('_expert_reinvited');
           const nextStageMap: Record<BoardAuthority, WorkflowStageId> = {
             primary: isRe
               ? 'board_primary_expert_reinvited'
@@ -1076,6 +1246,12 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
               ? 'ابلاغ دعوت مجدد هیات همعرض (پس از قرار)'
               : 'ابلاغ دعوت به هیات همعرض',
           };
+          const outcomeNote =
+            selectedAction === 'board_invite_reschedule_not_held'
+              ? 'ابلاغ مجدد (عدم برگزاری جلسه قبلی)'
+              : selectedAction === 'board_invite_reschedule_taxpayer'
+                ? 'تجدید دعوت به درخواست مودی (با موافقت سازمان امور مالیاتی)'
+                : undefined;
           payload = {
             action: selectedAction,
             authority: boardAuthority,
@@ -1090,6 +1266,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
             event: baseEvent(
               nextStageMap[boardAuthority],
               AUTHORITY_LABEL[boardAuthority],
+              outcomeNote,
             ),
             uploadedAttachment,
           };
@@ -1462,13 +1639,13 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
 
   const renderAttachmentBar = (label: string, compact = false) => (
     <div
-      className={`rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/75 dark:bg-slate-950/60 flex items-center justify-between gap-2 ${
+      className={`rounded-xl border border-dashed border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/30 bg-slate-50/75 dark:bg-slate-950/60 aizome:bg-[#151E3A] flex items-center justify-between gap-2 ${
         compact ? 'px-2.5 py-1.5 min-h-[36px]' : 'px-3 py-1.5 min-h-[40px]'
       }`}
     >
       <div className="flex items-center gap-1.5 min-w-0">
-        <Paperclip className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 shrink-0" />
-        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 truncate">
+        <Paperclip className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] shrink-0" />
+        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] truncate">
           {label}
         </span>
       </div>
@@ -1476,7 +1653,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
         {selectedFile ? (
           <>
             <span
-              className="text-[11px] font-semibold text-teal-700 dark:text-teal-400 max-w-[140px] sm:max-w-[200px] truncate"
+              className="text-[11px] font-semibold text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] max-w-[140px] sm:max-w-[200px] truncate"
               dir="ltr"
             >
               {selectedFile.name}
@@ -1484,15 +1661,15 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
             <button
               type="button"
               onClick={() => setSelectedFile(null)}
-              className="p-1 rounded-lg text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-950/40"
+              className="p-1 rounded-lg text-rose-600 aizome:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/40 aizome:hover:bg-rose-950/40"
               aria-label="حذف فایل پیوست"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
           </>
         ) : (
-          <label className="cursor-pointer inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-teal-600 px-2.5 py-1 text-[11px] font-bold text-slate-800 dark:text-slate-200 transition-colors whitespace-nowrap">
-            <Upload className="w-3 h-3 text-teal-700 dark:text-teal-400" />
+          <label className="cursor-pointer inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-900 aizome:bg-[#16203B] border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 hover:border-teal-600 aizome:hover:border-[#FF5B14] px-2.5 py-1 text-[11px] font-bold text-slate-800 dark:text-slate-200 aizome:text-[#DCDFE0] transition-colors whitespace-nowrap">
+            <Upload className="w-3 h-3 text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40]" />
             <span>انتخاب سند (اختیاری)</span>
             <input
               type="file"
@@ -1508,45 +1685,45 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
 
   const toneRingClass = (tone: ActionOption['tone'], active: boolean) => {
     if (!active) {
-      return 'border-slate-200 dark:border-[#2F6BFF]/35 hover:border-[#1E3B2F]/45 dark:hover:border-[#2F6BFF]/75 bg-[#FAF4E6] dark:bg-[#0E1630]';
+      return 'border-slate-200 dark:border-[#2F6BFF]/35 hover:border-[#1E3B2F]/45 dark:hover:border-[#2F6BFF]/75 bg-[#FAF4E6] dark:bg-[#0E1630] aizome:border-[#DCDFE0]/20 aizome:hover:border-[#DCDFE0]/45 aizome:bg-[#222F55]';
     }
     if (tone === 'teal' || tone === 'amber')
-      return 'border-[#1E3B2F] bg-[#EDE0C6] dark:border-[#2F6BFF] dark:bg-[#111B3D] ring-2 ring-[#1E3B2F]/15 dark:ring-[#2F6BFF]/25';
+      return 'border-[#1E3B2F] bg-[#EDE0C6] dark:border-[#2F6BFF] dark:bg-[#111B3D] ring-2 ring-[#1E3B2F]/15 dark:ring-[#2F6BFF]/25 aizome:border-[#FF5B14] aizome:bg-[#273661] aizome:ring-[#FF5B14]/35';
     if (tone === 'rose')
-      return 'border-rose-600 bg-rose-50/75 dark:bg-rose-950/30 ring-2 ring-rose-600/20';
-    return 'border-[#1E3B2F] bg-[#EDE0C6] dark:border-[#2F6BFF] dark:bg-[#111B3D] ring-2 ring-[#1E3B2F]/15';
+      return 'border-rose-600 bg-rose-50/75 dark:bg-rose-950/30 ring-2 ring-rose-600/20 aizome:border-rose-500 aizome:bg-rose-950/45 aizome:ring-rose-500/25';
+    return 'border-[#1E3B2F] bg-[#EDE0C6] dark:border-[#2F6BFF] dark:bg-[#111B3D] ring-2 ring-[#1E3B2F]/15 aizome:border-[#FF5B14] aizome:bg-[#273661] aizome:ring-[#FF5B14]/35';
   };
 
   const toneIconClass = (tone: ActionOption['tone'], active: boolean) => {
     if (!active)
-      return 'bg-[#EDE0C6] dark:bg-[#111B3D] text-[#1E3B2F]/70 dark:text-[#90AEFF]';
+      return 'bg-[#EDE0C6] dark:bg-[#111B3D] text-[#1E3B2F]/70 dark:text-[#90AEFF] aizome:bg-[#16203B] aizome:text-[#FF7A40]';
     if (tone === 'rose') return 'bg-rose-600 text-white';
-    return 'bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#2F6BFF] dark:text-white';
+    return 'bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#2F6BFF] dark:text-white aizome:bg-[#FF5B14] aizome:text-[#12192E]';
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] flex flex-col overflow-hidden"
+      className="fixed inset-0 z-[55] w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] flex flex-col overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label="فرم مرحله‌محور تعیین وضعیت پرونده مالیاتی"
     >
       {/* Compact Header */}
-      <header className="shrink-0 bg-[#FAF4E6] dark:bg-[#0E1630] border-b border-slate-200 dark:border-[#2F6BFF]/35 px-3 sm:px-5 lg:px-6 h-11 flex items-center justify-between gap-3">
+      <header className="shrink-0 bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#16203B] border-b border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 px-3 sm:px-5 lg:px-6 h-11 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-[#1E3B2F] dark:bg-[#2F6BFF]/25 border border-[#1E3B2F] dark:border-[#2F6BFF]/45 flex items-center justify-center shrink-0">
-            <ArrowLeftRight className="w-3.5 h-3.5 text-[#F4EAD5] dark:text-[#90AEFF]" />
+          <div className="w-7 h-7 rounded-lg bg-[#1E3B2F] dark:bg-[#2F6BFF]/25 aizome:bg-[#222F55] border border-[#1E3B2F] dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 flex items-center justify-center shrink-0">
+            <ArrowLeftRight className="w-3.5 h-3.5 text-[#F4EAD5] dark:text-[#90AEFF] aizome:text-[#FF7A40]" />
           </div>
           <div className="flex flex-wrap items-baseline gap-x-2 min-w-0">
-            <h2 className="text-xs sm:text-sm font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] truncate">
+            <h2 className="text-xs sm:text-sm font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] truncate">
               پیگیری مرحله‌ای پرونده مالیاتی
             </h2>
-            <span className="hidden sm:inline text-slate-300 dark:text-slate-700">
+            <span className="hidden sm:inline text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/25">
               |
             </span>
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 truncate">
               {businessName} ·{' '}
-              <span className="font-semibold text-teal-700 dark:text-teal-400">
+              <span className="font-semibold text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40]">
                 سال {toPersianDigits(taxCase.fiscalYear)} · {taxCase.taxType}
                 {taxCase.season ? ` (فصل ${taxCase.season})` : ''}
               </span>
@@ -1555,11 +1732,18 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {onOpenSpecialistReferral && (
+            <SpecialistReferralButton
+              compact
+              count={taxCase.specialistReferrals?.length ?? 0}
+              onClick={() => onOpenSpecialistReferral(taxCase)}
+            />
+          )}
           {onRequestDeleteCase && (
             <button
               type="button"
               onClick={() => onRequestDeleteCase(taxCase)}
-              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 dark:border-rose-900/70 px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 h-7 shrink-0"
+              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 dark:border-rose-900/70 aizome:border-rose-500/45 px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-400 aizome:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 aizome:hover:bg-rose-950/35 h-7 shrink-0"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">حذف پرونده</span>
@@ -1568,7 +1752,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 h-7 shrink-0"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#222F55] px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] h-7 shrink-0"
           >
             <X className="w-3.5 h-3.5" />
             <span>بستن</span>
@@ -1584,29 +1768,29 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
       >
         <div className="w-full max-w-[1400px] mx-auto flex-1 px-3 sm:px-5 lg:px-6 py-2.5 flex flex-col gap-2.5 min-h-0">
           {error && (
-            <div className="shrink-0 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300">
+            <div className="shrink-0 rounded-xl bg-rose-50 dark:bg-rose-950/50 aizome:bg-rose-950/45 border border-rose-200 dark:border-rose-900 aizome:border-rose-500/45 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 aizome:text-rose-200">
               {error}
             </div>
           )}
 
           {/* BAND 1: Live Snapshot + 5-Stage Progress Bar + Preserved History Drawer */}
-          <section className="shrink-0 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 px-3.5 py-2.5 space-y-2">
+          <section className="shrink-0 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 px-3.5 py-2.5 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs min-w-0">
-                <span className="inline-flex items-center gap-1.5 font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE]">
-                  <FileText className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-[#2F6BFF]" />
+                <span className="inline-flex items-center gap-1.5 font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                  <FileText className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-[#2F6BFF] aizome:text-[#FF7A40]" />
                   <span>{formatDocumentTitle(taxCase)}</span>
                 </span>
-                <span className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
                   شماره:{' '}
                   {taxCase.documentNumber
                     ? toPersianDigits(taxCase.documentNumber)
                     : '—'}
                 </span>
-                <span className="text-[11px] font-bold text-[#1E3B2F] dark:text-[#90AEFF] tabular-nums">
+                <span className="text-[11px] font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#DCDFE0] tabular-nums">
                   بدهی فعلی: {formatRials(prevDebt)}
                 </span>
-                <span className="text-[11px] font-semibold text-[#6B4210] dark:text-[#FF9240]">
+                <span className="text-[11px] font-semibold text-[#6B4210] dark:text-[#FF9240] aizome:text-[#FF7A40]">
                   وضعیت فعلی:{' '}
                   {taxCase.workflowStatus ||
                     (taxCase.documentType === 'برگ مطالبه'
@@ -1619,9 +1803,9 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setHistoryOpen((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#2F6BFF]/35 bg-[#F4EAD5]/70 dark:bg-[#090A10] px-2.5 py-1 text-[11px] font-bold text-[#1E3B2F] dark:text-[#F6F4EE] hover:border-[#1E3B2F] dark:hover:border-[#2F6BFF] transition-colors shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/25 bg-[#F4EAD5]/70 dark:bg-[#090A10] aizome:bg-[#16203B] px-2.5 py-1 text-[11px] font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] hover:border-[#1E3B2F] dark:hover:border-[#2F6BFF] aizome:hover:border-[#FF5B14] transition-colors shrink-0"
                 >
-                  <History className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-[#90AEFF]" />
+                  <History className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]" />
                   <span>
                     {historyOpen
                       ? 'بستن سوابق'
@@ -1632,7 +1816,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
             </div>
 
             {/* 5-Stage Legal Stepper */}
-            <div className="grid grid-cols-5 gap-1.5 pt-1 border-t border-slate-200/80 dark:border-[#2F6BFF]/25">
+            <div className="grid grid-cols-5 gap-1.5 pt-1 border-t border-slate-200/80 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15">
               {progressSteps.map((label, idx) => {
                 const done = idx < stepIndex;
                 const current = idx === stepIndex;
@@ -1641,19 +1825,19 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     key={label}
                     className={`rounded-lg px-2 py-1 text-[10px] sm:text-[11px] flex items-center gap-1.5 truncate border ${
                       current
-                        ? 'border-[#1E3B2F] bg-[#EDE0C6] dark:border-[#2F6BFF] dark:bg-[#111B3D] text-[#1E3B2F] dark:text-white font-extrabold'
+                        ? 'border-[#1E3B2F] bg-[#EDE0C6] dark:border-[#2F6BFF] dark:bg-[#111B3D] aizome:border-[#FF5B14] aizome:bg-[#273661] text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0] font-extrabold'
                         : done
-                          ? 'border-slate-200 dark:border-[#2F6BFF]/30 bg-[#F4EAD5]/70 dark:bg-[#090A10]/60 text-[#1E3B2F] dark:text-slate-300 font-semibold'
-                          : 'border-transparent bg-[#F4EAD5]/35 dark:bg-[#090A10]/30 text-slate-400 dark:text-slate-600'
+                          ? 'border-slate-200 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/25 bg-[#F4EAD5]/70 dark:bg-[#090A10]/60 aizome:bg-[#16203B] text-[#1E3B2F] dark:text-slate-300 aizome:text-[#DCDFE0]/80 font-semibold'
+                          : 'border-transparent bg-[#F4EAD5]/35 dark:bg-[#090A10]/30 aizome:bg-[#151E3A] text-slate-400 dark:text-slate-600 aizome:text-[#DCDFE0]/45'
                     }`}
                   >
                     <span
                       className={`w-4 h-4 rounded-full text-[9px] flex items-center justify-center shrink-0 tabular-nums ${
                         current
-                          ? 'bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#2F6BFF] dark:text-white'
+                          ? 'bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#2F6BFF] dark:text-white aizome:bg-[#FF5B14] aizome:text-[#12192E]'
                           : done
-                            ? 'bg-[#1E3B2F]/15 text-[#1E3B2F] dark:bg-[#2F6BFF]/25 dark:text-[#90AEFF]'
-                            : 'bg-slate-200 dark:bg-slate-800 text-slate-500'
+                            ? 'bg-[#1E3B2F]/15 text-[#1E3B2F] dark:bg-[#2F6BFF]/25 dark:text-[#90AEFF] aizome:bg-[#DCDFE0]/20 aizome:text-[#DCDFE0]'
+                            : 'bg-slate-200 dark:bg-slate-800 aizome:bg-[#222F55] text-slate-500 aizome:text-[#DCDFE0]/50'
                       }`}
                     >
                       {done ? '✓' : toPersianDigits(idx + 1)}
@@ -1666,35 +1850,35 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
 
             {/* Preserved History Drawer (Never Lost!) */}
             {historyOpen && existingHistory.length > 0 && (
-              <div className="rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 p-2.5 max-h-40 overflow-y-auto space-y-1.5">
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-950/70 aizome:bg-[#151E3A] border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 p-2.5 max-h-40 overflow-y-auto space-y-1.5">
                 {existingHistory.map((evt, i) => (
                   <div
                     key={evt.id}
-                    className="flex flex-wrap items-center justify-between gap-2 text-[11px] pb-1.5 last:pb-0 border-b last:border-b-0 border-slate-200/70 dark:border-slate-800"
+                    className="flex flex-wrap items-center justify-between gap-2 text-[11px] pb-1.5 last:pb-0 border-b last:border-b-0 border-slate-200/70 dark:border-slate-800 aizome:border-[#DCDFE0]/15"
                   >
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                      <span className="font-bold text-teal-700 dark:text-teal-400 tabular-nums">
+                      <span className="font-bold text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] tabular-nums">
                         {toPersianDigits(i + 1)}.
                       </span>
-                      <span className="font-bold text-slate-900 dark:text-white">
+                      <span className="font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
                         {evt.title}
                       </span>
-                      <span className="text-slate-400">·</span>
-                      <span className="text-slate-600 dark:text-slate-300">
+                      <span className="text-slate-400 aizome:text-[#DCDFE0]/50">·</span>
+                      <span className="text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
                         {evt.authorityLabel}
                       </span>
                       {evt.date && (
-                        <span className="font-mono-num text-slate-500">
+                        <span className="font-mono-num text-slate-500 aizome:text-[#DCDFE0]/60">
                           · {toPersianDigits(evt.date)}
                         </span>
                       )}
                       {evt.referenceNumber && (
-                        <span className="font-mono-num text-slate-500">
+                        <span className="font-mono-num text-slate-500 aizome:text-[#DCDFE0]/60">
                           · شماره {toPersianDigits(evt.referenceNumber)}
                         </span>
                       )}
                       {evt.hearingDate && (
-                        <span className="font-mono-num text-amber-700 dark:text-amber-400">
+                        <span className="font-mono-num text-amber-700 dark:text-amber-400 aizome:text-amber-300">
                           · رسیدگی {toPersianDigits(evt.hearingDate)}
                           {evt.hearingTime
                             ? ` ساعت ${toPersianDigits(evt.hearingTime)}`
@@ -1703,7 +1887,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                         </span>
                       )}
                       {evt.expertName && (
-                        <span className="text-amber-700 dark:text-amber-400">
+                        <span className="text-amber-700 dark:text-amber-400 aizome:text-amber-300">
                           · کارشناس: {evt.expertName}
                         </span>
                       )}
@@ -1713,7 +1897,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                         <button
                           type="button"
                           onClick={() => onPreviewAttachment(evt.attachment!)}
-                          className="inline-flex items-center gap-1 text-[10px] font-bold text-teal-700 dark:text-teal-400 hover:underline shrink-0"
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] hover:underline shrink-0"
                         >
                           <Eye className="w-3 h-3" />
                           <span>مشاهده سند</span>
@@ -1722,9 +1906,9 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                       {onDeleteWorkflowEvent &&
                         !evt.id.startsWith('legacy_') &&
                         (confirmDeleteEventId === evt.id ? (
-                          <div className="inline-flex items-center gap-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-2 py-0.5">
-                            <AlertTriangle className="w-3 h-3 text-rose-600 shrink-0" />
-                            <span className="text-[10px] font-semibold text-rose-700 dark:text-rose-300">
+                          <div className="inline-flex items-center gap-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 aizome:bg-rose-950/40 border border-rose-200 dark:border-rose-800 aizome:border-rose-500/45 px-2 py-0.5">
+                            <AlertTriangle className="w-3 h-3 text-rose-600 aizome:text-rose-400 shrink-0" />
+                            <span className="text-[10px] font-semibold text-rose-700 dark:text-rose-300 aizome:text-rose-200">
                               حذف و بازگشت به مرحله قبل؟
                             </span>
                             <button
@@ -1740,7 +1924,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteEventId(null)}
-                              className="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 py-0.5 text-[10px]"
+                              className="rounded border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-900 aizome:bg-[#16203B] aizome:text-[#DCDFE0] px-1.5 py-0.5 text-[10px]"
                             >
                               لغو
                             </button>
@@ -1749,7 +1933,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteEventId(evt.id)}
-                            className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                            className="p-1 rounded text-slate-400 aizome:text-[#DCDFE0]/50 hover:text-rose-600 aizome:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 aizome:hover:bg-rose-950/35 transition-colors"
                             aria-label="حذف این اقدام از روند"
                             title="حذف این اقدام و بازگشت وضعیت"
                           >
@@ -1764,63 +1948,70 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
           </section>
 
           {/* BAND 2: Next Valid Step Selector (State-Aware Cards) */}
-          <section className="shrink-0 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 px-3.5 py-2.5 space-y-2">
+          <section className="shrink-0 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 px-3.5 py-2.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE]">
+              <h3 className="text-xs font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
                 انتخاب اقدام مرحله بعدی
               </h3>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
                 فقط گزینه‌های مجاز بر اساس وضعیت فعلی پرونده نمایش داده شده‌اند
               </span>
             </div>
 
-            <div
-              className={`grid grid-cols-1 gap-2 ${
-                availableActions.length === 1
-                  ? 'sm:grid-cols-1'
-                  : availableActions.length === 2
-                    ? 'sm:grid-cols-2'
-                    : availableActions.length === 3
-                      ? 'sm:grid-cols-3'
-                      : 'sm:grid-cols-2 lg:grid-cols-4'
-              }`}
-            >
-              {availableActions.map((opt) => {
-                const active = selectedAction === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setSelectedAction(opt.id)}
-                    className={`text-right rounded-xl border px-3 py-2 flex items-center gap-2.5 transition-all min-w-0 ${toneRingClass(opt.tone, active)}`}
-                  >
-                    <div
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${toneIconClass(opt.tone, active)}`}
+            {availableActions.length === 0 ? (
+              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 py-2">
+                این پرونده مختومه شده است و اقدام بعدی جدیدی برای آن وجود ندارد.
+              </p>
+            ) : (
+              <div
+                className={`grid grid-cols-1 gap-2 ${
+                  availableActions.length === 1
+                    ? 'sm:grid-cols-1'
+                    : availableActions.length === 2
+                      ? 'sm:grid-cols-2'
+                      : availableActions.length === 3
+                        ? 'sm:grid-cols-3'
+                        : 'sm:grid-cols-2 lg:grid-cols-4'
+                }`}
+              >
+                {availableActions.map((opt) => {
+                  const active = selectedAction === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setSelectedAction(opt.id)}
+                      className={`text-right rounded-xl border px-3 py-2 flex items-center gap-2.5 transition-all min-w-0 ${toneRingClass(opt.tone, active)}`}
                     >
-                      {opt.icon}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                        {opt.title}
-                      </p>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                        {opt.subtitle}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                      <div
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${toneIconClass(opt.tone, active)}`}
+                      >
+                        {opt.icon}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0] truncate">
+                          {opt.title}
+                        </p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 truncate mt-0.5">
+                          {opt.subtitle}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           {/* BAND 3: Focused Inputs for Selected Step Only */}
-          <section className="flex-1 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] border border-slate-200 dark:border-[#2F6BFF]/40 px-3.5 py-3 flex flex-col justify-between gap-2.5 min-h-0">
+          {availableActions.length > 0 && (
+          <section className="flex-1 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 px-3.5 py-3 flex flex-col justify-between gap-2.5 min-h-0">
             {/* Case A: Pure Final Sheet Issuance */}
             {isPureFinalSheetForm && (
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                       شماره برگ قطعی
                     </label>
                     <input
@@ -1828,11 +2019,11 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                       value={finalDocNumber}
                       onChange={(e) => setFinalDocNumber(e.target.value)}
                       dir="ltr"
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-white text-left min-h-[38px]"
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] text-left min-h-[38px]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                       تاریخ صدور برگ قطعی *
                     </label>
                     <JalaliDatePicker
@@ -1843,7 +2034,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                       تاریخ ابلاغ برگ قطعی *
                     </label>
                     <JalaliDatePicker
@@ -1857,7 +2048,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                       آخرین مهلت پرداخت / اقدام *
                     </label>
                     <JalaliDatePicker
@@ -1875,7 +2066,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     value={actionNotes}
                     onChange={(e) => setActionNotes(e.target.value)}
                     placeholder="توضیحات این مرحله (اختیاری)..."
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white min-h-[40px]"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] min-h-[40px]"
                   />
                   {renderAttachmentBar('پیوست اسکن برگ قطعی')}
                 </div>
@@ -1887,7 +2078,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                       شماره ابلاغ دعوت‌نامه *
                     </label>
                     <input
@@ -1896,11 +2087,11 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                       onChange={(e) => setReferenceNumber(e.target.value)}
                       dir="ltr"
                       placeholder="مثلاً 1403-8821"
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-white text-left min-h-[38px]"
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] text-left min-h-[38px]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                       تاریخ ابلاغ دعوت‌نامه *
                     </label>
                     <JalaliDatePicker
@@ -1911,7 +2102,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                       تاریخ جلسه رسیدگی *
                     </label>
                     <JalaliDatePicker
@@ -1922,7 +2113,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                       ساعت رسیدگی *
                     </label>
                     <input
@@ -1931,11 +2122,11 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                       onChange={(e) => setHearingTime(e.target.value)}
                       dir="ltr"
                       placeholder="10:30"
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-white text-left min-h-[38px]"
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] text-left min-h-[38px]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                       مکان رسیدگی
                     </label>
                     <input
@@ -1943,17 +2134,30 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                       value={hearingLocation}
                       onChange={(e) => setHearingLocation(e.target.value)}
                       placeholder="مثلاً هیأت بدوی شعبه ۳ / اداره کل..."
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white min-h-[38px]"
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] min-h-[38px]"
                     />
                   </div>
                 </div>
+                {selectedAction === 'board_invite_reschedule_taxpayer' && (
+                  <label className="flex items-center gap-2 rounded-xl border border-amber-300 dark:border-amber-700/70 aizome:border-[#FF5B14]/45 bg-amber-50/75 dark:bg-amber-950/35 aizome:bg-[#273661] px-3 py-2 text-xs font-bold text-amber-950 dark:text-amber-100 aizome:text-[#DCDFE0] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={taxAdminApproved}
+                      onChange={(e) => setTaxAdminApproved(e.target.checked)}
+                      className="aizome:accent-[#FF5B14]"
+                    />
+                    <span>
+                      موافقت سازمان امور مالیاتی با درخواست تجدید جلسه مودی اخذ شده است *
+                    </span>
+                  </label>
+                )}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-center">
                   <input
                     type="text"
                     value={actionNotes}
                     onChange={(e) => setActionNotes(e.target.value)}
                     placeholder="توضیحات دعوت‌نامه یا نکات جلسه (اختیاری)..."
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white min-h-[40px]"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] min-h-[40px]"
                   />
                   {renderAttachmentBar('پیوست ابلاغیه دعوت به هیأت')}
                 </div>
@@ -1965,7 +2169,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                       شماره ابلاغ قرار کارشناسی *
                     </label>
                     <input
@@ -1974,11 +2178,11 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                       onChange={(e) => setReferenceNumber(e.target.value)}
                       dir="ltr"
                       placeholder="مثلاً 1403-419"
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-white text-left min-h-[38px]"
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] text-left min-h-[38px]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                       تاریخ ابلاغ قرار *
                     </label>
                     <JalaliDatePicker
@@ -1989,7 +2193,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                       نام کارشناس / کارشناس رسمی *
                     </label>
                     <input
@@ -1997,11 +2201,11 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                       value={expertName}
                       onChange={(e) => setExpertName(e.target.value)}
                       placeholder="نام و نام خانوادگی کارشناس"
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white min-h-[38px]"
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] min-h-[38px]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                       مهلت پیگیری قرار *
                     </label>
                     <JalaliDatePicker
@@ -2019,7 +2223,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     value={actionNotes}
                     onChange={(e) => setActionNotes(e.target.value)}
                     placeholder="موضوع قرار کارشناسی یا مدارک مورد نیاز (اختیاری)..."
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white min-h-[40px]"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] min-h-[40px]"
                   />
                   {renderAttachmentBar('پیوست ابلاغ قرار کارشناسی')}
                 </div>
@@ -2030,13 +2234,13 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
             {isAdjustedForm && (
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-extrabold text-teal-800 dark:text-teal-300">
+                  <span className="text-[11px] font-extrabold text-teal-800 dark:text-teal-300 aizome:text-[#FF7A40]">
                     ورود ارقام جدید تعدیل / توافق‌شده (ریال)
                   </span>
                   <button
                     type="button"
                     onClick={handleCopyPreviousNumbers}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#16203B] px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:border-teal-600 aizome:hover:border-[#FF5B14]"
                   >
                     <Copy className="w-3 h-3" />
                     <span>کپی ارقام فعلی برای ویرایش</span>
@@ -2047,7 +2251,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                 {selectedAction === 'art238_agree' ? (
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-0.5">
+                      <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5">
                         شماره برگ تشخیص جدید
                       </label>
                       <input
@@ -2055,11 +2259,11 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                         value={newDocNumber}
                         onChange={(e) => setNewDocNumber(e.target.value)}
                         dir="ltr"
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono-num text-left min-h-[34px]"
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] aizome:text-[#DCDFE0] aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] px-2.5 py-1.5 text-xs font-mono-num text-left min-h-[34px]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-0.5">
+                      <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5">
                         تاریخ صدور جدید *
                       </label>
                       <JalaliDatePicker
@@ -2070,7 +2274,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-0.5">
+                      <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5">
                         تاریخ ابلاغ جدید *
                       </label>
                       <JalaliDatePicker
@@ -2084,7 +2288,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-0.5">
+                      <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5">
                         مهلت اقدام جدید *
                       </label>
                       <JalaliDatePicker
@@ -2099,7 +2303,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                 ) : (
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-0.5">
+                      <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5">
                         شماره رای *
                       </label>
                       <input
@@ -2108,11 +2312,11 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                         onChange={(e) => setReferenceNumber(e.target.value)}
                         dir="ltr"
                         placeholder="شماره رای"
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono-num text-left min-h-[34px]"
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] px-2.5 py-1.5 text-xs font-mono-num text-left min-h-[34px]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-0.5">
+                      <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5">
                         تاریخ ابلاغ رای *
                       </label>
                       <JalaliDatePicker
@@ -2129,7 +2333,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     {mustIssueFinalOnBoardAppeal ? (
                       <>
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-0.5">
+                          <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5">
                             شماره برگ قطعی صادره
                           </label>
                           <input
@@ -2137,11 +2341,11 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                             value={finalDocNumber}
                             onChange={(e) => setFinalDocNumber(e.target.value)}
                             dir="ltr"
-                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono-num text-left min-h-[34px]"
+                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] aizome:text-[#DCDFE0] aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] px-2.5 py-1.5 text-xs font-mono-num text-left min-h-[34px]"
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-0.5">
+                          <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5">
                             مهلت برگ قطعی *
                           </label>
                           <JalaliDatePicker
@@ -2155,7 +2359,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                       </>
                     ) : (
                       <div>
-                        <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-0.5">
+                        <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5">
                           آخرین مهلت اقدام
                         </label>
                         <JalaliDatePicker
@@ -2173,7 +2377,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                 {/* 8 Financial Figures */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5 truncate">
+                    <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5 truncate">
                       درآمد مشمول مالیات
                     </label>
                     <FormattedNumberInput
@@ -2188,7 +2392,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5 truncate">
+                    <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5 truncate">
                       مشوق تبصره ۷ ماده ۱۰۵
                     </label>
                     <FormattedNumberInput
@@ -2205,7 +2409,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5 truncate">
+                    <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5 truncate">
                       مالیات متعلق
                     </label>
                     <FormattedNumberInput
@@ -2220,7 +2424,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5 truncate">
+                    <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5 truncate">
                       جرائم مالیاتی
                     </label>
                     <FormattedNumberInput
@@ -2235,18 +2439,22 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5 truncate">
+                    <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5 truncate">
                       بخشودگی مالیاتی
                     </label>
                     <FormattedNumberInput
                       compact
                       value={taxExemptionInput}
                       onChange={(v) => updateDebtComponent('exemption', v)}
-                      placeholder="۰"
+                      placeholder={
+                        taxCase.taxExemptionRials !== undefined
+                          ? formatGroupedDigits(taxCase.taxExemptionRials)
+                          : '۰'
+                      }
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5 truncate">
+                    <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5 truncate">
                       مالیات پرداختی
                     </label>
                     <FormattedNumberInput
@@ -2257,7 +2465,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5 truncate">
+                    <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-0.5 truncate">
                       جوائز خوش‌حسابی
                     </label>
                     <FormattedNumberInput
@@ -2268,12 +2476,14 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-teal-800 dark:text-teal-300 mb-0.5 truncate">
+                    <label className="block text-[10px] font-bold text-teal-800 dark:text-teal-300 aizome:text-[#FF7A40] mb-0.5 truncate">
                       بدهی مالیاتی نهایی
                       {debtDelta !== undefined && (
                         <span
                           className={`mr-1 font-mono-num ${
-                            debtDelta <= 0 ? 'text-teal-700' : 'text-rose-600'
+                            debtDelta <= 0
+                              ? 'text-teal-700 aizome:text-emerald-300'
+                              : 'text-rose-600 aizome:text-rose-400'
                           }`}
                         >
                           ({debtDelta <= 0 ? 'کاهش' : 'افزایش'})
@@ -2288,7 +2498,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                         setTaxDebtInput(v);
                       }}
                       placeholder={formatGroupedDigits(prevDebt)}
-                      className="border-teal-400 dark:border-teal-800 bg-teal-50/50 dark:bg-teal-950/30 font-bold"
+                      className="border-teal-400 dark:border-teal-800 aizome:border-[#FF5B14]/45 bg-teal-50/50 dark:bg-teal-950/30 aizome:bg-[#273661] font-bold"
                     />
                   </div>
                 </div>
@@ -2299,7 +2509,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     value={actionNotes}
                     onChange={(e) => setActionNotes(e.target.value)}
                     placeholder="خلاصه رای / توافق (اختیاری)..."
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-white min-h-[36px]"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] min-h-[36px]"
                   />
                   {renderAttachmentBar('پیوست رای یا صورتجلسه', true)}
                 </div>
@@ -2314,7 +2524,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                         {selectedAction.includes('verdict') ||
                         selectedAction.includes('remand') ||
                         selectedAction.includes('affirm')
@@ -2334,7 +2544,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                         {selectedAction.includes('verdict') ||
                         selectedAction.includes('remand') ||
                         selectedAction.includes('affirm')
@@ -2347,14 +2557,14 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                         onChange={(e) => setReferenceNumber(e.target.value)}
                         dir="ltr"
                         placeholder="مثلاً 1403-9201"
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-white text-left min-h-[38px]"
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] text-left min-h-[38px]"
                       />
                     </div>
 
                     {mustIssueFinalOnBoardAppeal ? (
                       <>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                             شماره برگ قطعی صادره
                           </label>
                           <input
@@ -2362,11 +2572,11 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                             value={finalDocNumber}
                             onChange={(e) => setFinalDocNumber(e.target.value)}
                             dir="ltr"
-                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-left min-h-[38px]"
+                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] aizome:text-[#DCDFE0] aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] px-3 py-2 text-xs font-mono-num text-left min-h-[38px]"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                             مهلت برگ قطعی *
                           </label>
                           <JalaliDatePicker
@@ -2380,7 +2590,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                       </>
                     ) : (
                       <div className="sm:col-span-2 lg:col-span-2">
-                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                           آخرین مهلت پیگیری / اقدام بعدی
                         </label>
                         <JalaliDatePicker
@@ -2400,18 +2610,18 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                       value={actionNotes}
                       onChange={(e) => setActionNotes(e.target.value)}
                       placeholder="شرح خلاصه اقدام، مرجع یا توضیحات این مرحله (اختیاری)..."
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white min-h-[40px]"
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 aizome:focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] min-h-[40px]"
                     />
                     {renderAttachmentBar(
-                      `پیوست سند (${currentOption.title})`,
+                      `پیوست سند (${currentOption?.title ?? ''})`,
                     )}
                   </div>
                 </div>
               )}
 
             {/* Footer Action Strip */}
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 aizome:border-[#DCDFE0]/15 flex items-center justify-between gap-3 shrink-0">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 truncate">
                 تمام مراحل قبلی در سوابق پرونده حفظ شده و این مرحله به تاریخچه
                 اضافه می‌شود.
               </p>
@@ -2419,14 +2629,14 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 min-h-[38px]"
+                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#16203B] text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] min-h-[38px]"
                 >
                   انصراف
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] disabled:opacity-60 text-xs font-bold transition-colors min-h-[38px] whitespace-nowrap shadow-sm"
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] disabled:opacity-60 text-xs font-bold transition-colors min-h-[38px] whitespace-nowrap shadow-sm"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>
@@ -2436,6 +2646,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
               </div>
             </div>
           </section>
+          )}
         </div>
       </form>
     </div>
@@ -2449,11 +2660,17 @@ export const CaseWorkflowModal: React.FC<CaseWorkflowModalProps> = (props) => {
         businessName={props.businessName}
         taxCase={props.taxCase}
         initialSelectedEventType={props.initialSelectedEventType}
+        initialStepCursor={props.initialStepCursor}
+        insertBeforeEventId={props.insertBeforeEventId}
         onClose={props.onClose}
         onAppendEvent={props.onAppendEvent}
+        onInsertEventsBefore={props.onInsertEventsBefore}
+        onUpdateEvent={props.onUpdateEvent}
         onVoidLastEvent={props.onVoidLastEvent}
+        onDeleteCaseEventWithHierarchy={props.onDeleteCaseEventWithHierarchy}
         onRequestDeleteCase={props.onRequestDeleteCase}
         onPreviewAttachment={props.onPreviewAttachment}
+        onOpenSpecialistReferral={props.onOpenSpecialistReferral}
       />
     );
   }

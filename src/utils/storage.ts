@@ -8,6 +8,7 @@ import {
 } from '../types/tax';
 import {formatDocumentTitle} from './caseChains';
 import {deriveTaxCaseState, resolveCaseEngine} from './caseLifecycle';
+import {getCasePaymentSummary} from './casePayments';
 import {toPersianDigits} from './jalali';
 
 const KEYS = {
@@ -115,13 +116,17 @@ export function saveSession(session: ActiveSession | null): void {
   safeWrite(KEYS.session, session);
 }
 
-export function loadTheme(): 'light' | 'dark' {
-  const saved = safeRead<'light' | 'dark' | null>(KEYS.theme, null);
-  if (saved === 'light' || saved === 'dark') return saved;
+export type AppTheme = 'light' | 'dark' | 'aizome';
+
+export function loadTheme(): AppTheme {
+  const saved = safeRead<string | null>(KEYS.theme, null);
+  if (saved === 'light' || saved === 'dark' || saved === 'aizome') {
+    return saved;
+  }
   return 'light';
 }
 
-export function saveTheme(theme: 'light' | 'dark'): void {
+export function saveTheme(theme: AppTheme): void {
   safeWrite(KEYS.theme, theme);
 }
 
@@ -150,6 +155,31 @@ export interface StoredAttachmentRecord {
   mimeType: string;
   size: number;
   blob: Blob;
+}
+
+const BLOCKED_ATTACHMENT_MIME_TYPES = new Set([
+  'image/svg+xml',
+  'text/html',
+  'application/xhtml+xml',
+  'application/javascript',
+  'text/javascript',
+  'application/x-msdownload',
+]);
+const BLOCKED_ATTACHMENT_EXTENSIONS = /\.(svg|html?|xhtml|js|mjs|exe|bat|cmd|sh)$/i;
+const MAX_ATTACHMENT_SIZE_BYTES = 15 * 1024 * 1024;
+
+export function validateAttachmentFile(file: File): string | null {
+  if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
+    return 'حجم فایل پیوست نباید بیشتر از ۱۵ مگابایت باشد.';
+  }
+  const mime = (file.type || '').toLowerCase().trim();
+  if (
+    BLOCKED_ATTACHMENT_MIME_TYPES.has(mime) ||
+    BLOCKED_ATTACHMENT_EXTENSIONS.test(file.name || '')
+  ) {
+    return 'فرمت این فایل مجاز نیست. لطفاً تصویر (PNG/JPG/WebP)، PDF یا فایل Word انتخاب کنید.';
+  }
+  return null;
 }
 
 export async function saveAttachmentBlob(
@@ -183,6 +213,22 @@ export async function getAttachmentBlob(
     req.onsuccess = () => resolve((req.result as StoredAttachmentRecord) || null);
     req.onerror = () => reject(req.error);
   });
+}
+
+export function collectCaseAttachmentIds(taxCase: TaxCase): string[] {
+  const ids: string[] = [];
+  if (taxCase.attachment?.id) ids.push(taxCase.attachment.id);
+  taxCase.stageAttachments?.forEach((att) => ids.push(att.id));
+  taxCase.workflowEvents?.forEach((evt) => {
+    if (evt.attachment?.id) ids.push(evt.attachment.id);
+  });
+  taxCase.events?.forEach((evt) => {
+    if (evt.attachment?.id) ids.push(evt.attachment.id);
+  });
+  taxCase.payments?.forEach((pay) => {
+    if (pay.attachment?.id) ids.push(pay.attachment.id);
+  });
+  return ids;
 }
 
 export async function deleteAttachmentBlob(id: string): Promise<void> {
@@ -228,6 +274,8 @@ export const EXCEL_CSV_HEADERS = [
   'شماره رای هیأت بدوی',
   'تاریخ رای هیأت بدوی',
   'فایل پیوست',
+  'مجموع پرداخت‌های ثبت‌شده',
+  'مانده پس از پرداخت',
   'توضیحات',
 ];
 
@@ -330,6 +378,9 @@ export function buildExcelCsvRows(
           boardVerdict?.notificationDate || boardVerdict?.eventDate || '—',
         ),
         attachmentCell,
+        getCasePaymentSummary(item, derived.effectiveDebtRials).totalPaidRials,
+        getCasePaymentSummary(item, derived.effectiveDebtRials)
+          .remainingDebtRials,
         noteParts.join(' | '),
       ];
     }
@@ -375,6 +426,10 @@ export function buildExcelCsvRows(
       item.boardVerdictNumber ? toPersianDigits(item.boardVerdictNumber) : '—',
       toPersianDigits(item.boardVerdictDate || '—'),
       item.attachment?.fileName || 'ندارد',
+      getCasePaymentSummary(item, item.taxDebtRials ?? item.amountRials)
+        .totalPaidRials,
+      getCasePaymentSummary(item, item.taxDebtRials ?? item.amountRials)
+        .remainingDebtRials,
       item.notes || '',
     ];
   });
@@ -386,7 +441,10 @@ export function exportCasesToExcelCsv(
   cases: TaxCase[],
 ): void {
   const escapeCell = (val: string | number) => {
-    const str = String(val ?? '').replace(/"/g, '""');
+    const raw = String(val ?? '');
+    const neutralized =
+      typeof val === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    const str = neutralized.replace(/"/g, '""');
     return `"${str}"`;
   };
 

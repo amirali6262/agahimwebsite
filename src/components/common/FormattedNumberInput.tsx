@@ -68,14 +68,14 @@ export const FormattedNumberInput: React.FC<FormattedNumberInputProps> = ({
   if (disabled) {
     return (
       <div
-        className={`w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 px-3 ${sizeClasses} flex items-center justify-between gap-2 ${className}`}
+        className={`w-full rounded-xl border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 bg-slate-100 dark:bg-slate-900 aizome:bg-[#16203B] px-3 ${sizeClasses} flex items-center justify-between gap-2 ${className}`}
       >
-        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 shrink-0">
           {unitLabel}
         </span>
         <span
           dir="ltr"
-          className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white font-mono-num tabular-nums text-left truncate"
+          className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0] font-mono-num tabular-nums text-left truncate"
         >
           {formattedValue || '—'}
         </span>
@@ -95,10 +95,10 @@ export const FormattedNumberInput: React.FC<FormattedNumberInputProps> = ({
         value={formattedValue}
         onChange={handleChange}
         placeholder={placeholder}
-        className={`w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-2.5 ${unitLabel ? 'pr-11' : 'pr-2.5'} ${sizeClasses} text-xs sm:text-sm text-slate-900 dark:text-white font-mono-num tabular-nums text-left focus:outline-none focus:ring-2 focus:ring-teal-600 ${className}`}
+        className={`w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] pl-2.5 ${unitLabel ? 'pr-11' : 'pr-2.5'} ${sizeClasses} text-xs sm:text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 font-mono-num tabular-nums text-left focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14] ${className}`}
       />
       {unitLabel && (
-        <span className="pointer-events-none absolute right-3 text-[11px] font-medium text-slate-400 dark:text-slate-500 select-none">
+        <span className="pointer-events-none absolute right-3 text-[11px] font-medium text-slate-400 dark:text-slate-500 aizome:text-[#DCDFE0]/55 select-none">
           {unitLabel}
         </span>
       )}

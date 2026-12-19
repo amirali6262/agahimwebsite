@@ -215,7 +215,7 @@ export function getWorkflowBadgeInfo(item: TaxCase): {
         label,
         tone: 'rose',
         badgeClass:
-          'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900',
+          'bg-rose-50 dark:bg-rose-950/40 aizome:bg-rose-950/45 text-rose-700 dark:text-rose-300 aizome:text-rose-200 border-rose-200 dark:border-rose-900 aizome:border-rose-700/60',
       };
     }
 
@@ -229,7 +229,7 @@ export function getWorkflowBadgeInfo(item: TaxCase): {
         label,
         tone: 'amber',
         badgeClass:
-          'bg-[#EDE0C6] dark:bg-[#2F6BFF]/20 text-[#57350B] dark:text-[#90AEFF] border-[#B89B64] dark:border-[#2F6BFF]/50',
+          'bg-[#EDE0C6] dark:bg-[#2F6BFF]/20 aizome:bg-[#273661] text-[#57350B] dark:text-[#90AEFF] aizome:text-[#FF7A40] border-[#B89B64] dark:border-[#2F6BFF]/50 aizome:border-[#FF5B14]/45',
       };
     }
 
@@ -242,7 +242,7 @@ export function getWorkflowBadgeInfo(item: TaxCase): {
         label,
         tone: 'teal',
         badgeClass:
-          'bg-[#1E3B2F] dark:bg-[#2F6BFF] text-[#F4EAD5] dark:text-white border-[#1E3B2F] dark:border-[#2F6BFF]',
+          'bg-[#1E3B2F] dark:bg-[#2F6BFF] aizome:bg-[#DCDFE0] text-[#F4EAD5] dark:text-white aizome:text-[#1C2747] border-[#1E3B2F] dark:border-[#2F6BFF] aizome:border-[#DCDFE0]',
       };
     }
 
@@ -250,7 +250,7 @@ export function getWorkflowBadgeInfo(item: TaxCase): {
       label,
       tone: 'neutral',
       badgeClass:
-        'bg-[#FAF4E6] dark:bg-[#0E1630] text-[#1E3B2F] dark:text-[#F6F4EE] border-[#D7C7A8] dark:border-[#2F6BFF]/40',
+        'bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#16203B] text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] border-[#D7C7A8] dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/25',
     };
   }
 
@@ -269,7 +269,7 @@ export function getWorkflowBadgeInfo(item: TaxCase): {
       label: status,
       tone: 'rose',
       badgeClass:
-        'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900',
+        'bg-rose-50 dark:bg-rose-950/40 aizome:bg-rose-950/45 text-rose-700 dark:text-rose-300 aizome:text-rose-200 border-rose-200 dark:border-rose-900 aizome:border-rose-700/60',
     };
   }
   if (
@@ -283,7 +283,7 @@ export function getWorkflowBadgeInfo(item: TaxCase): {
       label: status,
       tone: 'amber',
       badgeClass:
-        'bg-[#EDE0C6] dark:bg-[#2F6BFF]/20 text-[#57350B] dark:text-[#90AEFF] border-[#B89B64] dark:border-[#2F6BFF]/50',
+        'bg-[#EDE0C6] dark:bg-[#2F6BFF]/20 aizome:bg-[#273661] text-[#57350B] dark:text-[#90AEFF] aizome:text-[#FF7A40] border-[#B89B64] dark:border-[#2F6BFF]/50 aizome:border-[#FF5B14]/45',
     };
   }
   if (
@@ -297,14 +297,14 @@ export function getWorkflowBadgeInfo(item: TaxCase): {
       label: status,
       tone: 'teal',
       badgeClass:
-        'bg-[#1E3B2F] dark:bg-[#2F6BFF] text-[#F4EAD5] dark:text-white border-[#1E3B2F] dark:border-[#2F6BFF]',
+        'bg-[#1E3B2F] dark:bg-[#2F6BFF] aizome:bg-[#DCDFE0] text-[#F4EAD5] dark:text-white aizome:text-[#1C2747] border-[#1E3B2F] dark:border-[#2F6BFF] aizome:border-[#DCDFE0]',
     };
   }
   return {
     label: status,
     tone: 'neutral',
     badgeClass:
-      'bg-[#FAF4E6] dark:bg-[#0E1630] text-[#1E3B2F] dark:text-[#F6F4EE] border-[#D7C7A8] dark:border-[#2F6BFF]/40',
+      'bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#16203B] text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] border-[#D7C7A8] dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/25',
   };
 }
 
@@ -326,13 +326,15 @@ export function getCaseAlertEvaluation(
   leadDays: number,
 ): CaseAlertEvaluation {
   if (resolveCaseEngine(item) !== 'events') {
+    const legacyStage = getEffectiveWorkflowStage(item);
+    const isClosedLegacy = legacyStage === 'closed_no_remand';
     const daysLeft = daysUntilJalaliDate(item.dueDate);
     return {
       dueDate: item.dueDate,
       daysLeft,
       reminderDate: null,
       reminderDaysLeft: null,
-      isUrgent: daysLeft !== null && daysLeft <= leadDays,
+      isUrgent: !isClosedLegacy && daysLeft !== null && daysLeft <= leadDays,
       reminderActive: false,
       debtRials: item.taxDebtRials ?? item.amountRials ?? 0,
       statusLabel: getEffectiveWorkflowStatus(item),
@@ -409,32 +411,36 @@ export function getDueBadgeText(
 ): {label: string; className: string; isUrgent: boolean} {
   const days = daysUntilJalaliDate(dueDate);
   if (days === null) {
-    return {label: '—', className: 'text-slate-500', isUrgent: false};
+    return {
+      label: '—',
+      className: 'text-slate-500 aizome:text-[#DCDFE0]/60',
+      isUrgent: false,
+    };
   }
   if (days < 0) {
     return {
       label: `${toPersianDigits(Math.abs(days))} روز تاخیر از موعد`,
-      className: 'text-rose-600 dark:text-rose-400 font-bold',
+      className: 'text-rose-600 dark:text-rose-400 aizome:text-rose-300 font-bold',
       isUrgent: true,
     };
   }
   if (days === 0) {
     return {
       label: 'امروز آخرین مهلت است',
-      className: 'text-rose-600 dark:text-rose-400 font-bold',
+      className: 'text-rose-600 dark:text-rose-400 aizome:text-rose-300 font-bold',
       isUrgent: true,
     };
   }
   if (days <= leadDays) {
     return {
       label: `${toPersianDigits(days)} روز تا سررسید`,
-      className: 'text-[#6B4210] dark:text-[#FF9240] font-bold',
+      className: 'text-[#6B4210] dark:text-[#FF9240] aizome:text-[#FF7A40] font-bold',
       isUrgent: true,
     };
   }
   return {
     label: `${toPersianDigits(days)} روز باقیمانده`,
-    className: 'text-slate-500 dark:text-slate-400',
+    className: 'text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70',
     isUrgent: false,
   };
 }
@@ -557,6 +563,7 @@ function finalizeChain(nodes: TaxCase[], leadDays: number): TaxCaseChain {
     (FINALIZED_STAGES.has(latestStage) || FINALIZED_STATUSES.has(latestStatus));
 
   const hasActionableFinalDeadline =
+    latestStage !== 'closed_no_remand' &&
     latestCase.documentType === 'برگ قطعی' &&
     daysLeft !== null &&
     daysLeft <= leadDays;

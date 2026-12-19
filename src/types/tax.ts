@@ -272,6 +272,8 @@ export type CaseObjectorParty = 'مودی' | 'اداره';
 
 export type DivanResidencyType = 'inside' | 'outside';
 
+export type BoardInviteRescheduleKind = 'session_not_held' | 'taxpayer_request';
+
 export interface TaxCaseNumbersSnapshot {
   taxableIncomeRials?: number;
   article105IncentiveRials?: number;
@@ -298,6 +300,8 @@ export interface TaxCaseEvent {
   expertResult?: string;
   art238Outcome?: 'agreement' | 'compliance' | 'disagreement';
   boardLevel?: CaseBoardLevel;
+  reinviteReasonKind?: BoardInviteRescheduleKind;
+  taxAdministrationApproved?: boolean;
   hearingDate?: string;
   hearingTime?: string;
   hearingLocation?: string;
@@ -321,6 +325,106 @@ export interface TaxCaseEvent {
   voidedAt?: string;
   voidReason?: string;
   createdAt: string;
+}
+
+export type PaymentMethod =
+  | 'نقدی / فیش بانکی'
+  | 'چک'
+  | 'قسط'
+  | 'تهاتر / سایر';
+
+export const PAYMENT_METHODS: readonly PaymentMethod[] = [
+  'نقدی / فیش بانکی',
+  'چک',
+  'قسط',
+  'تهاتر / سایر',
+] as const;
+
+export type PaymentStatus = 'paid' | 'pending';
+
+export interface CasePaymentRecord {
+  id: string;
+  amountRials: number;
+  paymentDate: string; // YYYY/MM/DD Jalali (تاریخ پرداخت یا سررسید قسط)
+  status: PaymentStatus; // paid = تسویه‌شده، pending = قسط/چک در انتظار پرداخت
+  method: PaymentMethod;
+  receiptNumber?: string;
+  installmentIndex?: number;
+  installmentTotal?: number;
+  notes?: string;
+  attachment?: AttachmentMeta;
+  createdAt: string;
+}
+
+export type SpecialistReferralType =
+  | 'لایحه نویسی'
+  | 'حضور در هیات'
+  | 'واگذاری کل پرونده';
+
+export const SPECIALIST_REFERRAL_TYPES: readonly SpecialistReferralType[] = [
+  'لایحه نویسی',
+  'حضور در هیات',
+  'واگذاری کل پرونده',
+] as const;
+
+export interface SpecialistReferralRecord {
+  id: string;
+  requestType: SpecialistReferralType;
+  stageLabel: string;
+  contactName: string;
+  contactPhone: string;
+  notes?: string;
+  createdAt: string;
+}
+
+export type DeclarationFilingStatus = 'timely' | 'late' | 'not_filed';
+
+export const DECLARATION_FILING_STATUS_OPTIONS: readonly {
+  value: DeclarationFilingStatus;
+  label: string;
+  shortLabel: string;
+  hint: string;
+}[] = [
+  {
+    value: 'timely',
+    label: 'اظهارنامه به‌موقع تسلیم شده',
+    shortLabel: 'به‌موقع',
+    hint: 'جریمه مابه‌التفاوت برگ تشخیص از تاریخ ابلاغ برگ تشخیص و جریمه مالیات ابرازی پرداخت‌نشده از تاریخ انقضای مهلت تسلیم اظهارنامه محاسبه می‌شود.',
+  },
+  {
+    value: 'late',
+    label: 'اظهارنامه خارج از موعد تسلیم شده',
+    shortLabel: 'خارج از موعد',
+    hint: 'مبدأ محاسبه جریمه ۲.۵٪ ماهانه، تاریخ انقضای مهلت تسلیم اظهارنامه همان سال است (نه تاریخ ابلاغ برگ تشخیص).',
+  },
+  {
+    value: 'not_filed',
+    label: 'اظهارنامه تسلیم نشده است',
+    shortLabel: 'عدم تسلیم',
+    hint: 'مبدأ محاسبه جریمه ۲.۵٪ ماهانه، تاریخ انقضای مهلت تسلیم اظهارنامه همان سال است (نه تاریخ ابلاغ برگ تشخیص).',
+  },
+] as const;
+
+export type Article190CalculationMode =
+  | 'exact_days'
+  | 'full_months'
+  | 'ceil_months';
+
+export type Article192TaxpayerGroup = 'corporate_business' | 'other';
+export type Article192BaseMode = 'income' | 'tax';
+
+export type Article193BooksPenaltyKind =
+  | 'none'
+  | 'not_provided_20'
+  | 'rejected_10';
+
+export interface PerformancePenaltyBreakdown {
+  article190Rials?: number; // ماده ۱۹۰: جریمه تأخیر پرداخت (۲.۵٪ ماهانه)
+  article192Rials?: number; // ماده ۱۹۲: عدم تسلیم اظهارنامه، کتمان درآمد یا هزینه غیرواقعی (۳۰٪/۱۰٪ غیرقابل بخشودگی)
+  article193BalanceSheetRials?: number; // ماده ۱۹۳: عدم تسلیم ترازنامه و سود و زیان (۲۰٪ مقطوع)
+  article193BooksKind?: Article193BooksPenaltyKind; // عدم ارائه دفاتر (۲۰٪) یا رد دفاتر (۱۰٪)
+  article193BooksRials?: number; // ماده ۱۹۳: جریمه دفاتر قانونی
+  article272AuditRials?: number; // ماده ۲۷۲: عدم ارائه گزارش حسابرسی در مهلت مقرر (۲۰٪ مقطوع)
 }
 
 export interface TaxCase {
@@ -369,6 +473,21 @@ export interface TaxCase {
   stageAttachments?: AttachmentMeta[];
   workflowEvents?: WorkflowEvent[];
   events?: TaxCaseEvent[];
+  payments?: CasePaymentRecord[];
+  specialistReferrals?: SpecialistReferralRecord[];
+  // اطلاعات اظهارنامه عملکرد برای محاسبه جریمه تأخیر ماده ۱۹۰ ق.م.م
+  declarationFilingStatus?: DeclarationFilingStatus;
+  declarationDeadlineDate?: string; // تاریخ انقضای مهلت تسلیم اظهارنامه (YYYY/MM/DD Jalali)
+  declaredTaxRials?: number; // مبلغ مالیات ابرازی (برای حالت تسلیم به‌موقع)
+  // اطلاعات جریمه کتمان درآمد و هزینه‌های غیرواقعی (ماده ۱۹۲ ق.م.م)
+  article192HasConcealment?: boolean;
+  article192TaxpayerGroup?: Article192TaxpayerGroup;
+  article192BaseMode?: Article192BaseMode;
+  article192ConcealedIncomeRials?: number;
+  article192TaxRatePercent?: number;
+  article192DirectTaxRials?: number;
+  // تفکیک جرائم مالیات بر عملکرد در برگ تشخیص (مواد ۱۹۰، ۱۹۲، ۱۹۳، ۲۷۲)
+  penaltyBreakdown?: PerformancePenaltyBreakdown;
   createdAt: string;
   updatedAt: string;
 }

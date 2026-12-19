@@ -1,12 +1,14 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant aizome (&:where(.aizome, .aizome *));
 
 /* ==========================================================================
    60-30-10 Color System (60% backgrounds / 30% text & cards / 10% buttons only)
    Palettes:
-     1. Light Mode : #F4EAD5 (bg) · #1E3B2F (text & cards) · #FF3EA5 (buttons only)
-     2. Brand Ref  : #2A3BF5 (bg) · #F6F4EE (text & cards) · #D6FF3D (buttons only)
-     3. Dark Mode  : #090A10 (bg) · #2F6BFF (text & cards) · #FF7A1A (buttons only)
+     1. Light Mode    : #F4EAD5 (bg) · #1E3B2F (text & cards) · #FF3EA5 (buttons only)
+     2. Brand Ref     : #2A3BF5 (bg) · #F6F4EE (text & cards) · #D6FF3D (buttons only)
+     3. Dark Mode     : #090A10 (bg) · #2F6BFF (text & cards) · #FF7A1A (buttons only)
+     4. Aizome Indigo : #1C2747 (60% main) · #DCDFE0 (30% secondary) · #FF5B14 (10% accent)
    ========================================================================== */
 :root {
   --palette-1-bg: #F4EAD5;
@@ -20,6 +22,10 @@
   --palette-3-bg: #090A10;
   --palette-3-surface: #2F6BFF;
   --palette-3-btn: #FF7A1A;
+
+  --palette-4-main: #1C2747;
+  --palette-4-secondary: #DCDFE0;
+  --palette-4-accent: #FF5B14;
 }
 
 @theme {
@@ -113,6 +119,53 @@ html.dark {
   --color-amber-500: #5E8DFF;
   --color-amber-600: #749AFF;
   --color-amber-700: #B9CCF7;
+}
+
+/* Aizome Indigo Theme Override anchored to Palette 4 (#1C2747 60% / #DCDFE0 30% / #FF5B14 10%) */
+html.aizome {
+  --color-slate-50: #16203B;
+  --color-slate-100: #1B2748;
+  --color-slate-200: #2C3A62;
+  --color-slate-300: #DCDFE0;
+  --color-slate-400: #B4BAC2;
+  --color-slate-500: #A3AAB3;
+  --color-slate-600: #C8CDD3;
+  --color-slate-700: #33436E;
+  --color-slate-800: #263358;
+  --color-slate-900: #222F54;
+  --color-slate-950: #151E38;
+
+  --color-teal-50: #182342;
+  --color-teal-100: #1F2D54;
+  --color-teal-200: #2F4070;
+  --color-teal-300: #DCDFE0;
+  --color-teal-400: #FF7A40;
+  --color-teal-500: #FF5B14;
+  --color-teal-600: #FF5B14;
+  --color-teal-700: #DCDFE0;
+  --color-teal-800: #FF5B14;
+  --color-teal-900: #151E38;
+  --color-teal-950: #131B33;
+
+  --color-emerald-50: #182442;
+  --color-emerald-100: #1F2E52;
+  --color-emerald-200: #2E4273;
+  --color-emerald-300: #86E0B5;
+  --color-emerald-400: #5ED49C;
+  --color-emerald-500: #34B87D;
+  --color-emerald-700: #DCDFE0;
+  --color-emerald-800: #B7F0D3;
+
+  --color-amber-50: #25273D;
+  --color-amber-100: #2E2F47;
+  --color-amber-200: #5E4B3C;
+  --color-amber-300: #FFB38A;
+  --color-amber-400: #FF874D;
+  --color-amber-500: #FF5B14;
+  --color-amber-600: #FF7A40;
+  --color-amber-700: #FFAE85;
+  --color-amber-800: #FFD0B8;
+  --color-amber-900: #FFE3D4;
 }
 
 @layer base {
