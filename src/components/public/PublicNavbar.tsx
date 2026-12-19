@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Menu, X} from 'lucide-react';
 
 export type PublicPage = 'home' | 'rules' | 'contact';
@@ -17,6 +17,14 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
   isLoggedIn,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 12);
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, {passive: true});
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   const navItems: {id: PublicPage; label: string}[] = [
     {id: 'home', label: 'صفحه نخست'},
@@ -30,8 +38,16 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#F4EAD5]/95 dark:bg-[#090A10]/95 aizome:bg-[#1C2747]/95 backdrop-blur-md border-b border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+    <header
+      className={`sticky top-0 z-40 bg-[#F4EAD5]/95 dark:bg-[#090A10]/95 aizome:bg-[#1C2747]/95 backdrop-blur-md border-b border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 transition-shadow duration-300 ${
+        scrolled ? 'shadow-lg shadow-[#1E3B2F]/10 dark:shadow-black/50' : ''
+      }`}
+    >
+      <div
+        className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8 transition-[height] duration-300 ${
+          scrolled ? 'h-14' : 'h-16'
+        }`}
+      >
         {/* Zone 1: Single Brand Wordmark / Logo */}
         <button
           type="button"
@@ -42,7 +58,9 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
           <img
             src="/assets/aistudio/download_4bf2ed15.png"
             alt="آگاهیم"
-            className="h-8 w-auto object-contain"
+            className={`w-auto object-contain transition-[height] duration-300 ${
+              scrolled ? 'h-7' : 'h-8'
+            }`}
           />
         </button>
 

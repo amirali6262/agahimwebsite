@@ -534,7 +534,7 @@ export default function App() {
             </Suspense>
           </main>
 
-          <footer className="border-t border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] py-8">
+          <footer className="border-t border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] pt-8 pb-28 sm:pb-8">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-4 text-xs text-[#284A3C] dark:text-[#90AEFF] aizome:text-[#DCDFE0]/80">
                 <span className="inline-flex items-center rounded-lg bg-[#1E3B2F] dark:bg-[#0E1630] dark:border dark:border-[#2F6BFF]/40 aizome:bg-[#16203B] aizome:border aizome:border-[#DCDFE0]/25 px-2 py-1">
