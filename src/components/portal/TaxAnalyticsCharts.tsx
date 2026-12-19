@@ -1,42 +1,52 @@
 import React, {useMemo} from 'react';
 import {TAX_DOCUMENT_TYPES, TAX_TYPES, TaxCase} from '../../types/tax';
-import {deriveTaxCaseState, resolveCaseEngine} from '../../utils/caseLifecycle';
+import {buildTaxCaseChains} from '../../utils/caseChains';
 import {formatRials, toPersianDigits} from '../../utils/jalali';
 
 interface TaxAnalyticsChartsProps {
   cases: TaxCase[];
 }
 
-function getChartCaseAmount(item: TaxCase): number {
-  if (resolveCaseEngine(item) === 'events') {
-    return deriveTaxCaseState(item).effectiveDebtRials;
-  }
-  return item.amountRials || 0;
+/**
+ * Charts use one row per case chain (latest node + currentDebtRials) so that
+ * superseded documents (parent assessment, final sheet, ...) are not counted twice
+ * and charts match the dashboard KPIs.
+ */
+function useChainRows(cases: TaxCase[]) {
+  return useMemo(
+    () =>
+      buildTaxCaseChains(cases, 0).map((chain) => ({
+        latest: chain.latestCase,
+        nodes: chain.nodes,
+        amount: chain.currentDebtRials,
+      })),
+    [cases],
+  );
 }
 
 export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
   cases,
 }) => {
+  const chainRows = useChainRows(cases);
+
   const byTaxType = useMemo(() => {
     const counts = TAX_TYPES.map((type) => {
-      const items = cases.filter((c) => c.taxType === type);
-      const total = items.reduce(
-        (sum, item) => sum + getChartCaseAmount(item),
-        0,
-      );
+      const items = chainRows.filter((c) => c.latest.taxType === type);
+      const total = items.reduce((sum, item) => sum + item.amount, 0);
       return {label: type, count: items.length, total};
     });
     const maxAmount = Math.max(1, ...counts.map((c) => c.total));
     return {counts, maxAmount};
-  }, [cases]);
+  }, [chainRows]);
 
   const byFiscalYear = useMemo(() => {
     const map = new Map<number, {count: number; total: number}>();
-    for (const c of cases) {
-      const prev = map.get(c.fiscalYear) || {count: 0, total: 0};
-      map.set(c.fiscalYear, {
+    for (const row of chainRows) {
+      const year = row.latest.fiscalYear;
+      const prev = map.get(year) || {count: 0, total: 0};
+      map.set(year, {
         count: prev.count + 1,
-        total: prev.total + getChartCaseAmount(c),
+        total: prev.total + row.amount,
       });
     }
     const sorted = Array.from(map.entries())
@@ -44,22 +54,19 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
       .map(([year, val]) => ({year, ...val}));
     const maxTotal = Math.max(1, ...sorted.map((s) => s.total));
     return {sorted, maxTotal};
-  }, [cases]);
+  }, [chainRows]);
 
   const byDocType = useMemo(() => {
     return TAX_DOCUMENT_TYPES.map((doc) => {
-      const items = cases.filter((c) => c.documentType === doc);
-      const totalAmount = items.reduce(
-        (sum, item) => sum + getChartCaseAmount(item),
-        0,
-      );
+      const items = chainRows.filter((c) => c.nodes.some((n) => n.documentType === doc));
+      const totalAmount = items.reduce((sum, item) => sum + item.amount, 0);
       return {
         label: doc,
         count: items.length,
         totalAmount,
       };
     });
-  }, [cases]);
+  }, [chainRows]);
 
   if (cases.length === 0) {
     return (

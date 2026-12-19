@@ -1,3 +1,5 @@
+import {JALALI_YEAR_MAX, JALALI_YEAR_MIN} from '../utils/jalali';
+
 export type EntityType = 'حقیقی' | 'حقوقی';
 
 export const TAX_TYPES = [
@@ -43,8 +45,8 @@ export function isAssessmentDocument(docType: TaxDocumentType): boolean {
 }
 
 export const FISCAL_YEARS: number[] = Array.from(
-  {length: 1500 - 1380 + 1},
-  (_, index) => 1380 + index,
+  {length: JALALI_YEAR_MAX - JALALI_YEAR_MIN + 1},
+  (_, index) => JALALI_YEAR_MIN + index,
 );
 
 export interface CustomerProfile {

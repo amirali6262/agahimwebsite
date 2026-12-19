@@ -3,6 +3,8 @@ import {Calendar, ChevronLeft, ChevronRight} from 'lucide-react';
 import {FISCAL_YEARS} from '../../types/tax';
 import {
   formatJalaliDate,
+  JALALI_YEAR_MAX,
+  JALALI_YEAR_MIN,
   getJalaliMonthDays,
   getJalaliWeekdayIndex,
   getTodayJalali,
@@ -73,7 +75,7 @@ export const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
 
   const goPrevMonth = () => {
     if (viewMonth === 1) {
-      if (viewYear > 1380) {
+      if (viewYear > JALALI_YEAR_MIN) {
         setViewMonth(12);
         setViewYear((y) => y - 1);
       }
@@ -84,7 +86,7 @@ export const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
 
   const goNextMonth = () => {
     if (viewMonth === 12) {
-      if (viewYear < 1500) {
+      if (viewYear < JALALI_YEAR_MAX) {
         setViewMonth(1);
         setViewYear((y) => y + 1);
       }

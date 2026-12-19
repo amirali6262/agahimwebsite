@@ -24,7 +24,6 @@ import {
   Trash2,
   UserCheck,
   Wallet,
-  X,
 } from 'lucide-react';
 import {
   AlertSettings,
@@ -38,6 +37,7 @@ import {
   TaxAssessmentSnapshot,
   TaxCase,
   TaxCaseEvent,
+  TaxCaseNumbersSnapshot,
   TaxDocumentType,
   TaxType,
   WorkflowEventSnapshot,
@@ -46,7 +46,6 @@ import {
   buildTaxCaseChains,
   canOpenWorkflow,
   formatDocumentTitle,
-  formatTaxTypeLabel,
   getCaseAlertEvaluation,
   getDueBadgeText,
   getEffectiveWorkflowStage,
@@ -74,6 +73,7 @@ import {
   exportCasesToExcelCsv,
   getTaxCaseDeletionGuard,
 } from '../../utils/storage';
+import {createId} from '../../utils/ids';
 import {getCasePaymentSummary} from '../../utils/casePayments';
 import {AttachmentPreviewModal} from './AttachmentPreviewModal';
 import {CasePaymentsModal} from './CasePaymentsModal';
@@ -519,7 +519,52 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
     onChangeTab('cases');
   };
 
-  const handleOpenEditCase = (item: TaxCase, editImmediately = true) => {
+    // Edits to financial figures in the general form must not be silently ignored
+  // for event-engine cases whose latest figures come from an event snapshot.
+  const reconcileEditedFiguresForEventsCase = (
+    original: TaxCase,
+    saved: TaxCase,
+  ): TaxCase => {
+    if (resolveCaseEngine(original) !== 'events') return saved;
+    const keys = [
+      'taxableIncomeRials',
+      'article105IncentiveRials',
+      'assessedTaxRials',
+      'taxPenaltiesRials',
+      'taxExemptionRials',
+      'paidTaxRials',
+      'goodComplianceRewardRials',
+      'taxDebtRials',
+    ] as const;
+    const changed = keys.some(
+      (key) => (original[key] ?? undefined) !== (saved[key] ?? undefined),
+    );
+    if (!changed) return saved;
+    const events = [...(saved.events ?? [])];
+    let lastFiguresIdx = -1;
+    for (let i = events.length - 1; i >= 0; i--) {
+      if (!events[i].voided && events[i].figures) {
+        lastFiguresIdx = i;
+        break;
+      }
+    }
+    // If no event carries figures, the root figures are already the source.
+    if (lastFiguresIdx === -1) return saved;
+    const snapshot: TaxCaseNumbersSnapshot = {
+      taxableIncomeRials: saved.taxableIncomeRials,
+      article105IncentiveRials: saved.article105IncentiveRials,
+      assessedTaxRials: saved.assessedTaxRials,
+      taxPenaltiesRials: saved.taxPenaltiesRials,
+      taxExemptionRials: saved.taxExemptionRials,
+      paidTaxRials: saved.paidTaxRials,
+      goodComplianceRewardRials: saved.goodComplianceRewardRials,
+      taxDebtRials: saved.taxDebtRials ?? 0,
+    };
+    events[lastFiguresIdx] = {...events[lastFiguresIdx], figures: snapshot};
+    return {...saved, events};
+  };
+
+    const handleOpenEditCase = (item: TaxCase, editImmediately = true) => {
     setDraftTemplate(null);
     setEditingCase(item);
     setFormInitialEditMode(editImmediately);
@@ -699,7 +744,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
       });
 
       const finalCase: TaxCase = {
-        id: `case_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        id: createId('case'),
         businessId: source.businessId,
         fiscalYear: source.fiscalYear,
         taxType: source.taxType,
@@ -768,7 +813,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
       const agreedDocType =
         source.documentType === 'برگ مطالبه' ? 'برگ مطالبه' : 'برگ تشخیص';
       const newAssessmentCase: TaxCase = {
-        id: `case_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        id: createId('case'),
         businessId: source.businessId,
         fiscalYear: source.fiscalYear,
         taxType: source.taxType,
@@ -1165,9 +1210,6 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
               const derived = isEvents
                 ? (chain.derivedState ?? deriveTaxCaseState(latest))
                 : null;
-              const alertEval = isEvents
-                ? getCaseAlertEvaluation(latest, alertSettings.leadDays)
-                : null;
               const effectiveDueDate = isEvents
                 ? (derived!.nextDeadline.date ?? '')
                 : latest.dueDate;
@@ -1192,8 +1234,18 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
               return (
                 <tr
                   key={chain.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`باز کردن خط زمانی ${formatDocumentTitle(latest)}`}
                   onClick={() => setTimelineChainId(chain.id)}
-                  className="hover:bg-[#F4EAD5]/70 dark:hover:bg-[#111B3D]/60 aizome:hover:bg-[#273661]/70 transition-colors cursor-pointer"
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setTimelineChainId(chain.id);
+                    }
+                  }}
+                  className="hover:bg-[#F4EAD5]/70 dark:hover:bg-[#111B3D]/60 aizome:hover:bg-[#273661]/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3EA5] dark:focus-visible:ring-[#FF7A1A] transition-colors cursor-pointer"
                 >
                   {/* Col 1: Title + clean unboxed metadata */}
                   <td className="py-3.5 px-4">
@@ -2422,6 +2474,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
               <div className="xl:col-span-7">
                 <JalaliDeadlineCalendar
                   cases={cases}
+                  leadDays={alertSettings.leadDays}
                   onSelectCase={handleOpenEditCase}
                 />
               </div>
@@ -2916,7 +2969,10 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           }}
           onSave={(saved) => {
             if (editingCase) {
-              onUpdateCase(Array.isArray(saved) ? saved[0] : saved);
+              const savedCase = Array.isArray(saved) ? saved[0] : saved;
+              onUpdateCase(
+                reconcileEditedFiguresForEventsCase(editingCase, savedCase),
+              );
             } else {
               onAddCase(saved);
             }

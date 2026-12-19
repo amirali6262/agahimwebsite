@@ -3,6 +3,7 @@ import {Download, FileText, X} from 'lucide-react';
 import {AttachmentMeta} from '../../types/tax';
 import {getAttachmentBlob} from '../../utils/storage';
 import {toPersianDigits} from '../../utils/jalali';
+import {useModalAccessibility} from '../../hooks/useModalAccessibility';
 
 interface AttachmentPreviewModalProps {
   meta: AttachmentMeta | null;
@@ -51,6 +52,8 @@ export const AttachmentPreviewModal: React.FC<AttachmentPreviewModalProps> = ({
     };
   }, [meta]);
 
+  const dialogRef = useModalAccessibility<HTMLDivElement>(Boolean(meta), onClose);
+
   if (!meta) return null;
 
   const SAFE_IMAGE_MIME_TYPES = new Set([
@@ -79,7 +82,9 @@ export const AttachmentPreviewModal: React.FC<AttachmentPreviewModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/75 aizome:bg-[#12192E]/80 backdrop-blur-sm p-4"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/75 aizome:bg-[#12192E]/80 backdrop-blur-sm p-4 focus:outline-none"
       role="dialog"
       aria-modal="true"
       aria-label="پیش‌نمایش سند پیوست"

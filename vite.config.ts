@@ -3,14 +3,19 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {fileURLToPath} from 'url';
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv} from 'vite';
+import {weglotPlugin} from '@weglot/translate-react/vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 const configDir = path.dirname(fileURLToPath(import.meta.url));
 
-export default defineConfig(() => {
+export default defineConfig((mode) => {
+  const WEGLOT_API_KEY = loadEnv(mode, '.', '').WEGLOT_API_KEY;
   return {
     plugins: [
+      ...(WEGLOT_API_KEY && mode !== 'test'
+        ? [weglotPlugin({apiKey: WEGLOT_API_KEY, sourceRoot: 'src'})]
+        : []),
       react(),
       tailwindcss(),
       VitePWA({

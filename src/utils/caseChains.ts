@@ -8,6 +8,11 @@ import {
 import {
   DerivedTaxCaseState,
   deriveTaxCaseState,
+  getLegacyStageId,
+  getLegacyStatusLabel,
+  LEGACY_DISPUTE_STAGES,
+  LEGACY_FINALIZED_STAGES,
+  LEGACY_FINALIZED_STATUSES,
   resolveCaseEngine,
 } from './caseLifecycle';
 import {daysUntilJalaliDate, toPersianDigits} from './jalali';
@@ -26,44 +31,10 @@ export interface TaxCaseChain {
   derivedState?: DerivedTaxCaseState;
 }
 
-const FINALIZED_STAGES = new Set<WorkflowStageId>([
-  'finalized',
-  'closed_no_remand',
-]);
-
-const FINALIZED_STATUSES = new Set([
-  'برگ قطعی صادره',
-  'قبول برگ تشخیص و صدور برگ قطعی',
-  'عدم توافق - صدور برگ قطعی',
-  'رای دیوان عدالت - عدم نقض',
-  'رای شورای عالی - عدم نقض',
-  'رای مستقیم و نهایی دیوان عدالت اداری',
-  'رای نهایی هیات ماده ۲۵۱ مکرر',
-]);
-
-const DISPUTE_STAGES = new Set<WorkflowStageId>([
-  'art238_objected',
-  'art238_expert_order',
-  'board_primary_objected',
-  'board_primary_invited',
-  'board_primary_expert_order',
-  'board_primary_expert_reinvited',
-  'board_primary_verdict',
-  'board_appeal_objected',
-  'board_appeal_invited',
-  'board_appeal_expert_order',
-  'board_appeal_expert_reinvited',
-  'supreme_council_objected',
-  'board_parallel_objected',
-  'board_parallel_invited',
-  'board_parallel_expert_order',
-  'board_parallel_expert_reinvited',
-  'board_parallel_verdict',
-  'divan_objected',
-  'divan_direct_requested',
-  'divan_direct_expert_order',
-  'art251_objected',
-]);
+// Single source of truth lives in caseLifecycle.ts.
+const FINALIZED_STAGES = LEGACY_FINALIZED_STAGES;
+const FINALIZED_STATUSES = LEGACY_FINALIZED_STATUSES;
+const DISPUTE_STAGES = LEGACY_DISPUTE_STAGES;
 
 export function formatTaxTypeLabel(
   taxType: TaxType,
@@ -108,84 +79,14 @@ export function getEffectiveWorkflowStatus(item: TaxCase): string {
   if (resolveCaseEngine(item) === 'events') {
     return deriveTaxCaseState(item).statusLabel;
   }
-  if (item.workflowStatus) return item.workflowStatus;
-  if (item.documentType === 'برگ مطالبه') return 'برگ مطالبه اولیه';
-  if (item.documentType === 'برگ تشخیص') return 'برگ تشخیص اولیه';
-  if (item.documentType === 'برگ قطعی') return 'برگ قطعی صادره';
-  return 'ثبت‌شده';
+  return getLegacyStatusLabel(item);
 }
 
 export function getEffectiveWorkflowStage(item: TaxCase): WorkflowStageId {
-  if (item.workflowStage) return item.workflowStage;
-
-  const st = getEffectiveWorkflowStatus(item);
-  switch (st) {
-    case 'برگ تشخیص اولیه':
-    case 'برگ مطالبه اولیه':
-    case 'توافق ممیز کل - صدور برگ تشخیص جدید':
-    case 'برگ تشخیص تعدیل‌شده (رای هیات بدوی)':
-      return 'initial_assessment';
-    case 'اعتراض ماده ۲۳۸ ق.م.م':
-      return 'art238_objected';
-    case 'قرار کارشناسی مجدد ماده ۲۳۸':
-      return 'art238_expert_order';
-    case 'عدم توافق - ثبت اعتراض به هیأت':
-      return 'board_primary_objected';
-    case 'ابلاغ دعوت به هیات بدوی':
-      return 'board_primary_invited';
-    case 'ابلاغ رای هیات - اجرای قرار کارشناسی':
-      return 'board_primary_expert_order';
-    case 'ابلاغ دعوت مجدد هیات بدوی (پس از قرار)':
-      return 'board_primary_expert_reinvited';
-    case 'رای هیات بدوی - تایید عینی برگ تشخیص':
-    case 'رای هیات بدوی - تعدیل برگ تشخیص':
-      return 'board_primary_verdict';
-    case 'اعتراض به هیأت تجدیدنظر':
-      return 'board_appeal_objected';
-    case 'ابلاغ دعوت به هیات تجدیدنظر':
-      return 'board_appeal_invited';
-    case 'قرار کارشناسی هیات تجدیدنظر':
-      return 'board_appeal_expert_order';
-    case 'ابلاغ دعوت مجدد هیات تجدیدنظر (پس از قرار)':
-      return 'board_appeal_expert_reinvited';
-    case 'اعتراض به شورای عالی مالیاتی':
-      return 'supreme_council_objected';
-    case 'رای شورای عالی - نقض و ارجاع به همعرض':
-    case 'رای دیوان عدالت - نقض و ارجاع به همعرض':
-      return 'board_parallel_objected';
-    case 'ابلاغ دعوت به هیات همعرض':
-      return 'board_parallel_invited';
-    case 'قرار کارشناسی هیات همعرض':
-      return 'board_parallel_expert_order';
-    case 'ابلاغ دعوت مجدد هیات همعرض (پس از قرار)':
-      return 'board_parallel_expert_reinvited';
-    case 'رای هیات همعرض - تایید عینی':
-    case 'رای هیات همعرض - تعدیل ارقام':
-      return 'board_parallel_verdict';
-    case 'دادخواست به دیوان عدالت اداری':
-      return 'divan_objected';
-    case 'شکایت مجدد دیوان - درخواست رای مستقیم':
-      return 'divan_direct_requested';
-    case 'ارجاع به کارشناس رسمی دیوان عدالت':
-      return 'divan_direct_expert_order';
-    case 'اعتراض ماده ۲۵۱ مکرر ق.م.م':
-      return 'art251_objected';
-    case 'رای شورای عالی - عدم نقض':
-    case 'رای دیوان عدالت - عدم نقض':
-      return 'closed_no_remand';
-    case 'قبول برگ تشخیص و صدور برگ قطعی':
-    case 'عدم توافق - صدور برگ قطعی':
-    case 'برگ قطعی صادره':
-    case 'رای هیات تجدیدنظر - تایید عینی':
-    case 'رای هیات تجدیدنظر - تعدیل ارقام':
-    case 'رای مستقیم و نهایی دیوان عدالت اداری':
-    case 'رای نهایی هیات ماده ۲۵۱ مکرر':
-      return 'finalized';
-    default:
-      return item.documentType === 'برگ قطعی'
-        ? 'finalized'
-        : 'initial_assessment';
+  if (resolveCaseEngine(item) === 'events') {
+    return item.workflowStage ?? 'initial_assessment';
   }
+  return getLegacyStageId(item);
 }
 
 export function canOpenWorkflow(item: TaxCase): boolean {
@@ -327,17 +228,24 @@ export function getCaseAlertEvaluation(
 ): CaseAlertEvaluation {
   if (resolveCaseEngine(item) !== 'events') {
     const legacyStage = getEffectiveWorkflowStage(item);
+    const legacyStatus = getEffectiveWorkflowStatus(item);
     const isClosedLegacy = legacyStage === 'closed_no_remand';
+    const isFinalizedLegacy =
+      FINALIZED_STAGES.has(legacyStage) || FINALIZED_STATUSES.has(legacyStatus);
     const daysLeft = daysUntilJalaliDate(item.dueDate);
     return {
       dueDate: item.dueDate,
       daysLeft,
       reminderDate: null,
       reminderDaysLeft: null,
-      isUrgent: !isClosedLegacy && daysLeft !== null && daysLeft <= leadDays,
+      isUrgent:
+        !isClosedLegacy &&
+        !isFinalizedLegacy &&
+        daysLeft !== null &&
+        daysLeft <= leadDays,
       reminderActive: false,
       debtRials: item.taxDebtRials ?? item.amountRials ?? 0,
-      statusLabel: getEffectiveWorkflowStatus(item),
+      statusLabel: legacyStatus,
     };
   }
 
@@ -530,7 +438,10 @@ function finalizeChain(nodes: TaxCase[], leadDays: number): TaxCaseChain {
     const derived = deriveTaxCaseState(latestCase);
     const alertEval = getCaseAlertEvaluation(latestCase, leadDays);
     const hasActionableFinalDeadline =
-      derived.stageId === 'final_sheet_issued' && alertEval.isUrgent;
+      derived.stageId === 'final_sheet_issued' &&
+      alertEval.isUrgent &&
+      alertEval.daysLeft !== null &&
+      alertEval.daysLeft >= 0;
     const isArchived =
       derived.isClosed || (derived.isFinalized && !hasActionableFinalDeadline);
     const hasUrgentDeadline =
@@ -566,6 +477,7 @@ function finalizeChain(nodes: TaxCase[], leadDays: number): TaxCaseChain {
     latestStage !== 'closed_no_remand' &&
     latestCase.documentType === 'برگ قطعی' &&
     daysLeft !== null &&
+    daysLeft >= 0 &&
     daysLeft <= leadDays;
 
   const isArchived = isFinalized && !hasActionableFinalDeadline;

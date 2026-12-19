@@ -139,12 +139,12 @@ export function getCaseEventDisplayTitle(
   return EVENT_ACTION_CATALOG[evt.type]?.title ?? evt.type;
 }
 
-const LEGACY_FINALIZED_STAGES = new Set<WorkflowStageId>([
+export const LEGACY_FINALIZED_STAGES = new Set<WorkflowStageId>([
   'finalized',
   'closed_no_remand',
 ]);
 
-const LEGACY_FINALIZED_STATUSES = new Set([
+export const LEGACY_FINALIZED_STATUSES = new Set([
   'برگ قطعی صادره',
   'قبول برگ تشخیص و صدور برگ قطعی',
   'عدم توافق - صدور برگ قطعی',
@@ -154,7 +154,7 @@ const LEGACY_FINALIZED_STATUSES = new Set([
   'رای نهایی هیات ماده ۲۵۱ مکرر',
 ]);
 
-const LEGACY_DISPUTE_STAGES = new Set<WorkflowStageId>([
+export const LEGACY_DISPUTE_STAGES = new Set<WorkflowStageId>([
   'art238_objected',
   'art238_expert_order',
   'board_primary_objected',
@@ -358,7 +358,7 @@ function deriveLegacyState(taxCase: TaxCase): DerivedTaxCaseState {
     (LEGACY_FINALIZED_STAGES.has(legacyStageId) ||
       LEGACY_FINALIZED_STATUSES.has(statusLabel));
 
-  let stepIndex = 0;
+  let stepIndex: number;
   if (legacyStageId === 'initial_assessment') stepIndex = 0;
   else if (
     legacyStageId === 'art238_objected' ||
@@ -2074,9 +2074,6 @@ export function insertCaseEventsBefore(
   };
 }
 
-export function getHorizontalStepsSummary(
-  state: DerivedTaxCaseState,
-): readonly string[] {
-  void state;
+export function getHorizontalStepsSummary(): readonly string[] {
   return HORIZONTAL_STAGE_STEPS;
 }

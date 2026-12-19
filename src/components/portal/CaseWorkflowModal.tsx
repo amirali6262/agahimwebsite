@@ -1,4 +1,6 @@
 import React, {useEffect, useMemo, useState} from 'react';
+import {useModalAccessibility} from '../../hooks/useModalAccessibility';
+import {createId} from '../../utils/ids';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -210,6 +212,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
   onPreviewAttachment,
   onOpenSpecialistReferral,
 }) => {
+  const dialogRef = useModalAccessibility<HTMLDivElement>(true, onClose);
   const today = getTodayJalali();
   const todayStr = getTodayJalaliString();
   const defaultDue = addDaysToJalali(today.jy, today.jm, today.jd, 30);
@@ -962,7 +965,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
     stageLabel: string,
   ): Promise<AttachmentMeta | undefined> => {
     if (!selectedFile) return undefined;
-    const attachmentId = `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const attachmentId = createId('att');
     await saveAttachmentBlob(attachmentId, selectedFile);
     return {
       id: attachmentId,
@@ -1009,7 +1012,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
     const cleanRef = toEnglishDigits(referenceNumber).trim();
     const cleanTime = toEnglishDigits(hearingTime).trim();
     const nowIso = new Date().toISOString();
-    const eventId = `evt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const eventId = createId('evt');
 
     // Validation per active form type
     if (isPureFinalSheetForm || mustIssueFinalOnBoardAppeal) {
@@ -1703,7 +1706,9 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[55] w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] flex flex-col overflow-hidden"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-[55] w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] flex flex-col overflow-hidden focus:outline-none"
       role="dialog"
       aria-modal="true"
       aria-label="فرم مرحله‌محور تعیین وضعیت پرونده مالیاتی"

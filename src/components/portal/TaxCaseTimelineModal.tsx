@@ -1,4 +1,5 @@
 import React, {useMemo, useState} from 'react';
+import {useModalAccessibility} from '../../hooks/useModalAccessibility';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -153,6 +154,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
   onPreviewAttachment,
   onOpenSpecialistReferral,
 }) => {
+  const dialogRef = useModalAccessibility<HTMLDivElement>(true, onClose);
   const {latestCase, nodes} = chain;
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -234,7 +236,9 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] flex flex-col overflow-hidden"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] flex flex-col overflow-hidden focus:outline-none"
       role="dialog"
       aria-modal="true"
       aria-label="خط زمانی و جزئیات پرونده مالیاتی"

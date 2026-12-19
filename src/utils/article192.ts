@@ -56,8 +56,66 @@ export function getArticle192PenaltyRate(
 }
 
 export function getDefaultIncomeTaxRate(entityType?: EntityType): number {
+  // Legal entities: flat 25% (Article 105). Individuals: progressive Article
+  // 131 brackets, approximated here by the top rate; the actual progressive
+  // calculation is done in computeArticle192Penalty.
   if (entityType === 'حقوقی') return 25;
   return 25;
+}
+
+interface IndividualTaxBracket {
+  upToRials: number | null;
+  ratePercent: number;
+}
+
+/**
+ * Article 131 progressive brackets for individuals (approximate, by fiscal year):
+ * - 1405 and later: 4B / 8B rials
+ * - 1394 to 1404: 500M / 1B rials
+ * - 1393 and earlier: 30M / 100M rials
+ */
+export function getIndividualIncomeTaxBrackets(
+  fiscalYear: number,
+): IndividualTaxBracket[] {
+  if (fiscalYear >= 1405) {
+    return [
+      {upToRials: 4_000_000_000, ratePercent: 15},
+      {upToRials: 8_000_000_000, ratePercent: 20},
+      {upToRials: null, ratePercent: 25},
+    ];
+  }
+  if (fiscalYear >= 1394) {
+    return [
+      {upToRials: 500_000_000, ratePercent: 15},
+      {upToRials: 1_000_000_000, ratePercent: 20},
+      {upToRials: null, ratePercent: 25},
+    ];
+  }
+  return [
+    {upToRials: 30_000_000, ratePercent: 15},
+    {upToRials: 100_000_000, ratePercent: 20},
+    {upToRials: null, ratePercent: 25},
+  ];
+}
+
+/** Computes progressive Article 131 tax on annual individual income. */
+export function computeIndividualIncomeTaxRials(
+  taxableIncomeRials: number,
+  fiscalYear: number,
+): number {
+  const income = Math.max(0, Math.round(taxableIncomeRials));
+  if (income <= 0) return 0;
+  const brackets = getIndividualIncomeTaxBrackets(fiscalYear);
+  let tax = 0;
+  let lowerBound = 0;
+  for (const bracket of brackets) {
+    const upper = bracket.upToRials ?? income;
+    const slice = Math.max(0, Math.min(income, upper) - lowerBound);
+    tax += slice * (bracket.ratePercent / 100);
+    if (bracket.upToRials === null || income <= bracket.upToRials) break;
+    lowerBound = bracket.upToRials;
+  }
+  return Math.round(tax);
 }
 
 /**
@@ -96,11 +154,18 @@ export function computeArticle192Penalty(params: {
         0,
     ),
   );
-  const rawTaxRate =
-    params.overrideTaxRatePercent ??
-    taxCase.article192TaxRatePercent ??
-    getDefaultIncomeTaxRate(entityType);
-  const taxRatePercent = Math.max(0, Math.min(100, Number(rawTaxRate) || 0));
+  const customRawTaxRate =
+    params.overrideTaxRatePercent ?? taxCase.article192TaxRatePercent;
+  const hasCustomTaxRate =
+    customRawTaxRate !== undefined &&
+    customRawTaxRate !== null &&
+    Number.isFinite(Number(customRawTaxRate));
+  const useProgressiveIndividualRate =
+    !hasCustomTaxRate && entityType === 'حقیقی' && baseMode === 'income';
+
+  const rawTaxRate = hasCustomTaxRate
+    ? Number(customRawTaxRate)
+    : getDefaultIncomeTaxRate(entityType);
 
   const directTaxRials = Math.max(
     0,
@@ -109,12 +174,25 @@ export function computeArticle192Penalty(params: {
     ),
   );
 
+  const progressiveTaxRials = useProgressiveIndividualRate
+    ? computeIndividualIncomeTaxRials(concealedIncomeRials, taxCase.fiscalYear)
+    : 0;
+  const effectiveTaxRatePercent =
+    useProgressiveIndividualRate
+      ? concealedIncomeRials > 0
+        ? Math.round((progressiveTaxRials / concealedIncomeRials) * 1000) / 10
+        : 15
+      : Math.max(0, Math.min(100, rawTaxRate));
+
   const taxOnConcealedRials =
     !applicable || !enabled
       ? 0
       : baseMode === 'tax'
         ? directTaxRials
-        : Math.round(concealedIncomeRials * (taxRatePercent / 100));
+        : useProgressiveIndividualRate
+          ? progressiveTaxRials
+          : Math.round(concealedIncomeRials * (effectiveTaxRatePercent / 100));
+  const taxRatePercent = effectiveTaxRatePercent;
 
   const penaltyRials =
     !applicable || !enabled

@@ -6,6 +6,7 @@ import {
   TaxCaseChain,
 } from '../../utils/caseChains';
 import {toPersianDigits} from '../../utils/jalali';
+import {useModalAccessibility} from '../../hooks/useModalAccessibility';
 
 interface DeleteCaseConfirmModalProps {
   chain: TaxCaseChain | null;
@@ -20,6 +21,8 @@ export const DeleteCaseConfirmModal: React.FC<DeleteCaseConfirmModalProps> = ({
   onCancel,
   onConfirmDelete,
 }) => {
+  const dialogRef = useModalAccessibility<HTMLDivElement>(Boolean(chain), onCancel);
+
   if (!chain) return null;
 
   const targetLatest = chain.latestCase;
@@ -40,10 +43,12 @@ export const DeleteCaseConfirmModal: React.FC<DeleteCaseConfirmModalProps> = ({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label="تأیید حذف کامل پرونده مالیاتی"
-      className="fixed inset-0 z-[60] bg-slate-950/60 aizome:bg-[#12192E]/75 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[60] focus:outline-none bg-slate-950/60 aizome:bg-[#12192E]/75 backdrop-blur-[2px] flex items-center justify-center p-4"
     >
       <div className="w-full max-w-lg rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 shadow-2xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 aizome:border-[#DCDFE0]/15 flex items-center justify-between gap-3">

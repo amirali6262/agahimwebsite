@@ -1,5 +1,7 @@
 import React, {useState} from 'react';
 import {motion} from 'motion/react';
+import {useModalAccessibility} from '../../hooks/useModalAccessibility';
+import {createId} from '../../utils/ids';
 import {
   CheckCircle2,
   FileSignature,
@@ -95,6 +97,7 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
   onSubmitReferral,
   onDeleteReferral,
 }) => {
+  const dialogRef = useModalAccessibility<HTMLDivElement>(true, onClose);
   const [requestType, setRequestType] =
     useState<SpecialistReferralType>('لایحه نویسی');
   const [contactName, setContactName] = useState(defaultContactName);
@@ -125,7 +128,7 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
     }
 
     const record: SpecialistReferralRecord = {
-      id: `ref_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: createId('ref'),
       requestType,
       stageLabel,
       contactName: cleanName,
@@ -141,10 +144,12 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label="ارجاع پرونده به متخصص مالیاتی"
-      className="fixed inset-0 z-[80] bg-slate-950/70 aizome:bg-[#12192E]/85 backdrop-blur-sm overflow-y-auto p-3 sm:p-5"
+      className="fixed inset-0 z-[80] focus:outline-none bg-slate-950/70 aizome:bg-[#12192E]/85 backdrop-blur-sm overflow-y-auto p-3 sm:p-5"
     >
       <div className="min-h-full flex items-center justify-center">
         <div className="w-full max-w-2xl my-auto rounded-3xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 shadow-2xl overflow-hidden">

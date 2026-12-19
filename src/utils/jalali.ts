@@ -1,3 +1,6 @@
+export const JALALI_YEAR_MIN = 1380;
+export const JALALI_YEAR_MAX = 1500;
+
 const PERSIAN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
 const ARABIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 
@@ -216,7 +219,7 @@ export function parseJalaliString(
   const jy = Number(match[1]);
   const jm = Number(match[2]);
   const jd = Number(match[3]);
-  if (jy < 1350 || jy > 1550) return null;
+  if (jy < JALALI_YEAR_MIN || jy > JALALI_YEAR_MAX) return null;
   if (jm < 1 || jm > 12) return null;
   const maxDays = getJalaliMonthDays(jy, jm);
   if (jd < 1 || jd > maxDays) return null;
@@ -279,6 +282,49 @@ export function addMonthsToJalaliString(
   const parsed = parseJalaliString(dateStr);
   if (!parsed) return null;
   return addMonthsToJalali(parsed.jy, parsed.jm, parsed.jd, months);
+}
+
+/**
+ * Splits the delay between two Jalali dates into whole calendar months and
+ * remaining days. `fullMonths` counts complete calendar months; `remainderDays`
+ * counts the leftover days after those months; `totalDays` is the exact day span.
+ */
+export function getJalaliDelayParts(
+  startDate: string,
+  endDate: string,
+): {fullMonths: number; remainderDays: number; totalDays: number} | null {
+  const s = parseJalaliString(startDate);
+  const e = parseJalaliString(endDate);
+  if (!s || !e) return null;
+  const totalDays = j2d(e.jy, e.jm, e.jd) - j2d(s.jy, s.jm, s.jd);
+  if (totalDays <= 0) {
+    return {fullMonths: 0, remainderDays: 0, totalDays: Math.max(0, totalDays)};
+  }
+  const monthDiff = (e.jy - s.jy) * 12 + (e.jm - s.jm);
+  if (monthDiff > 0) {
+    const shiftedForward = parseJalaliString(
+      addMonthsToJalali(s.jy, s.jm, s.jd, monthDiff),
+    );
+    if (shiftedForward) {
+      const rem =
+        j2d(e.jy, e.jm, e.jd) -
+        j2d(shiftedForward.jy, shiftedForward.jm, shiftedForward.jd);
+      if (rem >= 0) {
+        return {fullMonths: monthDiff, remainderDays: rem, totalDays};
+      }
+    }
+  }
+  const fullMonths = Math.max(0, monthDiff - 1);
+  const shifted = parseJalaliString(
+    addMonthsToJalali(s.jy, s.jm, s.jd, fullMonths),
+  );
+  const remainderDays = shifted
+    ? Math.max(
+        0,
+        j2d(e.jy, e.jm, e.jd) - j2d(shifted.jy, shifted.jm, shifted.jd),
+      )
+    : totalDays;
+  return {fullMonths, remainderDays, totalDays};
 }
 
 export function compareJalaliDates(a: string, b: string): number | null {

@@ -54,6 +54,9 @@ import {
 import {JalaliDatePicker} from '../common/JalaliDatePicker';
 import {Article190PenaltyPanel} from './Article190PenaltyPanel';
 import {Article192PenaltyPanel} from './Article192PenaltyPanel';
+import {useModalAccessibility} from '../../hooks/useModalAccessibility';
+import {createId} from '../../utils/ids';
+import {parseJalaliString} from '../../utils/jalali';
 
 interface CasePaymentsModalProps {
   taxCase: TaxCase;
@@ -76,6 +79,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
   onUpdateCase,
   onPreviewAttachment,
 }) => {
+  const dialogRef = useModalAccessibility<HTMLDivElement>(true, onClose);
   const today = useMemo(() => getTodayJalaliString(), []);
   const payments = useMemo(() => getCasePayments(taxCase), [taxCase]);
   const summary = useMemo(
@@ -224,11 +228,12 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
         nextAttachment = undefined;
       }
       if (selectedFile) {
+        const attachmentId = createId('att_pay');
+        // Save the new file first; only delete the old one after a successful save.
+        await saveAttachmentBlob(attachmentId, selectedFile);
         if (editingRecord?.attachment?.id) {
           deleteAttachmentBlob(editingRecord.attachment.id).catch(() => {});
         }
-        const attachmentId = `att_pay_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        await saveAttachmentBlob(attachmentId, selectedFile);
         nextAttachment = {
           id: attachmentId,
           fileName: selectedFile.name,
@@ -263,7 +268,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
         resetSingleForm();
       } else {
         const newRecord: CasePaymentRecord = {
-          id: `pay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          id: createId('pay'),
           amountRials: amount,
           paymentDate,
           status,
@@ -297,8 +302,8 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
       setError('لطفاً مبلغ کل تقسیط را وارد کنید.');
       return;
     }
-    if (!instFirstDate.trim()) {
-      setError('لطفاً تاریخ سررسید قسط اول را انتخاب کنید.');
+    if (!instFirstDate.trim() || !parseJalaliString(instFirstDate)) {
+      setError('لطفاً تاریخ سررسید قسط اول را به‌صورت معتبر انتخاب کنید.');
       return;
     }
     const schedule = buildInstallmentSchedule({
@@ -358,13 +363,8 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
     setSelectedIds(new Set());
   };
 
-  // Targets for bulk edit: explicitly selected rows OR all pending installments (if any) OR all rows
-  const bulkTargetIds = useMemo(() => {
-    if (effectiveSelectedIds.size > 0) return effectiveSelectedIds;
-    const pending = payments.filter((p) => p.status === 'pending');
-    if (pending.length > 0) return new Set(pending.map((p) => p.id));
-    return new Set(payments.map((p) => p.id));
-  }, [effectiveSelectedIds, payments]);
+  // Bulk edit only applies to rows the user explicitly selected.
+  const bulkTargetIds = effectiveSelectedIds;
 
   const handleApplyBulkEdit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -373,7 +373,9 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
 
     const targetList = payments.filter((p) => bulkTargetIds.has(p.id));
     if (targetList.length === 0) {
-      setError('هیچ رکوردی برای ویرایش کلی وجود ندارد.');
+      setError(
+        'ابتدا ردیف‌ها را انتخاب کنید (همه، فقط اقساط در انتظار، یا انتخاب دستی) و سپس ویرایش کلی را اعمال نمایید.',
+      );
       return;
     }
 
@@ -389,7 +391,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
       return;
     }
 
-    let amountById = new Map<string, number>();
+    const amountById = new Map<string, number>();
     if (bulkAmountMode === 'same' || bulkAmountMode === 'split_total') {
       const val = parseGroupedNumber(bulkAmountInput);
       if (!val || val <= 0) {
@@ -418,8 +420,8 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
         if (shifted) dateById.set(p.id, shifted);
       });
     } else if (bulkDateMode === 'reschedule') {
-      if (!bulkRescheduleStart.trim()) {
-        setError('تاریخ شروع بازچینی را انتخاب کنید.');
+      if (!bulkRescheduleStart.trim() || !parseJalaliString(bulkRescheduleStart)) {
+        setError('تاریخ شروع بازچینی را به‌صورت معتبر انتخاب کنید.');
         return;
       }
       targetList.forEach((p, idx) => {
@@ -535,10 +537,12 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label="مدیریت پرداخت‌های جزئی و اقساط پرونده"
-      className="fixed inset-0 z-[60] bg-slate-950/70 aizome:bg-[#12192E]/85 backdrop-blur-sm p-2 sm:p-3 flex flex-col"
+      className="fixed inset-0 z-[60] bg-slate-950/70 focus:outline-none aizome:bg-[#12192E]/85 backdrop-blur-sm p-2 sm:p-3 flex flex-col"
     >
       <div className="w-full h-full rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 shadow-2xl overflow-hidden flex flex-col">
         {/* Compact Full-Width Header */}
@@ -1139,8 +1143,8 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                 <div className="rounded-lg bg-[#EDE0C6]/75 dark:bg-[#111B3D] aizome:bg-[#273661] px-3 py-1.5 text-[11px] font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#DCDFE0]">
                   {effectiveSelectedIds.size > 0
                     ? `ویرایش کلی روی ${toPersianDigits(effectiveSelectedIds.size)} مورد انتخاب‌شده`
-                    : bulkTargetIds.size > 0
-                      ? `بدون انتخاب تکی: روی ${toPersianDigits(bulkTargetIds.size)} قسط در انتظار (یا همه) اعمال می‌شود`
+                    : payments.length > 0
+                      ? 'هیچ ردیفی انتخاب نشده است؛ ابتدا از جدول، ردیف‌ها را انتخاب کنید'
                       : 'ابتدا حداقل یک پرداخت یا قسط ثبت کنید'}
                 </div>
 

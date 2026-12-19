@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {Download, Share, X} from 'lucide-react';
 import {usePWAInstall} from '../../hooks/usePWAInstall';
+import {useModalAccessibility} from '../../hooks/useModalAccessibility';
 
 interface PWAInstallButtonProps {
   variant?: 'primary' | 'subtle';
@@ -11,6 +12,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 }) => {
   const {isInstallable, isInstalled, isIOS, install} = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
+  const guideDialogRef = useModalAccessibility<HTMLDivElement>(
+    showGuide,
+    () => setShowGuide(false),
+  );
 
   if (isInstalled) {
     return null;
@@ -41,7 +46,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
       {showGuide && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E3B2F]/70 dark:bg-[#090A10]/80 aizome:bg-[#12192E]/80 backdrop-blur-sm p-4"
+          ref={guideDialogRef}
+          tabIndex={-1}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E3B2F]/70 dark:bg-[#090A10]/80 aizome:bg-[#12192E]/80 backdrop-blur-sm p-4 focus:outline-none"
           role="dialog"
           aria-modal="true"
           aria-label="راهنمای نصب اپلیکیشن"

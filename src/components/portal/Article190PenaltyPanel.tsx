@@ -60,7 +60,7 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
       : '',
   );
   const [asOfDate, setAsOfDate] = useState<string>(today);
-  const [mode, setMode] = useState<Article190CalculationMode>('exact_days');
+  const [mode, setMode] = useState<Article190CalculationMode>('ceil_months');
   const [deductPayments, setDeductPayments] = useState<boolean>(true);
   const [savedNotice, setSavedNotice] = useState<string>('');
   const [copied, setCopied] = useState<boolean>(false);

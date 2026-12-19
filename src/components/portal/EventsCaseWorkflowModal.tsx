@@ -1,4 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {useModalAccessibility} from '../../hooks/useModalAccessibility';
+import {createId} from '../../utils/ids';
 import {
   AlertTriangle,
   BellRing,
@@ -718,6 +720,7 @@ export const EventsCaseWorkflowModal: React.FC<
   onPreviewAttachment,
   onOpenSpecialistReferral,
 }) => {
+  const dialogRef = useModalAccessibility<HTMLDivElement>(true, onClose);
   const today = getTodayJalali();
   const todayStr = getTodayJalaliString();
   const defaultFutureHearing = addDaysToJalali(today.jy, today.jm, today.jd, 15);
@@ -1411,7 +1414,7 @@ export const EventsCaseWorkflowModal: React.FC<
       let attachment: AttachmentMeta | undefined =
         isEditingPastEvent ? existingAttachment ?? undefined : undefined;
       if (selectedFile) {
-        const attachmentId = `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const attachmentId = createId('att');
         await saveAttachmentBlob(attachmentId, selectedFile);
         attachment = {
           id: attachmentId,
@@ -1432,7 +1435,7 @@ export const EventsCaseWorkflowModal: React.FC<
         id:
           isEditingPastEvent && editingEvent
             ? editingEvent.id
-            : `evt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            : createId('evt'),
         type: selectedType,
         eventDate: validationInput.eventDate,
         notificationDate: validationInput.notificationDate,
@@ -1481,7 +1484,7 @@ export const EventsCaseWorkflowModal: React.FC<
         const eventsToInsert: TaxCaseEvent[] = [eventPayload];
         if (requiresPairedBoardReinvite) {
           eventsToInsert.push({
-            id: `evt_${Date.now() + 1}_${Math.random().toString(36).slice(2, 7)}`,
+            id: createId('evt'),
             type: 'board_invite',
             eventDate: reinviteNotificationDate,
             notificationDate: reinviteNotificationDate,
@@ -1598,7 +1601,9 @@ export const EventsCaseWorkflowModal: React.FC<
 
   return (
     <div
-      className="fixed inset-0 z-[55] w-screen h-dvh bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#1C2747] flex flex-col overflow-hidden"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-[55] w-screen h-dvh bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#1C2747] flex flex-col overflow-hidden focus:outline-none"
       role="dialog"
       aria-modal="true"
       aria-label="روند پیگیری پرونده مالیاتی"

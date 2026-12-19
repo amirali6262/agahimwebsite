@@ -70,6 +70,9 @@ import {
   toPersianDigits,
 } from '../../utils/jalali';
 import {saveAttachmentBlob, validateAttachmentFile} from '../../utils/storage';
+import {useModalAccessibility} from '../../hooks/useModalAccessibility';
+import {createId} from '../../utils/ids';
+import {JALALI_YEAR_MAX, JALALI_YEAR_MIN} from '../../utils/jalali';
 import {FormattedNumberInput} from '../common/FormattedNumberInput';
 import {JalaliDatePicker} from '../common/JalaliDatePicker';
 import {FiscalYearCombobox} from './FiscalYearCombobox';
@@ -232,7 +235,7 @@ const ADVANCED_STAGE_OPTIONS: readonly AdvancedStageOption[] = [
 ];
 
 function createRowId(): string {
-  return `row_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  return createId('row');
 }
 
 function computeDueDate(
@@ -305,6 +308,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   onDelete,
   onPreviewAttachment,
 }) => {
+  const dialogRef = useModalAccessibility<HTMLDivElement>(true, onClose);
   const todayStr = getTodayJalaliString();
   const previousAssessment =
     initialCase?.previousAssessment ?? draftTemplate?.previousAssessment;
@@ -777,7 +781,11 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     const errors: FieldErrorMap = {};
 
     // Section 1 Row 1 common validations
-    if (fiscalYear === null || fiscalYear < 1380 || fiscalYear > 1500) {
+    if (
+      fiscalYear === null ||
+      fiscalYear < JALALI_YEAR_MIN ||
+      fiscalYear > JALALI_YEAR_MAX
+    ) {
       errors.fiscalYear = 'انتخاب سال مالی معتبر الزامی است.';
     }
     if (!taxType || !activeConfig) {
@@ -951,7 +959,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         const row = rows[i];
         let attachmentMeta = row.existingAttachment;
         if (row.selectedFile) {
-          const attachmentId = `att_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}`;
+          const attachmentId = createId('att');
           await saveAttachmentBlob(attachmentId, row.selectedFile);
           attachmentMeta = {
             id: attachmentId,
@@ -1003,32 +1011,32 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
               : undefined);
         let resolvedParallelOrigin =
           initialCase?.parallelOrigin ?? draftTemplate?.parallelOrigin;
-        let resolvedArt238Date =
+        const resolvedArt238Date =
           initialCase?.article238ObjectionDate ??
           draftTemplate?.article238ObjectionDate;
-        let resolvedBoardObjDate =
+        const resolvedBoardObjDate =
           initialCase?.boardObjectionDate ?? draftTemplate?.boardObjectionDate;
-        let resolvedBoardInviteNum =
+        const resolvedBoardInviteNum =
           initialCase?.boardInviteNumber ?? draftTemplate?.boardInviteNumber;
-        let resolvedBoardInviteDate =
+        const resolvedBoardInviteDate =
           initialCase?.boardInviteNotificationDate ??
           draftTemplate?.boardInviteNotificationDate;
-        let resolvedHearingDate =
+        const resolvedHearingDate =
           initialCase?.boardHearingDate ?? draftTemplate?.boardHearingDate;
-        let resolvedHearingTime =
+        const resolvedHearingTime =
           initialCase?.boardHearingTime ?? draftTemplate?.boardHearingTime;
-        let resolvedHearingLocation =
+        const resolvedHearingLocation =
           initialCase?.boardHearingLocation ??
           draftTemplate?.boardHearingLocation;
-        let resolvedExpertNum =
+        const resolvedExpertNum =
           initialCase?.expertOrderNumber ?? draftTemplate?.expertOrderNumber;
-        let resolvedExpertDate =
+        const resolvedExpertDate =
           initialCase?.expertOrderDate ?? draftTemplate?.expertOrderDate;
-        let resolvedExpertName =
+        const resolvedExpertName =
           initialCase?.expertName ?? draftTemplate?.expertName;
-        let resolvedVerdictNum =
+        const resolvedVerdictNum =
           initialCase?.boardVerdictNumber ?? draftTemplate?.boardVerdictNumber;
-        let resolvedVerdictDate =
+        const resolvedVerdictDate =
           initialCase?.boardVerdictDate ?? draftTemplate?.boardVerdictDate;
         let resolvedEvents: WorkflowEvent[] | undefined =
           initialCase?.workflowEvents ?? draftTemplate?.workflowEvents;
@@ -1272,7 +1280,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         builtCases.push({
           id:
             initialCase?.id ??
-            `case_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 7)}`,
+            createId('case'),
           businessId,
           fiscalYear: fiscalYear!,
           taxType: taxType as TaxType,
@@ -2321,8 +2329,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       dir="rtl"
-      className="fixed inset-0 z-[55] w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] flex flex-col overflow-hidden"
+      className="fixed inset-0 z-[55] w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] flex flex-col overflow-hidden focus:outline-none"
       role="dialog"
       aria-modal="true"
       aria-label={initialCase ? 'مدیریت پرونده مالیاتی' : 'ثبت پرونده مالیاتی جدید'}

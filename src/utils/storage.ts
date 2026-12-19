@@ -8,22 +8,57 @@ import {
 } from '../types/tax';
 import {formatDocumentTitle} from './caseChains';
 import {deriveTaxCaseState, resolveCaseEngine} from './caseLifecycle';
-import {getCasePaymentSummary} from './casePayments';
+import {getCasePayments, getCasePaymentSummary} from './casePayments';
 import {toPersianDigits} from './jalali';
 
-const KEYS = {
-  customers: 'misaq_tax_customers_v1',
-  businesses: 'misaq_tax_businesses_v1',
-  taxCases: 'misaq_tax_cases_v1',
-  smsMessages: 'misaq_tax_sms_v1',
-  alertSettings: 'misaq_tax_alert_settings_v1',
-  session: 'misaq_tax_session_v1',
-  theme: 'misaq_tax_theme_v1',
+export const STORAGE_KEYS = {
+  customers: 'agahim_tax_customers_v1',
+  businesses: 'agahim_tax_businesses_v1',
+  taxCases: 'agahim_tax_cases_v1',
+  smsMessages: 'agahim_tax_sms_v1',
+  alertSettings: 'agahim_tax_alert_settings_v1',
+  session: 'agahim_tax_session_v1',
+  theme: 'agahim_tax_theme_v1',
 } as const;
+
+const LEGACY_KEY_PREFIX = 'misaq_tax_';
+
+function legacyKeyFor(key: string): string {
+  return key.replace(/^agahim_tax_/, LEGACY_KEY_PREFIX);
+}
+
+let quotaErrorNotified = false;
+const quotaErrorListeners = new Set<() => void>();
+
+export function onStorageWriteError(listener: () => void): () => void {
+  quotaErrorListeners.add(listener);
+  return () => quotaErrorListeners.delete(listener);
+}
+
+function notifyStorageWriteError(err: unknown): void {
+  console.error('Storage write failed:', err);
+  if (!quotaErrorNotified) {
+    quotaErrorNotified = true;
+    quotaErrorListeners.forEach((listener) => listener());
+  }
+}
 
 function safeRead<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(key);
+    let raw = localStorage.getItem(key);
+    if (raw === null) {
+      // One-time migration from the legacy "misaq" key names.
+      const legacyRaw = localStorage.getItem(legacyKeyFor(key));
+      if (legacyRaw !== null) {
+        raw = legacyRaw;
+        try {
+          localStorage.setItem(key, legacyRaw);
+          localStorage.removeItem(legacyKeyFor(key));
+        } catch (err) {
+          notifyStorageWriteError(err);
+        }
+      }
+    }
     if (!raw) return fallback;
     return JSON.parse(raw) as T;
   } catch {
@@ -33,34 +68,66 @@ function safeRead<T>(key: string, fallback: T): T {
 
 function safeWrite<T>(key: string, value: T): void {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    const serialized = JSON.stringify(value);
+    // Skip identical writes so cross-tab synchronization does not bounce back.
+    if (localStorage.getItem(key) === serialized) return;
+    localStorage.setItem(key, serialized);
   } catch (err) {
-    console.error('Storage write failed:', err);
+    notifyStorageWriteError(err);
   }
 }
 
+export type StorageKeyName = keyof typeof STORAGE_KEYS;
+
+/**
+ * Subscribes to cross-tab changes of a storage key (other browser tabs).
+ * Same-tab updates are already reflected in React state.
+ */
+export function subscribeStorage(
+  name: StorageKeyName,
+  onChange: () => void,
+): () => void {
+  const key = STORAGE_KEYS[name];
+  const legacyKey = legacyKeyFor(key);
+  const handler = (event: StorageEvent) => {
+    if (
+      event.key === null ||
+      event.key === key ||
+      event.key === legacyKey
+    ) {
+      onChange();
+    }
+  };
+  window.addEventListener('storage', handler);
+  return () => window.removeEventListener('storage', handler);
+}
+
+export function loadStorageValue<T>(name: StorageKeyName, fallback: T): T {
+  return safeRead<T>(STORAGE_KEYS[name], fallback);
+}
+
 export function loadCustomers(): CustomerProfile[] {
-  return safeRead<CustomerProfile[]>(KEYS.customers, []);
+  return safeRead<CustomerProfile[]>(STORAGE_KEYS.customers, []);
 }
 
 export function saveCustomers(items: CustomerProfile[]): void {
-  safeWrite(KEYS.customers, items);
+  safeWrite(STORAGE_KEYS.customers, items);
 }
 
 export function loadBusinesses(): Business[] {
-  return safeRead<Business[]>(KEYS.businesses, []);
+  return safeRead<Business[]>(STORAGE_KEYS.businesses, []);
 }
 
 export function saveBusinesses(items: Business[]): void {
-  safeWrite(KEYS.businesses, items);
+  safeWrite(STORAGE_KEYS.businesses, items);
 }
 
 export function loadTaxCases(): TaxCase[] {
-  return safeRead<TaxCase[]>(KEYS.taxCases, []);
+  return safeRead<TaxCase[]>(STORAGE_KEYS.taxCases, []);
 }
 
 export function saveTaxCases(items: TaxCase[]): void {
-  safeWrite(KEYS.taxCases, items);
+  safeWrite(STORAGE_KEYS.taxCases, items);
 }
 
 export function getTaxCaseDeletionGuard(
@@ -85,15 +152,15 @@ export function getTaxCaseDeletionGuard(
 }
 
 export function loadSmsMessages(): SmsMessage[] {
-  return safeRead<SmsMessage[]>(KEYS.smsMessages, []);
+  return safeRead<SmsMessage[]>(STORAGE_KEYS.smsMessages, []);
 }
 
 export function saveSmsMessages(items: SmsMessage[]): void {
-  safeWrite(KEYS.smsMessages, items);
+  safeWrite(STORAGE_KEYS.smsMessages, items);
 }
 
 export function loadAlertSettings(): AlertSettings {
-  const saved = safeRead<AlertSettings>(KEYS.alertSettings, {
+  const saved = safeRead<AlertSettings>(STORAGE_KEYS.alertSettings, {
     leadDays: 14,
     autoNotifyOnLogin: true,
   });
@@ -105,21 +172,21 @@ export function loadAlertSettings(): AlertSettings {
 }
 
 export function saveAlertSettings(settings: AlertSettings): void {
-  safeWrite(KEYS.alertSettings, settings);
+  safeWrite(STORAGE_KEYS.alertSettings, settings);
 }
 
 export function loadSession(): ActiveSession | null {
-  return safeRead<ActiveSession | null>(KEYS.session, null);
+  return safeRead<ActiveSession | null>(STORAGE_KEYS.session, null);
 }
 
 export function saveSession(session: ActiveSession | null): void {
-  safeWrite(KEYS.session, session);
+  safeWrite(STORAGE_KEYS.session, session);
 }
 
 export type AppTheme = 'light' | 'dark' | 'aizome';
 
 export function loadTheme(): AppTheme {
-  const saved = safeRead<string | null>(KEYS.theme, null);
+  const saved = safeRead<string | null>(STORAGE_KEYS.theme, null);
   if (saved === 'light' || saved === 'dark' || saved === 'aizome') {
     return saved;
   }
@@ -127,17 +194,18 @@ export function loadTheme(): AppTheme {
 }
 
 export function saveTheme(theme: AppTheme): void {
-  safeWrite(KEYS.theme, theme);
+  safeWrite(STORAGE_KEYS.theme, theme);
 }
 
 // --- IndexedDB for Tax Document Attachments ---
-const DB_NAME = 'misaq_tax_attachments_db';
+const DB_NAME = 'agahim_tax_attachments_db';
+const LEGACY_DB_NAME = 'misaq_tax_attachments_db';
 const DB_VERSION = 1;
 const STORE_NAME = 'attachments';
 
-function openAttachmentDB(): Promise<IDBDatabase> {
+function openNamedDB(name: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    const request = indexedDB.open(name, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
@@ -147,6 +215,58 @@ function openAttachmentDB(): Promise<IDBDatabase> {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+}
+
+let legacyMigrationPromise: Promise<void> | null = null;
+
+function readAllRecords(db: IDBDatabase): Promise<StoredAttachmentRecord[]> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readonly');
+    const req = tx.objectStore(STORE_NAME).getAll();
+    req.onsuccess = () => resolve((req.result as StoredAttachmentRecord[]) || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function writeRecords(db: IDBDatabase, records: StoredAttachmentRecord[]): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    records.forEach((record) => store.put(record));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** Copies attachments saved under the legacy "misaq" database name once. */
+function migrateLegacyAttachmentsOnce(): Promise<void> {
+  if (legacyMigrationPromise) return legacyMigrationPromise;
+  legacyMigrationPromise = (async () => {
+    try {
+      const legacy = await openNamedDB(LEGACY_DB_NAME);
+      const records = await readAllRecords(legacy);
+      legacy.close();
+      if (records.length === 0) {
+        indexedDB.deleteDatabase(LEGACY_DB_NAME);
+        return;
+      }
+      const current = await openNamedDB(DB_NAME);
+      const existing = await readAllRecords(current);
+      if (existing.length === 0) {
+        await writeRecords(current, records);
+      }
+      current.close();
+      indexedDB.deleteDatabase(LEGACY_DB_NAME);
+    } catch {
+      // Ignore migration errors; new attachments still work with the new DB.
+    }
+  })();
+  return legacyMigrationPromise;
+}
+
+async function openAttachmentDB(): Promise<IDBDatabase> {
+  await migrateLegacyAttachmentsOnce();
+  return openNamedDB(DB_NAME);
 }
 
 export interface StoredAttachmentRecord {
@@ -276,8 +396,35 @@ export const EXCEL_CSV_HEADERS = [
   'فایل پیوست',
   'مجموع پرداخت‌های ثبت‌شده',
   'مانده پس از پرداخت',
+  'جریمه ماده ۱۹۰',
+  'جریمه ماده ۱۹۲',
+  'جریمه ماده ۱۹۳ (ترازنامه)',
+  'جریمه ماده ۱۹۳ (دفاتر)',
+  'جریمه ماده ۲۷۲',
+  'تعداد پرداخت‌های ثبت‌شده',
+  'ریز پرداخت‌ها',
   'توضیحات',
 ];
+
+function buildPenaltyColumns(item: TaxCase): (string | number)[] {
+  const bd = item.penaltyBreakdown;
+  const payments = getCasePayments(item);
+  const paymentDetail = payments
+    .map((p) => {
+      const statusLabel = p.status === 'paid' ? 'تسویه‌شده' : 'در انتظار';
+      return `${toPersianDigits(p.paymentDate)} | ${p.method} | ${statusLabel} | ${p.amountRials}${p.receiptNumber ? ` | ${p.receiptNumber}` : ''}`;
+    })
+    .join(' ؛ ');
+  return [
+    bd?.article190Rials ?? '',
+    bd?.article192Rials ?? '',
+    bd?.article193BalanceSheetRials ?? '',
+    bd?.article193BooksRials ?? '',
+    bd?.article272AuditRials ?? '',
+    payments.length,
+    paymentDetail,
+  ];
+}
 
 export function buildExcelCsvRows(
   business: Business,
@@ -335,6 +482,10 @@ export function buildExcelCsvRows(
         derived.nextDeadline.note,
         ...active.map((e) => e.description).filter(Boolean),
       ].filter((part): part is string => Boolean(part && part.trim()));
+      const derivedPaymentSummary = getCasePaymentSummary(
+        item,
+        derived.effectiveDebtRials,
+      );
 
       return [
         toPersianDigits(idx + 1),
@@ -378,13 +529,15 @@ export function buildExcelCsvRows(
           boardVerdict?.notificationDate || boardVerdict?.eventDate || '—',
         ),
         attachmentCell,
-        getCasePaymentSummary(item, derived.effectiveDebtRials).totalPaidRials,
-        getCasePaymentSummary(item, derived.effectiveDebtRials)
-          .remainingDebtRials,
+        derivedPaymentSummary.totalPaidRials,
+        derivedPaymentSummary.remainingDebtRials,
+        ...buildPenaltyColumns(item),
         noteParts.join(' | '),
       ];
     }
 
+    const legacyDebtRials = item.taxDebtRials ?? item.amountRials;
+    const legacyPaymentSummary = getCasePaymentSummary(item, legacyDebtRials);
     return [
       toPersianDigits(idx + 1),
       business.name,
@@ -398,7 +551,7 @@ export function buildExcelCsvRows(
       toPersianDigits(item.notificationDate || item.issueDate || '—'),
       item.notificationType || '—',
       toPersianDigits(item.dueDate || '—'),
-      item.amountRials,
+      legacyDebtRials,
       item.taxableIncomeRials ?? '',
       item.article105IncentiveRials ?? '',
       item.assessedTaxRials ?? '',
@@ -426,10 +579,9 @@ export function buildExcelCsvRows(
       item.boardVerdictNumber ? toPersianDigits(item.boardVerdictNumber) : '—',
       toPersianDigits(item.boardVerdictDate || '—'),
       item.attachment?.fileName || 'ندارد',
-      getCasePaymentSummary(item, item.taxDebtRials ?? item.amountRials)
-        .totalPaidRials,
-      getCasePaymentSummary(item, item.taxDebtRials ?? item.amountRials)
-        .remainingDebtRials,
+      legacyPaymentSummary.totalPaidRials,
+      legacyPaymentSummary.remainingDebtRials,
+      ...buildPenaltyColumns(item),
       item.notes || '',
     ];
   });
@@ -460,7 +612,13 @@ export function exportCasesToExcelCsv(
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `گزارش-مالیاتی-${business.name.replace(/\s+/g, '-')}.csv`;
+  const safeBusinessName = Array.from(business.name)
+    .filter((ch) => ch.charCodeAt(0) >= 32)
+    .join('')
+    .replace(/[\\/:*?"<>|]/g, '')
+    .replace(/\s+/g, '-')
+    .slice(0, 80);
+  link.download = `گزارش-مالیاتی-${safeBusinessName || 'کسب-وکار'}.csv`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

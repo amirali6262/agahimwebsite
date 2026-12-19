@@ -9,17 +9,15 @@ import {
   X,
 } from 'lucide-react';
 import {Business, CustomerProfile, EntityType, TaxCase} from '../../types/tax';
-import {
-  daysUntilJalaliDate,
-  formatRials,
-  toEnglishDigits,
-  toPersianDigits,
-} from '../../utils/jalali';
+import {buildTaxCaseChains} from '../../utils/caseChains';
+import {formatRials, toEnglishDigits, toPersianDigits} from '../../utils/jalali';
+import {useModalAccessibility} from '../../hooks/useModalAccessibility';
 
 interface BusinessSelectorProps {
   customer: CustomerProfile;
   businesses: Business[];
   taxCases: TaxCase[];
+  leadDays: number;
   onSelectBusiness: (businessId: string) => void;
   onAddBusiness: (
     payload: Omit<Business, 'id' | 'customerId' | 'createdAt'>,
@@ -32,6 +30,7 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
   customer,
   businesses,
   taxCases,
+  leadDays,
   onSelectBusiness,
   onAddBusiness,
   onUpdateBusiness,
@@ -40,6 +39,10 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Business | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const modalDialogRef = useModalAccessibility<HTMLDivElement>(
+    modalOpen,
+    () => setModalOpen(false),
+  );
 
   // Form states
   const [entityType, setEntityType] = useState<EntityType>('حقوقی');
@@ -168,12 +171,12 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {businesses.map((biz) => {
             const bizCases = taxCases.filter((c) => c.businessId === biz.id);
-            const urgentCount = bizCases.filter((c) => {
-              const days = daysUntilJalaliDate(c.dueDate);
-              return days !== null && days <= 14;
-            }).length;
-            const totalAmount = bizCases.reduce(
-              (acc, cur) => acc + (cur.amountRials || 0),
+            const bizChains = buildTaxCaseChains(bizCases, leadDays);
+            const urgentCount = bizChains.filter(
+              (ch) => ch.hasUrgentDeadline,
+            ).length;
+            const totalAmount = bizChains.reduce(
+              (acc, ch) => acc + (ch.currentDebtRials || 0),
               0,
             );
 
@@ -306,7 +309,9 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
       {/* Create / Edit Business Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 aizome:bg-[#12192E]/75 backdrop-blur-sm p-4"
+          ref={modalDialogRef}
+          tabIndex={-1}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 aizome:bg-[#12192E]/75 backdrop-blur-sm p-4 focus:outline-none"
           role="dialog"
           aria-modal="true"
           aria-label={editing ? 'ویرایش کسب‌وکار' : 'تعریف کسب‌وکار جدید'}

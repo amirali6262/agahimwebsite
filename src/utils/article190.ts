@@ -7,6 +7,7 @@ import {
 import {
   compareJalaliDates,
   formatRials,
+  getJalaliDelayParts,
   getTodayJalaliString,
   jalaliToGregorian,
   parseJalaliString,
@@ -85,17 +86,47 @@ export function diffJalaliDays(
 export function getMonthFactor(
   days: number,
   mode: Article190CalculationMode,
+  startDate?: string,
+  endDate?: string,
 ): number {
   if (days <= 0) return 0;
+  const parts =
+    startDate && endDate ? getJalaliDelayParts(startDate, endDate) : null;
   switch (mode) {
-    case 'full_months':
+    case 'full_months': {
+      if (parts) return parts.fullMonths;
       return Math.floor(days / 30);
-    case 'ceil_months':
+    }
+    case 'ceil_months': {
+      if (parts) {
+        return parts.fullMonths + (parts.remainderDays > 0 ? 1 : 0);
+      }
       return Math.ceil(days / 30);
+    }
     case 'exact_days':
     default:
       return days / 30;
   }
+}
+
+/**
+ * Returns the unpaid tax principal (اصل مالیات) excluding penalties.
+ * Article 190 monthly penalty applies to unpaid tax, not to penalties
+ * (Article 192/193/272) nor to amounts already deducted in the figures.
+ */
+export function getArticle190TaxBaseRials(
+  taxCase: TaxCase,
+  fallbackDebtRials: number,
+): number {
+  const assessed = taxCase.assessedTaxRials;
+  if (typeof assessed === 'number' && Number.isFinite(assessed)) {
+    const deductions =
+      (taxCase.taxExemptionRials ?? 0) +
+      (taxCase.paidTaxRials ?? 0) +
+      (taxCase.goodComplianceRewardRials ?? 0);
+    return Math.max(0, Math.round(assessed - deductions));
+  }
+  return Math.max(0, Math.round(Number(fallbackDebtRials) || 0));
 }
 
 export function getCalculationModeLabel(
@@ -184,7 +215,7 @@ function buildStepwiseSlices(params: {
     const used = Math.min(remaining, pay.amount);
     const days = Math.max(0, diffJalaliDays(cursorDate, pay.date) ?? 0);
     if (days > 0) {
-      const months = getMonthFactor(days, mode);
+      const months = getMonthFactor(days, mode, cursorDate, pay.date);
       const penalty = Math.round(remaining * ARTICLE_190_MONTHLY_RATE * months);
       slices.push({
         id: `${component}_${seq++}`,
@@ -208,10 +239,10 @@ function buildStepwiseSlices(params: {
   // Final slice for whatever principal remains until asOfDate
   if (remaining > 0) {
     const days = Math.max(0, diffJalaliDays(cursorDate, asOfDate) ?? 0);
-    const months = getMonthFactor(days, mode);
+    const months = getMonthFactor(days, mode, cursorDate, asOfDate);
     const penalty = Math.round(remaining * ARTICLE_190_MONTHLY_RATE * months);
     slices.push({
-      id: `${component}_${seq++}`,
+      id: `${component}_${seq}`,
       component,
       label,
       principalRials: remaining,
@@ -255,7 +286,7 @@ export function computeArticle190Penalty(params: {
     effectiveDebtRials,
     entityType,
     asOfDate = getTodayJalaliString(),
-    mode = 'exact_days',
+    mode = 'ceil_months',
     deductPayments = true,
   } = params;
 
@@ -267,9 +298,9 @@ export function computeArticle190Penalty(params: {
     taxCase.declarationDeadlineDate ??
     getDefaultDeclarationDeadline(taxCase.fiscalYear, entityType);
   const assessmentNotificationDate = taxCase.notificationDate || '';
-  const effectiveTaxBaseRials = Math.max(
-    0,
-    Math.round(Number(effectiveDebtRials) || 0),
+  const effectiveTaxBaseRials = getArticle190TaxBaseRials(
+    taxCase,
+    effectiveDebtRials,
   );
   const declaredTaxRials = Math.max(
     0,

@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import {Check, Copy, MessageSquare, Trash2, X} from 'lucide-react';
 import {SmsMessage} from '../../types/tax';
 import {toPersianDigits} from '../../utils/jalali';
+import {useModalAccessibility} from '../../hooks/useModalAccessibility';
 
 interface SmsSimulatorDrawerProps {
   messages: SmsMessage[];
@@ -25,6 +26,7 @@ export const SmsSimulatorOverlay: React.FC<SmsSimulatorDrawerProps> = ({
   onUseOtp,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const drawerRef = useModalAccessibility<HTMLDivElement>(isOpen, onClose);
 
   const handleCopy = (id: string, code: string) => {
     navigator.clipboard?.writeText(code).catch(() => {});
@@ -102,7 +104,9 @@ export const SmsSimulatorOverlay: React.FC<SmsSimulatorDrawerProps> = ({
       {/* Full Simulated SMS Inbox Modal/Drawer */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-slate-950/50 aizome:bg-[#12192E]/70 backdrop-blur-sm"
+          ref={drawerRef}
+          tabIndex={-1}
+          className="fixed inset-0 z-50 flex justify-end bg-slate-950/50 aizome:bg-[#12192E]/70 backdrop-blur-sm focus:outline-none"
           role="dialog"
           aria-modal="true"
           aria-label="صندوق پیامک‌های شبیه‌سازی‌شده"

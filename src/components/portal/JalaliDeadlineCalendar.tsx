@@ -2,12 +2,15 @@ import React, {useMemo, useState} from 'react';
 import {ChevronLeft, ChevronRight} from 'lucide-react';
 import {FISCAL_YEARS, TaxCase} from '../../types/tax';
 import {
+  buildTaxCaseChains,
   formatDocumentTitle,
   getCaseAlertEvaluation,
 } from '../../utils/caseChains';
 import {resolveCaseEngine} from '../../utils/caseLifecycle';
 import {
   formatJalaliDate,
+  JALALI_YEAR_MAX,
+  JALALI_YEAR_MIN,
   formatRials,
   getJalaliMonthDays,
   getJalaliWeekdayIndex,
@@ -20,11 +23,13 @@ import {
 
 interface JalaliDeadlineCalendarProps {
   cases: TaxCase[];
+  leadDays: number;
   onSelectCase: (taxCase: TaxCase) => void;
 }
 
 export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
   cases,
+  leadDays,
   onSelectCase,
 }) => {
   const today = getTodayJalali();
@@ -35,37 +40,35 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
   const daysInMonth = getJalaliMonthDays(viewYear, viewMonth);
   const firstWeekday = getJalaliWeekdayIndex(viewYear, viewMonth, 1);
 
-  const alertById = useMemo(() => {
-    const map = new Map<
-      string,
-      ReturnType<typeof getCaseAlertEvaluation>
-    >();
-    for (const c of cases) {
-      map.set(c.id, getCaseAlertEvaluation(c, 14));
-    }
-    return map;
-  }, [cases]);
+  // One entry per case chain: superseded parent documents are not shown.
+  const calendarRows = useMemo(() => {
+    return buildTaxCaseChains(cases, leadDays).map((chain) => ({
+      chain,
+      taxCase: chain.latestCase,
+      evalInfo: getCaseAlertEvaluation(chain.latestCase, leadDays),
+    }));
+  }, [cases, leadDays]);
 
   const casesByDate = useMemo(() => {
-    const map = new Map<string, TaxCase[]>();
-    for (const c of cases) {
-      const targetDue =
-        resolveCaseEngine(c) === 'events'
-          ? (alertById.get(c.id)?.dueDate ?? '')
-          : c.dueDate;
+    const map = new Map<
+      string,
+      {taxCase: TaxCase; evalInfo: ReturnType<typeof getCaseAlertEvaluation>}[]
+    >();
+    for (const row of calendarRows) {
+      const targetDue = row.evalInfo.dueDate || row.taxCase.dueDate;
       const parsed = parseJalaliString(targetDue);
       if (!parsed) continue;
       const key = formatJalaliDate(parsed.jy, parsed.jm, parsed.jd);
       const list = map.get(key) || [];
-      list.push(c);
+      list.push({taxCase: row.taxCase, evalInfo: row.evalInfo});
       map.set(key, list);
     }
     return map;
-  }, [cases, alertById]);
+  }, [calendarRows]);
 
   const goPrevMonth = () => {
     if (viewMonth === 1) {
-      if (viewYear > 1380) {
+      if (viewYear > JALALI_YEAR_MIN) {
         setViewMonth(12);
         setViewYear((y) => y - 1);
       }
@@ -77,7 +80,7 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
 
   const goNextMonth = () => {
     if (viewMonth === 12) {
-      if (viewYear < 1500) {
+      if (viewYear < JALALI_YEAR_MAX) {
         setViewMonth(1);
         setViewYear((y) => y + 1);
       }
@@ -190,9 +193,7 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
         {Array.from({length: daysInMonth}, (_, i) => i + 1).map((day) => {
           const dateKey = formatJalaliDate(viewYear, viewMonth, day);
           const dayCases = casesByDate.get(dateKey) || [];
-          const hasUrgent = dayCases.some((c) => {
-            return Boolean(alertById.get(c.id)?.isUrgent);
-          });
+          const hasUrgent = dayCases.some((row) => row.evalInfo.isUrgent);
           const isToday =
             viewYear === today.jy &&
             viewMonth === today.jm &&
@@ -245,12 +246,9 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
             </p>
           ) : (
             <div className="mt-3 space-y-2">
-              {selectedDayCases.map((c) => {
+              {selectedDayCases.map(({taxCase: c, evalInfo}) => {
                 const isEvents = resolveCaseEngine(c) === 'events';
-                const evalInfo = alertById.get(c.id);
-                const displayDebt = isEvents
-                  ? (evalInfo?.debtRials ?? c.amountRials)
-                  : c.amountRials;
+                const displayDebt = evalInfo?.debtRials ?? c.taxDebtRials ?? c.amountRials;
                 return (
                   <button
                     key={c.id}

@@ -9,6 +9,7 @@ import {
   LogOut,
   MessageSquare,
 } from 'lucide-react';
+import {LanguageSwitcher} from './components/common/LanguageSwitcher';
 import {OfflineIndicator} from './components/common/OfflineIndicator';
 import {PWAInstallButton} from './components/common/PWAInstallButton';
 import {SmsSimulatorOverlay} from './components/common/SmsSimulatorOverlay';
@@ -69,6 +70,7 @@ import {
   getCaseAlertEvaluation,
 } from './utils/caseChains';
 import {resolveCaseEngine} from './utils/caseLifecycle';
+import {createId} from './utils/ids';
 import {toPersianDigits} from './utils/jalali';
 import {
   AppTheme,
@@ -81,6 +83,7 @@ import {
   loadSmsMessages,
   loadTaxCases,
   loadTheme,
+  onStorageWriteError,
   saveAlertSettings,
   saveBusinesses,
   saveCustomers,
@@ -88,6 +91,7 @@ import {
   saveSmsMessages,
   saveTaxCases,
   saveTheme,
+  subscribeStorage,
 } from './utils/storage';
 
 export default function App() {
@@ -120,6 +124,38 @@ export default function App() {
   const [activeSmsToast, setActiveSmsToast] = useState<SmsMessage | null>(null);
   const [smsInboxOpen, setSmsInboxOpen] = useState(false);
   const [autoFillOtp, setAutoFillOtp] = useState<string | null>(null);
+  const [appNotice, setAppNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!appNotice) return;
+    const timer = window.setTimeout(() => setAppNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [appNotice]);
+
+  // Cross-tab synchronization: mirror data changed in other open tabs.
+  useEffect(() => {
+    const unsubscribers = [
+      subscribeStorage('customers', () => setCustomers(loadCustomers())),
+      subscribeStorage('businesses', () => setBusinesses(loadBusinesses())),
+      subscribeStorage('taxCases', () => setTaxCases(loadTaxCases())),
+      subscribeStorage('smsMessages', () => setSmsMessages(loadSmsMessages())),
+      subscribeStorage('alertSettings', () =>
+        setAlertSettings(loadAlertSettings()),
+      ),
+      subscribeStorage('session', () => setSession(loadSession())),
+      subscribeStorage('theme', () => setTheme(loadTheme())),
+    ];
+    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
+  }, []);
+
+  // Tell the user when browser storage is full so data is not lost silently.
+  useEffect(() => {
+    return onStorageWriteError(() => {
+      setAppNotice(
+        'حافظه مرورگر پر است و ذخیره‌سازی انجام نشد. برخی تغییرات اخیر ذخیره نشده‌اند. فضا را آزاد کنید یا از داده‌ها پشتیبان بگیرید.',
+      );
+    });
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -195,7 +231,7 @@ export default function App() {
     (msg: Omit<SmsMessage, 'id' | 'createdAt' | 'read'>) => {
       const fullMsg: SmsMessage = {
         ...msg,
-        id: `sms_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        id: createId('sms'),
         createdAt: new Date().toISOString(),
         read: false,
       };
@@ -243,7 +279,7 @@ export default function App() {
     initialBusiness: Omit<Business, 'id' | 'customerId' | 'createdAt'>;
   }) => {
     const now = new Date().toISOString();
-    const customerId = `cust_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const customerId = createId('cust');
     const newCustomer: CustomerProfile = {
       ...customer,
       id: customerId,
@@ -252,7 +288,7 @@ export default function App() {
 
     const newBusiness: Business = {
       ...initialBusiness,
-      id: `biz_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: createId('biz'),
       customerId,
       createdAt: now,
     };
@@ -274,11 +310,20 @@ export default function App() {
           .filter((b) => b.customerId === customer.id)
           .map((b) => b.id),
       );
-      const urgentCase = taxCases.find((c) => {
-        if (!myBizIds.has(c.businessId)) return false;
-        return getCaseAlertEvaluation(c, alertSettings.leadDays).isUrgent;
-      });
-      if (urgentCase) {
+      // Send one reminder for every urgent case (latest node of each chain),
+      // not only the first one.
+      const urgentCases = taxCases
+        .filter(
+          (c) =>
+            myBizIds.has(c.businessId) &&
+            getCaseAlertEvaluation(c, alertSettings.leadDays).isUrgent,
+        )
+        .sort(
+          (a, b) =>
+            (getCaseAlertEvaluation(a, alertSettings.leadDays).daysLeft ?? 0) -
+            (getCaseAlertEvaluation(b, alertSettings.leadDays).daysLeft ?? 0),
+        );
+      for (const urgentCase of urgentCases) {
         const d =
           getCaseAlertEvaluation(urgentCase, alertSettings.leadDays).daysLeft ??
           0;
@@ -301,7 +346,7 @@ export default function App() {
     if (!activeCustomer) return;
     const newBiz: Business = {
       ...payload,
-      id: `biz_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: createId('biz'),
       customerId: activeCustomer.id,
       createdAt: new Date().toISOString(),
     };
@@ -342,7 +387,12 @@ export default function App() {
     setTaxCases((prev) => [...incoming, ...prev]);
     for (const item of incoming) {
       const evalInfo = getCaseAlertEvaluation(item, alertSettings.leadDays);
-      if (evalInfo.isUrgent && evalInfo.daysLeft !== null) {
+      // Do not send alerts for historical/overdue cases added later.
+      if (
+        evalInfo.isUrgent &&
+        evalInfo.daysLeft !== null &&
+        evalInfo.daysLeft >= 0
+      ) {
         handleSendDeadlineSms(item, evalInfo.daysLeft);
       }
     }
@@ -367,7 +417,12 @@ export default function App() {
           (c.previousAssessment?.sourceCaseId &&
             deleteSet.has(c.previousAssessment.sourceCaseId))),
     );
-    if (wouldOrphan) return;
+    if (wouldOrphan) {
+      setAppNotice(
+        'این پرونده مرحلهٔ بعدی فعال دارد و به‌صورت تکی حذف نشد. ابتدا مرحلهٔ بعدی را حذف کنید یا کل پرونده را حذف نمایید.',
+      );
+      return;
+    }
 
     const candidateIds: string[] = [];
     for (const target of targets) {
@@ -442,6 +497,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+      <LanguageSwitcher />
       {appMode === 'public' ? (
         <>
           <PublicNavbar
@@ -626,6 +682,7 @@ export default function App() {
                   customer={activeCustomer}
                   businesses={customerBusinesses}
                   taxCases={taxCases}
+                  leadDays={alertSettings.leadDays}
                   onSelectBusiness={(id) => {
                     setSession({
                       customerId: activeCustomer.id,
@@ -688,6 +745,23 @@ export default function App() {
       />
 
       <OfflineIndicator />
+
+      {appNotice && (
+        <div
+          role="alert"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[90] w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-rose-700 text-white px-4 py-3 shadow-2xl text-xs sm:text-sm font-semibold flex items-start justify-between gap-3"
+        >
+          <span>{appNotice}</span>
+          <button
+            type="button"
+            onClick={() => setAppNotice(null)}
+            aria-label="بستن پیام"
+            className="shrink-0 rounded-lg px-2 py-0.5 bg-white/15 hover:bg-white/25"
+          >
+            بستن
+          </button>
+        </div>
+      )}
     </div>
   );
 }

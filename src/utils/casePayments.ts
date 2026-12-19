@@ -1,5 +1,11 @@
 import {CasePaymentRecord, TaxCase} from '../types/tax';
-import {addMonthsToJalaliString, compareJalaliDates, getTodayJalaliString} from './jalali';
+import {createId} from './ids';
+import {
+  addMonthsToJalaliString,
+  compareJalaliDates,
+  getTodayJalaliString,
+  parseJalaliString,
+} from './jalali';
 
 export interface CasePaymentSummary {
   totalPaidRials: number;
@@ -81,21 +87,21 @@ export function buildInstallmentSchedule(params: {
   const total = Math.max(0, Math.round(params.totalAmountRials));
   const interval = Math.max(1, Math.min(12, Math.floor(params.intervalMonths ?? 1)));
   if (total <= 0) return [];
+  if (!parseJalaliString(params.firstDueDate)) return [];
 
   const baseAmount = Math.floor(total / count);
   const remainder = total - baseAmount * count;
   const now = new Date().toISOString();
-  const batchId = Date.now();
 
   const records: CasePaymentRecord[] = [];
   for (let i = 0; i < count; i++) {
     const dueDate =
       i === 0
         ? params.firstDueDate
-        : (addMonthsToJalaliString(params.firstDueDate, i * interval) ??
-          params.firstDueDate);
+        : addMonthsToJalaliString(params.firstDueDate, i * interval) ??
+          params.firstDueDate;
     records.push({
-      id: `pay_${batchId}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+      id: createId('pay'),
       amountRials: i === count - 1 ? baseAmount + remainder : baseAmount,
       paymentDate: dueDate,
       status: 'pending',

@@ -1,4 +1,5 @@
 import React, {useMemo, useState} from 'react';
+import {useModalAccessibility} from '../../hooks/useModalAccessibility';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -16,10 +17,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import {
-  BOARD_LEVEL_LABELS,
-  EVENT_ACTION_CATALOG,
-} from '../../config/stageFlowConfig';
+import {BOARD_LEVEL_LABELS} from '../../config/stageFlowConfig';
 import {
   AttachmentMeta,
   CaseEventType,
@@ -290,6 +288,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
   onPreviewAttachment,
   onOpenSpecialistReferral,
 }) => {
+  const dialogRef = useModalAccessibility<HTMLDivElement>(true, onClose);
   const todayStr = getTodayJalaliString();
   const derived = useMemo(
     () => deriveTaxCaseState(taxCase, todayStr),
@@ -547,7 +546,9 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] flex flex-col overflow-hidden"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] flex flex-col overflow-hidden focus:outline-none"
       role="dialog"
       aria-modal="true"
       aria-label="خط زمانی و جزئیات پرونده مالیاتی"
