@@ -49,7 +49,12 @@ import {
   WorkflowStageId,
 } from '../../types/tax';
 import {getDefaultDeclarationDeadline} from '../../utils/article190';
-import {hasPenaltyBreakdownValues} from '../../utils/performancePenalties';
+import {
+  computeFlatPercentOfTax,
+  getArticle193BooksRate,
+  hasPenaltyBreakdownValues,
+  sumPenaltyBreakdown,
+} from '../../utils/performancePenalties';
 import {
   findMatchingPrimaryCases,
   formatTaxTypeLabel,
@@ -91,6 +96,9 @@ type FieldErrorMap = Partial<Record<string, string>>;
 
 // Fields moved to the separate quick "penalties & debt" form (TaxCaseQuickItemsModal).
 // They stay in form state and are saved unchanged; only their inputs moved.
+const QUICK_ITEMS_TEXT =
+  'می‌توانید با ثبت جرائم و سایر موارد درج شده در برگ تشخیص، جرائم بروز و مبلغ کلی بدهی خود را به صورت لحظه‌ای داشته باشید';
+
 const QUICK_FORM_FIELD_KEYS: ReadonlySet<FinancialFieldKey> = new Set([
   'article105IncentiveRials',
   'taxPenaltiesRials',
@@ -380,35 +388,37 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   // Separated statutory penalties for مالیات بر عملکرد (Articles 190, 192, 193, 272)
   const initBreakdown =
     initialCase?.penaltyBreakdown ?? draftTemplate?.penaltyBreakdown;
-  const [pen190Input] = useState<string>(
+  const [pen190Input, setPen190Input] = useState<string>(
     initBreakdown?.article190Rials !== undefined
       ? String(initBreakdown.article190Rials)
       : '',
   );
-  const [pen192Input] = useState<string>(
+  const [pen192Input, setPen192Input] = useState<string>(
     initBreakdown?.article192Rials !== undefined
       ? String(initBreakdown.article192Rials)
       : '',
   );
-  const [pen193BalanceInput] = useState<string>(
+  const [pen193BalanceInput, setPen193BalanceInput] = useState<string>(
     initBreakdown?.article193BalanceSheetRials !== undefined
       ? String(initBreakdown.article193BalanceSheetRials)
       : '',
   );
-  const [pen193BooksKind] =
+  const [pen193BooksKind, setPen193BooksKind] =
     useState<Article193BooksPenaltyKind>(
       initBreakdown?.article193BooksKind ?? 'none',
     );
-  const [pen193BooksInput] = useState<string>(
+  const [pen193BooksInput, setPen193BooksInput] = useState<string>(
     initBreakdown?.article193BooksRials !== undefined
       ? String(initBreakdown.article193BooksRials)
       : '',
   );
-  const [pen272Input] = useState<string>(
+  const [pen272Input, setPen272Input] = useState<string>(
     initBreakdown?.article272AuditRials !== undefined
       ? String(initBreakdown.article272AuditRials)
       : '',
   );
+
+  const [isQuickItemsOpen, setIsQuickItemsOpen] = useState<boolean>(true);
 
   // Section 1 - Row 2 & Row-level details (1 row for annual / edit; multi-row for seasonal new registration)
   const [rows, setRows] = useState<CaseRowDraft[]>(() => [
@@ -500,6 +510,38 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     updater: (row: CaseRowDraft) => CaseRowDraft,
   ) => {
     setRows((prev) => prev.map((r) => (r.rowId === rowId ? updater(r) : r)));
+  };
+
+  // Keep the moved financial inputs (penalties, exemptions, rewards, remissions) in one synced total.
+  const syncPenaltyTotal = (next: {
+    p190?: string;
+    p192?: string;
+    p193Bal?: string;
+    p193Kind?: Article193BooksPenaltyKind;
+    p193Books?: string;
+    p272?: string;
+  }) => {
+    const first = rows[0];
+    if (!first) return;
+    const kind = next.p193Kind ?? pen193BooksKind;
+    const total = sumPenaltyBreakdown({
+      article190Rials: parseGroupedNumber(next.p190 ?? pen190Input),
+      article192Rials: parseGroupedNumber(next.p192 ?? pen192Input),
+      article193BalanceSheetRials: parseGroupedNumber(
+        next.p193Bal ?? pen193BalanceInput,
+      ),
+      article193BooksKind: kind,
+      article193BooksRials:
+        kind === 'none'
+          ? 0
+          : parseGroupedNumber(next.p193Books ?? pen193BooksInput),
+      article272AuditRials: parseGroupedNumber(next.p272 ?? pen272Input),
+    });
+    updateRow(first.rowId, (r) => ({
+      ...r,
+      fieldInputs: {...r.fieldInputs, taxPenaltiesRials: String(total)},
+    }));
+    clearFieldError(rowErrKey(first.rowId, 'taxPenaltiesRials'));
   };
 
   // Condition to reveal Section 2 (always visible on view/edit so legacy data is never hidden)
@@ -895,11 +937,12 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
             }
           }
         } else if (!isSeasonalTax || row.season !== '' || initialCase) {
+          const hideMovedFields = activeConfig.periodType !== 'seasonal';
           for (const f of activeConfig.fields) {
             const raw = row.fieldInputs[f.key];
             const parsed = parseGroupedNumber(raw);
-            if (QUICK_FORM_FIELD_KEYS.has(f.key)) {
-              // Inputs moved to the quick form; do not block the main form.
+            if (hideMovedFields && QUICK_FORM_FIELD_KEYS.has(f.key)) {
+              // Inputs live in the optional penalties/debt panel; never block submit.
               parsedFinancialValues[f.key] = parsed ?? f.defaultValue;
             } else if (f.required && parsed === undefined) {
               errors[rowErrKey(row.rowId, f.key)] =
@@ -1435,13 +1478,18 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     }
   };
 
+  const hideMovedFields = activeConfig?.periodType !== 'seasonal';
   const primaryFields =
     activeConfig?.fields.filter(
-      (f) => f.group === 'primary' && !QUICK_FORM_FIELD_KEYS.has(f.key),
+      (f) =>
+        f.group === 'primary' &&
+        !(hideMovedFields && QUICK_FORM_FIELD_KEYS.has(f.key)),
     ) ?? [];
   const deductionFields =
     activeConfig?.fields.filter(
-      (f) => f.group === 'deductions' && !QUICK_FORM_FIELD_KEYS.has(f.key),
+      (f) =>
+        f.group === 'deductions' &&
+        !(hideMovedFields && QUICK_FORM_FIELD_KEYS.has(f.key)),
     ) ?? [];
 
   const renderFieldError = (key: string) => {
@@ -1827,8 +1875,8 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           </div>
         ) : (
           <>
-            {/* Config-Driven Primary Financial Fields (clean 3-column grid) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
+            {/* Config-Driven Primary Financial Fields (clean compact grid) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-start">
               {visiblePrimaryFields.map((field) => {
                 const errKey = rowErrKey(row.rowId, field.key);
                 return (
@@ -1864,7 +1912,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
 
             {/* Deductions (flat 3-column grid, hairline separator) */}
             {deductionFields.length > 0 && (
-              <div className="pt-4 border-t border-slate-200/80 dark:border-[#2F6BFF]/20 aizome:border-[#DCDFE0]/15 space-y-3">
+              <div className="pt-3 border-t border-slate-200/80 dark:border-[#2F6BFF]/20 aizome:border-[#DCDFE0]/15 space-y-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <h4 className="text-xs font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
@@ -1914,7 +1962,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         )}
 
         {/* Notes & Attachment (balanced 2-column row) */}
-        <div className="pt-4 border-t border-slate-200/80 dark:border-[#2F6BFF]/20 aizome:border-[#DCDFE0]/15 grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+        <div className="pt-3 border-t border-slate-200/80 dark:border-[#2F6BFF]/20 aizome:border-[#DCDFE0]/15 grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
           <div className="flex flex-col min-w-0">
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
               توضیحات{' '}
@@ -2091,7 +2139,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         id="full-screen-tax-case-form"
         onSubmit={handleSubmit}
         noValidate
-        className="flex-1 overflow-y-auto overflow-x-hidden"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
       >
         {(() => {
           const singleRow = rows[0];
@@ -2152,12 +2200,12 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
 
           return (
             <div
-              className={`w-full px-3 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start ${
+              className={`w-full px-3 sm:px-5 py-3 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start ${
                 !isEditing ? 'opacity-95' : ''
               }`}
             >
               {/* ==================== MAIN FORM COLUMN ==================== */}
-              <div className="lg:col-span-8 xl:col-span-9 min-w-0 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200/80 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/15 divide-y divide-slate-200/80 dark:divide-[#2F6BFF]/20 aizome:divide-[#DCDFE0]/15">
+              <div className="lg:col-span-7 xl:col-span-8 min-w-0 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200/80 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/15 divide-y divide-slate-200/80 dark:divide-[#2F6BFF]/20 aizome:divide-[#DCDFE0]/15">
                 {/* Preserved Previous Assessment Snapshot */}
                 {previousAssessment && (
                   <div className="px-4 sm:px-6 py-3 bg-[#EDE0C6]/70 dark:bg-[#111B3D] aizome:bg-[#273661] rounded-t-2xl flex flex-wrap items-center justify-between gap-2">
@@ -2272,7 +2320,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 )}
 
                 {/* ==================== SECTION 1: مشخصات پرونده ==================== */}
-                <section className="p-4 sm:p-6 space-y-5">
+                <section className="px-4 py-3 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <FolderOpen className="w-4 h-4 text-[#1E3B2F] dark:text-[#2F6BFF] aizome:text-[#FF7A40] shrink-0" />
@@ -2286,7 +2334,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                   </div>
 
                   {/* Row A: سال مالی | نوع مالیات (با نمایش نوع برگه زیر آن) | نوع ابلاغ (کشویی با پیش‌فرض قانونی) */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
                     {/* 1) Fiscal Year */}
                     <div
                       className={`min-w-0 ${!isEditing ? 'pointer-events-none opacity-80' : ''}`}
@@ -2424,8 +2472,8 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
 
                   {/* Row B (Conditional): Declaration Filing Status Dropdown (Article 190 QMM) */}
                   {isPerformanceAssessmentDoc && (
-                    <div className="pt-4 border-t border-slate-200/80 dark:border-[#2F6BFF]/20 aizome:border-[#DCDFE0]/15 space-y-2.5">
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                    <div className="pt-3 border-t border-slate-200/80 dark:border-[#2F6BFF]/20 aizome:border-[#DCDFE0]/15 space-y-2">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
                         <div className="min-w-0">
                           <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
                             وضعیت تسلیم اظهارنامه عملکرد{' '}
@@ -2528,7 +2576,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                   )}
 
                   {/* Row C: Document Number & Dates (related fields grouped together) */}
-                  <div className="pt-4 border-t border-slate-200/80 dark:border-[#2F6BFF]/20 aizome:border-[#DCDFE0]/15 space-y-3">
+                  <div className="pt-3 border-t border-slate-200/80 dark:border-[#2F6BFF]/20 aizome:border-[#DCDFE0]/15 space-y-3">
                     {isSeasonalTax && !initialCase && (
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200 aizome:text-[#DCDFE0]">
@@ -2606,7 +2654,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                             <div
                               className={`grid grid-cols-1 md:grid-cols-3 ${
                                 isSeasonalTax ? 'lg:grid-cols-12' : ''
-                              } gap-4 items-start`}
+                              } gap-3 items-start`}
                             >
                               {/* Season Dropdown (ONLY when seasonal tax type is active) */}
                               {isSeasonalTax && (
@@ -2995,7 +3043,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
 
                 {/* ==================== SECTION 2: ارقام و پیوست (Conditional) ==================== */}
                 {!isSection2Visible ? (
-                  <section className="px-4 sm:px-6 py-8 text-center space-y-1">
+                  <section className="px-4 py-4 text-center space-y-1">
                     <p className="text-xs sm:text-sm font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
                       بخش ارقام و پیوست پس از تکمیل مشخصات دوره نمایش داده می‌شود
                     </p>
@@ -3005,7 +3053,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     </p>
                   </section>
                 ) : (
-                  <section className="p-4 sm:p-6 space-y-4">
+                  <section className="px-4 py-3 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Calculator className="w-4 h-4 text-[#1E3B2F] dark:text-[#2F6BFF] aizome:text-[#FF7A40] shrink-0" />
@@ -3028,7 +3076,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
 
                 {/* ==================== SECTION 3 (Optional): پس از برگ تشخیص / مطالبه ==================== */}
                 {isSection2Visible && !initialCase && !isLegacySimpleDoc && (
-                  <section className="p-4 sm:p-6 space-y-4">
+                  <section className="px-4 py-3 space-y-3">
                     <label className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] cursor-pointer select-none">
                       <input
                         type="checkbox"
@@ -3287,9 +3335,417 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
 
               {/* ==================== INDEPENDENT STICKY FINANCIAL SUMMARY PANEL ==================== */}
               <aside
-                aria-label="پنل محاسبات مالی"
-                className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-4 min-w-0 rounded-2xl bg-[#1E3B2F] text-[#FAF4E6] dark:bg-[#0E1630] dark:border dark:border-[#2F6BFF]/40 aizome:bg-[#151E3A] aizome:border aizome:border-[#DCDFE0]/20 p-5 space-y-4 shadow-sm"
+                aria-label="پنل محاسبات مالی و ثبت جرائم"
+                className="lg:col-span-5 xl:col-span-4 min-w-0 rounded-2xl bg-[#1E3B2F] text-[#FAF4E6] dark:bg-[#0E1630] dark:border dark:border-[#2F6BFF]/40 aizome:bg-[#151E3A] aizome:border aizome:border-[#DCDFE0]/20 p-4 space-y-3 shadow-sm"
               >
+                {/* Optional option: penalties, exemptions, rewards & remissions with live totals */}
+                {!isSeasonalTax && activeConfig && singleRow && (
+                  <div className="rounded-xl border border-white/15 bg-white/5 p-3 space-y-3">
+                    <label className="flex items-start gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        disabled={!isEditing}
+                        checked={isQuickItemsOpen}
+                        onChange={(e) => setIsQuickItemsOpen(e.target.checked)}
+                        className="mt-0.5 rounded border-slate-300 aizome:border-[#DCDFE0]/35 aizome:bg-[#151E3A] text-teal-700 aizome:accent-[#FF5B14] focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                      />
+                      <span className="text-[11px] font-bold leading-5 text-[#FAF4E6] dark:text-white aizome:text-[#DCDFE0]">
+                        {QUICK_ITEMS_TEXT}
+                      </span>
+                    </label>
+
+                    {isQuickItemsOpen && (
+                      <div className="space-y-3 pt-2 border-t border-white/15">
+                        {/* Exemptions, remission, paid tax, reward */}
+                        <div className="grid grid-cols-2 gap-2">
+                          {(
+                            [
+                              {
+                                key: 'article105IncentiveRials',
+                                label: 'معافیت‌ها / مشوق تبصره ۷ ماده ۱۰۵',
+                              },
+                              {
+                                key: 'taxExemptionRials',
+                                label: 'بخشودگی مالیاتی',
+                              },
+                              {key: 'paidTaxRials', label: 'مالیات پرداختی'},
+                              {
+                                key: 'goodComplianceRewardRials',
+                                label: 'جوائز خوش‌حسابی',
+                              },
+                            ] as const
+                          ).map((item) => (
+                            <div key={item.key} className="min-w-0">
+                              <label
+                                className="block text-[10px] font-semibold text-[#F4EAD5]/80 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1 truncate"
+                                title={item.label}
+                              >
+                                {item.label}
+                              </label>
+                              <FormattedNumberInput
+                                compact
+                                unitLabel=""
+                                value={singleRow.fieldInputs[item.key]}
+                                disabled={!isEditing}
+                                onChange={(val) => {
+                                  updateRow(singleRow.rowId, (r) => ({
+                                    ...r,
+                                    fieldInputs: {
+                                      ...r.fieldInputs,
+                                      [item.key]: val === '' ? '0' : val,
+                                    },
+                                  }));
+                                  clearFieldError(
+                                    rowErrKey(singleRow.rowId, item.key),
+                                  );
+                                }}
+                                ariaLabel={item.label}
+                              />
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Penalties */}
+                        {isPerformanceAssessmentDoc ? (
+                          <div className="grid grid-cols-2 gap-2">
+                            {/* ماده ۱۹۰ */}
+                            <div className="min-w-0">
+                              <label className="block text-[10px] font-semibold text-[#F4EAD5]/80 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1 truncate">
+                                ماده ۱۹۰ (۲.۵٪ ماهانه)
+                              </label>
+                              <FormattedNumberInput
+                                compact
+                                unitLabel=""
+                                value={pen190Input}
+                                disabled={!isEditing}
+                                onChange={(val) => {
+                                  setPen190Input(val);
+                                  syncPenaltyTotal({p190: val});
+                                }}
+                                ariaLabel="جریمه ماده ۱۹۰"
+                              />
+                            </div>
+
+                            {/* ماده ۱۹۲ */}
+                            <div className="min-w-0">
+                              <label className="block text-[10px] font-semibold text-[#F4EAD5]/80 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1 truncate">
+                                ماده ۱۹۲ ({fiscalYear && fiscalYear <= 1394 ? '۴۰٪' : '۳۰٪ / ۱۰٪'})
+                              </label>
+                              <div className="flex items-center gap-1.5">
+                                <div className="flex-1 min-w-0">
+                                  <FormattedNumberInput
+                                    compact
+                                    unitLabel=""
+                                    value={pen192Input}
+                                    disabled={!isEditing}
+                                    onChange={(val) => {
+                                      setPen192Input(val);
+                                      syncPenaltyTotal({p192: val});
+                                    }}
+                                    ariaLabel="جریمه ماده ۱۹۲"
+                                  />
+                                </div>
+                                {isEditing &&
+                                  (parseGroupedNumber(
+                                    singleRow.fieldInputs.assessedTaxRials,
+                                  ) ?? 0) > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const rate =
+                                          fiscalYear && fiscalYear <= 1394
+                                            ? 40
+                                            : 30;
+                                        const v = String(
+                                          computeFlatPercentOfTax(
+                                            parseGroupedNumber(
+                                              singleRow.fieldInputs
+                                                .assessedTaxRials,
+                                            ) ?? 0,
+                                            rate,
+                                          ),
+                                        );
+                                        setPen192Input(v);
+                                        syncPenaltyTotal({p192: v});
+                                      }}
+                                      className="shrink-0 h-9 rounded-lg border border-rose-300/80 dark:border-rose-700/70 bg-rose-50/70 dark:bg-rose-950/40 px-2 text-[10px] font-bold text-rose-800 dark:text-rose-200 whitespace-nowrap"
+                                    >
+                                      {fiscalYear && fiscalYear <= 1394
+                                        ? '۴۰٪'
+                                        : '۳۰٪'}
+                                    </button>
+                                  )}
+                              </div>
+                            </div>
+
+                            {/* ماده ۱۹۳ ترازنامه */}
+                            <div className="min-w-0">
+                              <label className="block text-[10px] font-semibold text-[#F4EAD5]/80 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1 truncate">
+                                ماده ۱۹۳ ترازنامه (۲۰٪)
+                              </label>
+                              <div className="flex items-center gap-1.5">
+                                <div className="flex-1 min-w-0">
+                                  <FormattedNumberInput
+                                    compact
+                                    unitLabel=""
+                                    value={pen193BalanceInput}
+                                    disabled={!isEditing}
+                                    onChange={(val) => {
+                                      setPen193BalanceInput(val);
+                                      syncPenaltyTotal({p193Bal: val});
+                                    }}
+                                    ariaLabel="جریمه ترازنامه ماده ۱۹۳"
+                                  />
+                                </div>
+                                {isEditing &&
+                                  (parseGroupedNumber(
+                                    singleRow.fieldInputs.assessedTaxRials,
+                                  ) ?? 0) > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const v = String(
+                                          computeFlatPercentOfTax(
+                                            parseGroupedNumber(
+                                              singleRow.fieldInputs
+                                                .assessedTaxRials,
+                                            ) ?? 0,
+                                            20,
+                                          ),
+                                        );
+                                        setPen193BalanceInput(v);
+                                        syncPenaltyTotal({p193Bal: v});
+                                      }}
+                                      className="shrink-0 h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 px-2 text-[10px] font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                                    >
+                                      ۲۰٪
+                                    </button>
+                                  )}
+                              </div>
+                            </div>
+
+                            {/* ماده ۲۷۲ */}
+                            <div className="min-w-0">
+                              <label className="block text-[10px] font-semibold text-[#F4EAD5]/80 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1 truncate">
+                                ماده ۲۷۲ (۲۰٪)
+                              </label>
+                              <div className="flex items-center gap-1.5">
+                                <div className="flex-1 min-w-0">
+                                  <FormattedNumberInput
+                                    compact
+                                    unitLabel=""
+                                    value={pen272Input}
+                                    disabled={!isEditing}
+                                    onChange={(val) => {
+                                      setPen272Input(val);
+                                      syncPenaltyTotal({p272: val});
+                                    }}
+                                    ariaLabel="جریمه ماده ۲۷۲"
+                                  />
+                                </div>
+                                {isEditing &&
+                                  (parseGroupedNumber(
+                                    singleRow.fieldInputs.assessedTaxRials,
+                                  ) ?? 0) > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const v = String(
+                                          computeFlatPercentOfTax(
+                                            parseGroupedNumber(
+                                              singleRow.fieldInputs
+                                                .assessedTaxRials,
+                                            ) ?? 0,
+                                            20,
+                                          ),
+                                        );
+                                        setPen272Input(v);
+                                        syncPenaltyTotal({p272: v});
+                                      }}
+                                      className="shrink-0 h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 px-2 text-[10px] font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                                    >
+                                      ۲۰٪
+                                    </button>
+                                  )}
+                              </div>
+                            </div>
+
+                            {/* ماده ۱۹۳ دفاتر */}
+                            <div className="min-w-0 col-span-2">
+                              <label className="block text-[10px] font-semibold text-[#F4EAD5]/80 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1 truncate">
+                                ماده ۱۹۳ دفاتر قانونی (۲۰٪ یا ۱۰٪)
+                              </label>
+                              <div className="flex items-center gap-1.5">
+                                <select
+                                  disabled={!isEditing}
+                                  value={pen193BooksKind}
+                                  onChange={(e) => {
+                                    const nextKind = e.target
+                                      .value as Article193BooksPenaltyKind;
+                                    setPen193BooksKind(nextKind);
+                                    const nextBooksVal =
+                                      nextKind === 'none'
+                                        ? ''
+                                        : pen193BooksInput;
+                                    if (nextKind === 'none') {
+                                      setPen193BooksInput('');
+                                    }
+                                    syncPenaltyTotal({
+                                      p193Kind: nextKind,
+                                      p193Books: nextBooksVal,
+                                    });
+                                  }}
+                                  className={`h-9 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-2 text-[11px] text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14] disabled:bg-slate-100 dark:disabled:bg-slate-900 ${
+                                    pen193BooksKind === 'none'
+                                      ? 'flex-1 min-w-0'
+                                      : 'w-[120px] shrink-0'
+                                  }`}
+                                  aria-label="نوع جریمه دفاتر ماده ۱۹۳"
+                                >
+                                  <option value="none">بدون جریمه</option>
+                                  <option value="not_provided_20">
+                                    عدم ارائه (۲۰٪)
+                                  </option>
+                                  <option value="rejected_10">
+                                    رد دفاتر (۱۰٪)
+                                  </option>
+                                </select>
+                                {pen193BooksKind !== 'none' && (
+                                  <>
+                                    <div className="flex-1 min-w-0">
+                                      <FormattedNumberInput
+                                        compact
+                                        unitLabel=""
+                                        value={pen193BooksInput}
+                                        disabled={!isEditing}
+                                        onChange={(val) => {
+                                          setPen193BooksInput(val);
+                                          syncPenaltyTotal({p193Books: val});
+                                        }}
+                                        ariaLabel="جریمه دفاتر ماده ۱۹۳"
+                                      />
+                                    </div>
+                                    {isEditing &&
+                                      (parseGroupedNumber(
+                                        singleRow.fieldInputs
+                                          .assessedTaxRials,
+                                      ) ?? 0) > 0 && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const v = String(
+                                              computeFlatPercentOfTax(
+                                                parseGroupedNumber(
+                                                  singleRow.fieldInputs
+                                                    .assessedTaxRials,
+                                                ) ?? 0,
+                                                getArticle193BooksRate(
+                                                  pen193BooksKind,
+                                                ),
+                                              ),
+                                            );
+                                            setPen193BooksInput(v);
+                                            syncPenaltyTotal({p193Books: v});
+                                          }}
+                                          className="shrink-0 h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 px-2 text-[10px] font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                                        >
+                                          {toPersianDigits(
+                                            getArticle193BooksRate(
+                                              pen193BooksKind,
+                                            ),
+                                          )}
+                                          ٪
+                                        </button>
+                                      )}
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="min-w-0">
+                            <label className="block text-[10px] font-semibold text-[#F4EAD5]/80 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1">
+                              جرائم مالیاتی
+                            </label>
+                            <FormattedNumberInput
+                              compact
+                              unitLabel=""
+                              value={singleRow.fieldInputs.taxPenaltiesRials}
+                              disabled={!isEditing}
+                              onChange={(val) => {
+                                updateRow(singleRow.rowId, (r) => ({
+                                  ...r,
+                                  fieldInputs: {
+                                    ...r.fieldInputs,
+                                    taxPenaltiesRials: val === '' ? '0' : val,
+                                  },
+                                }));
+                                clearFieldError(
+                                  rowErrKey(singleRow.rowId, 'taxPenaltiesRials'),
+                                );
+                              }}
+                              ariaLabel="جرائم مالیاتی"
+                            />
+                          </div>
+                        )}
+
+                        {/* Live totals */}
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-1 pt-2 border-t border-white/15 text-[11px]">
+                          <span className="text-[#F4EAD5]/70 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                            اصل مالیات
+                          </span>
+                          <span className="font-bold font-mono-num tabular-nums text-left">
+                            {formatRials(principalOnlyVal)}
+                          </span>
+                          <span className="text-[#F4EAD5]/70 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                            جمع جرائم
+                          </span>
+                          <span className="font-bold font-mono-num tabular-nums text-left text-rose-300">
+                            {formatRials(displayedPenaltyTotal)}
+                          </span>
+                          <span className="text-[#F4EAD5]/70 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                            جمع کسورات
+                          </span>
+                          <span className="font-bold font-mono-num tabular-nums text-left text-emerald-300">
+                            {singleDebt.totalDeductions > 0 ? '− ' : ''}
+                            {formatRials(singleDebt.totalDeductions)}
+                          </span>
+                          <span className="text-[#F4EAD5]/85 font-semibold">
+                            مبلغ کلی بدهی (لحظه‌ای)
+                          </span>
+                          <span className="font-extrabold font-mono-num tabular-nums text-left text-white">
+                            {formatRials(singleDebt.finalDebt)}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="submit"
+                            disabled={saving || !!pendingSavePayload}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:text-[#12192E] disabled:opacity-60 px-3 py-1.5 text-[11px] font-bold min-h-[34px]"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>{saving ? 'در حال ثبت...' : 'ثبت'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIsQuickItemsOpen(false)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/25 bg-white/10 hover:bg-white/15 px-3 py-1.5 text-[11px] font-semibold text-[#FAF4E6] dark:text-white aizome:text-[#DCDFE0] min-h-[34px]"
+                          >
+                            <span>بعداً تکمیل می‌کنم</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {!(
+                  !isSeasonalTax &&
+                  activeConfig &&
+                  singleRow &&
+                  isQuickItemsOpen
+                ) && (
+                  <>
                 <div className="flex items-start justify-between gap-2 pb-3 border-b border-white/15">
                   <div className="min-w-0">
                     <h3 className="text-sm font-extrabold text-[#FAF4E6] dark:text-white aizome:text-[#DCDFE0]">
@@ -3466,6 +3922,22 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     )}
                   </div>
                 )}
+                </>
+                )}
+                {!isSeasonalTax &&
+                  activeConfig &&
+                  singleRow &&
+                  isQuickItemsOpen &&
+                  singleDue && (
+                    <div className="pt-2 border-t border-white/15 flex items-center justify-between gap-2 text-[11px]">
+                      <span className="text-[#F4EAD5]/75 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                        مهلت اعتراض ({toPersianDigits(objectionDays)} روزه)
+                      </span>
+                      <span className="font-bold font-mono-num tabular-nums text-[#FF3EA5] dark:text-[#FF7A1A] aizome:text-[#FF7A40]">
+                        {toPersianDigits(singleDue)}
+                      </span>
+                    </div>
+                  )}
               </aside>
             </div>
           );

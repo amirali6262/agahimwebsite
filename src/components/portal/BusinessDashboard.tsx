@@ -8,7 +8,6 @@ import {
   BellRing,
   Building2,
   CalendarDays,
-  Calculator,
   ChevronLeft,
   Edit3,
   FileSpreadsheet,
@@ -96,10 +95,6 @@ import {
 } from './SpecialistReferralModal';
 import {TaxAnalyticsCharts} from './TaxAnalyticsCharts';
 import {TaxCaseFormModal} from './TaxCaseFormModal';
-import {
-  QUICK_ITEMS_OPTION_LABEL,
-  TaxCaseQuickItemsModal,
-} from './TaxCaseQuickItemsModal';
 import {TaxCaseTimelineModal} from './TaxCaseTimelineModal';
 
 type DashboardTab = 'dashboard' | 'cases' | 'calendar' | 'reports';
@@ -139,7 +134,6 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   onChangeTab,
 }) => {
   const [formModalOpen, setFormModalOpen] = useState(false);
-  const [quickItemsModalOpen, setQuickItemsModalOpen] = useState(false);
   const [editingCase, setEditingCase] = useState<TaxCase | null>(null);
   const [draftTemplate, setDraftTemplate] = useState<Partial<TaxCase> | null>(
     null,
@@ -497,14 +491,6 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
     setSearchQuery('');
     setQuickFilter('all');
     setCaseBucket('active');
-  };
-
-  const handleQuickItemsCompleteLater = (draft: Partial<TaxCase>) => {
-    setEditingCase(null);
-    setDraftTemplate(draft);
-    setFormInitialEditMode(true);
-    setQuickItemsModalOpen(false);
-    setFormModalOpen(true);
   };
 
   const handleOpenNewCase = (presetTaxType?: TaxType) => {
@@ -1924,26 +1910,6 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           {/* VIEW 1: Executive Dashboard Overview (Separated from Data Table) */}
           {activeTab === 'dashboard' && (
             <div className="space-y-5">
-              {/* Quick option: record penalties & other assessment items with live total debt */}
-              <button
-                type="button"
-                onClick={() => setQuickItemsModalOpen(true)}
-                aria-label={QUICK_ITEMS_OPTION_LABEL}
-                className="w-full text-right rounded-2xl border border-[#1E3B2F]/25 bg-[#EDE0C6] dark:border-[#2F6BFF]/55 dark:bg-[#111B3D] aizome:border-[#DCDFE0]/30 aizome:bg-[#273661] px-4 py-3.5 hover:bg-[#E5D4B4] dark:hover:bg-[#16244F] aizome:hover:bg-[#2C3C69] transition-colors flex items-start gap-3"
-              >
-                <span className="w-9 h-9 rounded-xl bg-[#1E3B2F] dark:bg-[#2F6BFF]/25 aizome:bg-[#222F55] border border-[#1E3B2F] dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 flex items-center justify-center shrink-0">
-                  <Calculator className="w-4 h-4 text-[#F4EAD5] dark:text-[#90AEFF] aizome:text-[#FF7A40]" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xs sm:text-sm font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] leading-6">
-                    {QUICK_ITEMS_OPTION_LABEL}
-                  </span>
-                  <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 dark:text-teal-300 aizome:text-[#FF7A40]">
-                    ثبت جرائم، معافیت‌ها، جوائز و بخشودگی‌ها
-                  </span>
-                </span>
-              </button>
-
               {/* Executive Summary Strip (4 clean metrics, deduplicated across chains) */}
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
                 <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-4">
@@ -2982,20 +2948,6 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
       </nav>
 
       {/* Modals */}
-      {quickItemsModalOpen && (
-        <TaxCaseQuickItemsModal
-          businessId={business.id}
-          businessName={business.name}
-          existingCases={cases}
-          onClose={() => setQuickItemsModalOpen(false)}
-          onSave={(taxCase) => {
-            onAddCase(taxCase);
-            setQuickItemsModalOpen(false);
-          }}
-          onCompleteLater={handleQuickItemsCompleteLater}
-        />
-      )}
-
       {formModalOpen && (
         <TaxCaseFormModal
           businessId={business.id}
