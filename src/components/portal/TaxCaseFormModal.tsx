@@ -1816,7 +1816,13 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         ) : (
           <>
             {/* Config-Driven Primary Financial Fields (clean 3-column grid) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 items-start">
+            <div
+              className={`grid grid-cols-1 gap-3 items-start ${
+                visiblePrimaryFields.length >= 4
+                  ? 'md:grid-cols-2 xl:grid-cols-4'
+                  : 'md:grid-cols-3'
+              }`}
+            >
               {visiblePrimaryFields.map((field) => {
                 const errKey = rowErrKey(row.rowId, field.key);
                 return (
@@ -1934,7 +1940,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
 
                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 items-start">
                     {/* 1. Article 190 */}
-                    <div className="min-w-0 space-y-1.5">
+                    <div className="min-w-0 order-1 space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90">
                           ماده ۱۹۰ (تأخیر پرداخت)
@@ -1956,7 +1962,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     </div>
 
                     {/* 2. Article 192 */}
-                    <div className="min-w-0 space-y-1.5">
+                    <div className="min-w-0 order-2 space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90">
                           ماده ۱۹۲ (اظهارنامه / کتمان درآمد)
@@ -1998,7 +2004,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     </div>
 
                     {/* 3a. Article 193 - Balance Sheet */}
-                    <div className="min-w-0 space-y-1.5">
+                    <div className="min-w-0 order-3 space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90">
                           ماده ۱۹۳ — عدم تسلیم ترازنامه و سود و زیان
@@ -2039,7 +2045,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     </div>
 
                     {/* 3b. Article 193 - Legal Books */}
-                    <div className="min-w-0 md:col-span-2 xl:col-span-2 space-y-1.5">
+                    <div className="min-w-0 md:col-span-2 xl:col-span-4 order-5 space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90">
                           ماده ۱۹۳ — جریمه دفاتر قانونی
@@ -2111,7 +2117,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     </div>
 
                     {/* 4. Article 272 - Audit Report */}
-                    <div className="min-w-0 md:col-span-2 xl:col-span-1 space-y-1.5">
+                    <div className="min-w-0 order-4 space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90">
                           ماده ۲۷۲ (عدم ارائه گزارش حسابرسی)
@@ -2630,53 +2636,6 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                         ))}
                       </select>
                       {renderFieldError('taxType')}
-
-                      {documentType && (
-                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                          <span className="text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
-                            نوع برگه:{' '}
-                            <strong className="font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
-                              {!isSeasonalTax && rows[0]?.isSupplementary
-                                ? `${documentType} متمم`
-                                : isSeasonalTax &&
-                                    rows.length > 0 &&
-                                    rows.every((r) => r.isSupplementary)
-                                  ? `${documentType} متمم`
-                                  : documentType}
-                            </strong>
-                          </span>
-
-                          {!isSeasonalTax &&
-                            !isLegacySimpleDoc &&
-                            rows[0] &&
-                            !initialCase?.parentCaseId && (
-                              <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 cursor-pointer select-none">
-                                <input
-                                  type="checkbox"
-                                  disabled={!isEditing}
-                                  checked={rows[0].isSupplementary}
-                                  onChange={(e) => {
-                                    const checked = e.target.checked;
-                                    updateRow(rows[0].rowId, (r) => ({
-                                      ...r,
-                                      isSupplementary: checked,
-                                    }));
-                                    clearFieldError(
-                                      rowErrKey(rows[0].rowId, 'uniqueness'),
-                                    );
-                                  }}
-                                  className="rounded border-slate-300 aizome:border-[#DCDFE0]/35 aizome:bg-[#151E3A] text-teal-700 aizome:accent-[#FF5B14] focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
-                                />
-                                <span>برگ متمم</span>
-                              </label>
-                            )}
-                        </div>
-                      )}
-                      {isLegacyNonRegistrationDoc && (
-                        <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60">
-                          نوع برگهٔ پروندهٔ قدیمی حفظ شده است.
-                        </p>
-                      )}
                     </div>
 
                     {/* 3) Notification Type Dropdown (default: قانونی) */}
@@ -2713,12 +2672,67 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                         </p>
                       )}
                     </div>
+
+                    {/* 4) Document Type (derived) + Supplementary switch */}
+                    <div className="min-w-0">
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
+                        نوع برگه
+                      </label>
+                      <div className="w-full min-h-9 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-1.5 flex items-center justify-between gap-2 text-xs sm:text-sm">
+                        <span className="font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] truncate">
+                          {documentType
+                            ? !isSeasonalTax && rows[0]?.isSupplementary
+                              ? `${documentType} متمم`
+                              : isSeasonalTax &&
+                                  rows.length > 0 &&
+                                  rows.every((r) => r.isSupplementary)
+                                ? `${documentType} متمم`
+                                : documentType
+                            : '—'}
+                        </span>
+                        {!isSeasonalTax &&
+                          !isLegacySimpleDoc &&
+                          rows[0] &&
+                          !initialCase?.parentCaseId && (
+                            <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 cursor-pointer select-none text-[11px] shrink-0">
+                              <input
+                                type="checkbox"
+                                disabled={!isEditing}
+                                checked={rows[0].isSupplementary}
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  updateRow(rows[0].rowId, (r) => ({
+                                    ...r,
+                                    isSupplementary: checked,
+                                  }));
+                                  clearFieldError(
+                                    rowErrKey(rows[0].rowId, 'uniqueness'),
+                                  );
+                                }}
+                                className="rounded border-slate-300 aizome:border-[#DCDFE0]/35 aizome:bg-[#151E3A] text-teal-700 aizome:accent-[#FF5B14] focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                              />
+                              <span>برگ متمم</span>
+                            </label>
+                          )}
+                      </div>
+                      {isLegacyNonRegistrationDoc && (
+                        <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60">
+                          نوع برگهٔ پروندهٔ قدیمی حفظ شده است.
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   {/* Row B (Conditional): Declaration Filing Status Dropdown (Article 190 QMM) */}
                   {isPerformanceAssessmentDoc && (
                     <div className="pt-3 border-t border-slate-200/80 dark:border-[#2F6BFF]/20 aizome:border-[#DCDFE0]/15 space-y-2">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-start">
+                      <div
+                        className={`grid grid-cols-1 gap-3 items-start ${
+                          declarationFilingStatus === 'timely'
+                            ? 'sm:grid-cols-3'
+                            : 'sm:grid-cols-2'
+                        }`}
+                      >
                         <div className="min-w-0">
                           <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                             وضعیت تسلیم اظهارنامه عملکرد{' '}
@@ -3359,7 +3373,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                         </p>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 items-start">
-                          <div className="md:col-span-2 xl:col-span-1">
+                          <div className="md:col-span-2 xl:col-span-2">
                             <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
                               مرحلهٔ فعلی پرونده{' '}
                               <span className="text-rose-600 aizome:text-rose-400">*</span>
