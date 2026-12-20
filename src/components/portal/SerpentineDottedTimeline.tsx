@@ -305,6 +305,11 @@ export const SerpentineDottedTimeline: React.FC<
                   }`}
                 >
                   {node.title}
+                  {node.shortDate && (
+                    <span className="block text-[9px] font-normal leading-tight mt-0.5 text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60 tabular-nums">
+                      {toPersianDigits(node.shortDate)}
+                    </span>
+                  )}
                 </p>
               </button>
             </div>
@@ -406,6 +411,11 @@ export const SerpentineDottedTimeline: React.FC<
                       }`}
                     >
                       {node.title}
+                      {node.shortDate && (
+                        <span className="block text-[9px] font-normal leading-tight mt-0.5 text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60 tabular-nums">
+                          {toPersianDigits(node.shortDate)}
+                        </span>
+                      )}
                     </span>
                   </button>
                 );
