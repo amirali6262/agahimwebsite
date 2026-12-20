@@ -26,7 +26,7 @@ import {
   TaxCaseEvent,
   TaxCaseNumbersSnapshot,
 } from '../../types/tax';
-import {computeArticle190Penalty} from '../../utils/article190';
+import {computeAutoArticle190Penalty} from '../../utils/article190';
 import {computeArticle192Penalty} from '../../utils/article192';
 import {formatDocumentTitle, getDueBadgeText} from '../../utils/caseChains';
 import {
@@ -107,6 +107,7 @@ function getEventBadgeAndDetails(
   if (evt.art238Outcome) {
     const map = {
       agreement: 'توافق با ارقام جدید',
+      agreement_referral: 'تعدیل ارقام و ارجاع به هیأت بدوی',
       compliance: 'تمکین',
       disagreement: 'عدم توافق و ارجاع به هیأت بدوی',
     };
@@ -187,7 +188,10 @@ function getDotToneForEvent(evt: TaxCaseEvent): DotTone {
     case 'board_primary_post_verdict':
       return evt.primaryPostVerdictChoice === 'no_objection' ? 'green' : 'red';
     case 'art238_result':
-      return evt.art238Outcome === 'disagreement' ? 'red' : 'green';
+      return evt.art238Outcome === 'disagreement' ||
+        evt.art238Outcome === 'agreement_referral'
+        ? 'red'
+        : 'green';
     // برگ تشخیص / توافق / برگ قطعی -> سبز
     case 'accept_assessment':
     case 'final_sheet_issued':
@@ -294,17 +298,27 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
     () => deriveTaxCaseState(taxCase, todayStr),
     [taxCase, todayStr],
   );
-  const article190Summary = useMemo(
+  const hasArt238Objection = useMemo(
+    () => derived.activeEvents.some((e) => e.type === 'objection_238'),
+    [derived.activeEvents],
+  );
+  const autoArticle190 = useMemo(
     () =>
-      taxCase.taxType === 'مالیات بر عملکرد' && taxCase.declarationFilingStatus
-        ? computeArticle190Penalty({
+      taxCase.taxType === 'مالیات بر عملکرد' && hasArt238Objection
+        ? computeAutoArticle190Penalty({
             taxCase,
-            effectiveDebtRials: derived.effectiveDebtRials,
+            figures: derived.effectiveFigures,
             entityType,
             asOfDate: todayStr,
           })
         : null,
-    [taxCase, derived.effectiveDebtRials, entityType, todayStr],
+    [
+      taxCase,
+      hasArt238Objection,
+      derived.effectiveFigures,
+      entityType,
+      todayStr,
+    ],
   );
   const article192Summary = useMemo(
     () =>
@@ -316,17 +330,19 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
         : null,
     [taxCase, entityType],
   );
+  const effectivePenaltyBreakdown =
+    derived.effectivePenaltyBreakdown ?? taxCase.penaltyBreakdown;
   const article193SavedTotal = useMemo(() => {
-    const bd = taxCase.penaltyBreakdown;
+    const bd = effectivePenaltyBreakdown;
     if (!bd) return 0;
     return (
       Math.max(0, bd.article193BalanceSheetRials ?? 0) +
       Math.max(0, bd.article193BooksRials ?? 0)
     );
-  }, [taxCase.penaltyBreakdown]);
+  }, [effectivePenaltyBreakdown]);
   const article272SavedTotal = useMemo(
-    () => Math.max(0, taxCase.penaltyBreakdown?.article272AuditRials ?? 0),
-    [taxCase.penaltyBreakdown],
+    () => Math.max(0, effectivePenaltyBreakdown?.article272AuditRials ?? 0),
+    [effectivePenaltyBreakdown],
   );
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -667,32 +683,49 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                   </strong>
                 )}
               </span>
-              {article190Summary?.configured && (
+              {autoArticle190?.configured && (
                 <>
                   <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
                     ·
                   </span>
                   <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
-                    برآورد ماده ۱۹۰:{' '}
+                    جریمه دیرکرد پرداخت (ماده ۱۹۰):{' '}
                     <strong className="text-rose-700 dark:text-rose-300 aizome:text-[#FF7A40]">
-                      {formatRials(article190Summary.totalPenaltyRials)}
+                      {formatRials(autoArticle190.totalPenaltyRials)}
                     </strong>
                   </span>
                 </>
               )}
-              {article192Summary?.enabled && (
-                <>
-                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
-                    ·
-                  </span>
-                  <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
-                    ماده ۱۹۲ ({toPersianDigits(article192Summary.penaltyRatePercent)}٪):{' '}
-                    <strong className="text-rose-700 dark:text-rose-300 aizome:text-[#FF7A40]">
-                      {formatRials(article192Summary.penaltyRials)}
-                    </strong>
-                  </span>
-                </>
-              )}
+              {(() => {
+                const saved192 = Math.max(
+                  0,
+                  effectivePenaltyBreakdown?.article192Rials ?? 0,
+                );
+                const display192 =
+                  saved192 > 0
+                    ? saved192
+                    : article192Summary?.enabled
+                      ? article192Summary.penaltyRials
+                      : 0;
+                if (display192 <= 0) return null;
+                return (
+                  <>
+                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+                      ·
+                    </span>
+                    <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+                      ماده ۱۹۲
+                      {article192Summary
+                        ? ` (${toPersianDigits(article192Summary.penaltyRatePercent)}٪)`
+                        : ''}
+                      :{' '}
+                      <strong className="text-rose-700 dark:text-rose-300 aizome:text-[#FF7A40]">
+                        {formatRials(display192)}
+                      </strong>
+                    </span>
+                  </>
+                );
+              })()}
               {article193SavedTotal > 0 && (
                 <>
                   <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">

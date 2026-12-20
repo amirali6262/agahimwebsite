@@ -37,11 +37,17 @@ import {
   CaseEventType,
   CaseObjectorParty,
   DivanResidencyType,
+  EntityType,
   TaxCase,
   TaxCaseEvent,
   TaxCaseNumbersSnapshot,
 } from '../../types/tax';
+import {computeAutoArticle190Penalty} from '../../utils/article190';
 import {formatDocumentTitle} from '../../utils/caseChains';
+import {
+  recomputeOtherPenalties,
+  sumPenaltyBreakdown,
+} from '../../utils/performancePenalties';
 import {
   calculateFiguresWithFormula,
   CaseEventUpdateResult,
@@ -70,6 +76,7 @@ import {SpecialistReferralButton} from './SpecialistReferralModal';
 interface EventsCaseWorkflowModalProps {
   businessName: string;
   taxCase: TaxCase;
+  entityType?: EntityType;
   initialSelectedEventType?: CaseEventType;
   initialStepCursor?: number;
   insertBeforeEventId?: string;
@@ -107,7 +114,11 @@ interface StageQuestionOption {
   subtitle: string;
   badgeText?: string;
   eventType: CaseEventType;
-  art238Outcome?: 'agreement' | 'compliance' | 'disagreement';
+  art238Outcome?:
+    | 'agreement'
+    | 'agreement_referral'
+    | 'compliance'
+    | 'disagreement';
   verdictOutcome?: 'confirm_as_is' | 'adjust';
   primaryPostVerdictChoice?: 'no_objection' | 'objection';
   supremeOutcome?: 'remand' | 'affirm';
@@ -208,6 +219,15 @@ function buildStageSpec(
             art238Outcome: 'agreement',
             previewText:
               'با ثبت، پرونده به مرحلهٔ «منتظر برگ قطعی» می‌رود و بدهی با ارقام جدید محاسبه می‌شود.',
+          },
+          {
+            id: 'art238_agreement_referral',
+            title: 'ارقام تعدیل شد، ولی توافق نهایی نشد',
+            subtitle: 'ثبت ارقام جدید و ارجاع هم‌زمان به هیات بدوی',
+            eventType: 'art238_result',
+            art238Outcome: 'agreement_referral',
+            previewText:
+              'با ثبت، ارقام تعدیل‌شده روی پرونده ثبت می‌شود و پرونده به «هیات بدوی (منتظر دعوت)» می‌رود.',
           },
           {
             id: 'art238_compliance',
@@ -707,6 +727,7 @@ export const EventsCaseWorkflowModal: React.FC<
 > = ({
   businessName,
   taxCase,
+  entityType,
   initialSelectedEventType,
   initialStepCursor,
   insertBeforeEventId,
@@ -1085,7 +1106,10 @@ export const EventsCaseWorkflowModal: React.FC<
   const usesFiguresEditor = useMemo(() => {
     if (!selectedType) return false;
     if (selectedType === 'art238_result') {
-      return art238Outcome === 'agreement';
+      return (
+        art238Outcome === 'agreement' ||
+        art238Outcome === 'agreement_referral'
+      );
     }
     if (selectedType === 'board_verdict') {
       return verdictOutcome === 'adjust';
@@ -1111,6 +1135,57 @@ export const EventsCaseWorkflowModal: React.FC<
     derived.effectiveFigures,
     computedFiguresSnapshot,
   ]);
+
+  const autoLatePenalty = useMemo(() => {
+    if (taxCase.taxType !== 'مالیات بر عملکرد') return null;
+    const hasArt238Objection = derived.activeEvents.some(
+      (e) => e.type === 'objection_238',
+    );
+    if (!hasArt238Objection && selectedType !== 'art238_result') return null;
+    const figs = usesFiguresEditor
+      ? computedFiguresSnapshot
+      : derived.effectiveFigures;
+    return computeAutoArticle190Penalty({
+      taxCase,
+      figures: figs,
+      entityType,
+      asOfDate: todayStr,
+    });
+  }, [
+    taxCase,
+    derived.activeEvents,
+    derived.effectiveFigures,
+    selectedType,
+    usesFiguresEditor,
+    computedFiguresSnapshot,
+    entityType,
+    todayStr,
+  ]);
+
+  const handleFigureChange = (key: FinancialFieldKey, val: string) => {
+    setFiguresInputs((prev) => {
+      const next = {...prev, [key]: val};
+      if (
+        key === 'assessedTaxRials' &&
+        (selectedType === 'art238_result' ||
+          selectedType === 'board_verdict' ||
+          selectedType === 'final_sheet_issued' ||
+          selectedType === 'divan_final_verdict' ||
+          selectedType === 'art251_verdict')
+      ) {
+        const newTax = parseGroupedNumber(val) ?? 0;
+        const breakdown = recomputeOtherPenalties({
+          taxCase,
+          assessedTaxRials: newTax,
+          entityType,
+        });
+        if (breakdown) {
+          next.taxPenaltiesRials = String(sumPenaltyBreakdown(breakdown));
+        }
+      }
+      return next;
+    });
+  };
 
   const validationInput = useMemo<CaseEventValidationInput | null>(() => {
     if (!selectedType) return null;
@@ -1147,7 +1222,10 @@ export const EventsCaseWorkflowModal: React.FC<
           ...baseInput,
           art238Outcome,
           figures:
-            art238Outcome === 'agreement' ? effectiveEventFigures : undefined,
+            art238Outcome === 'agreement' ||
+            art238Outcome === 'agreement_referral'
+              ? effectiveEventFigures
+              : undefined,
         };
       case 'board_invite':
         return {
@@ -2239,10 +2317,7 @@ export const EventsCaseWorkflowModal: React.FC<
                             <FormattedNumberInput
                               value={figuresInputs[field.key]}
                               onChange={(val) =>
-                                setFiguresInputs((prev) => ({
-                                  ...prev,
-                                  [field.key]: val,
-                                }))
+                                handleFigureChange(field.key, val)
                               }
                               className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
                             />
@@ -2277,6 +2352,21 @@ export const EventsCaseWorkflowModal: React.FC<
                         )}
                       </div>
 
+                      {taxCase.taxType === 'مالیات بر عملکرد' &&
+                        (taxCase.penaltyBreakdown ||
+                          taxCase.article192HasConcealment) && (
+                          <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/75">
+                            با تغییر «مالیات متعلق»، سایر جرایم (مواد ۱۹۲، ۱۹۳ و ۲۷۲) به‌صورت خودکار بر مبنای مالیات تعدیل‌شده بازمحاسبه می‌شود.
+                          </p>
+                        )}
+
+                      {autoLatePenalty?.configured && (
+                        <p className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 aizome:text-[#FF7A40] tabular-nums">
+                          جریمه دیرکرد پرداخت (ماده ۱۹۰) تا امروز:{' '}
+                          {formatRials(autoLatePenalty.totalPenaltyRials)}
+                        </p>
+                      )}
+
                       {showAllFinancialFields &&
                         secondaryFormFields.length > 0 && (
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
@@ -2288,10 +2378,7 @@ export const EventsCaseWorkflowModal: React.FC<
                                 <FormattedNumberInput
                                   value={figuresInputs[field.key]}
                                   onChange={(val) =>
-                                    setFiguresInputs((prev) => ({
-                                      ...prev,
-                                      [field.key]: val,
-                                    }))
+                                    handleFigureChange(field.key, val)
                                   }
                                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[34px]"
                                 />

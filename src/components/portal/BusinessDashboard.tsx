@@ -3029,6 +3029,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         <CaseWorkflowModal
           businessName={business.name}
           taxCase={workflowCase}
+          entityType={business.entityType}
           initialSelectedEventType={preselectedEventType}
           initialStepCursor={workflowStepCursor}
           insertBeforeEventId={workflowInsertBeforeEventId}

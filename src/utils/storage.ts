@@ -406,8 +406,11 @@ export const EXCEL_CSV_HEADERS = [
   'توضیحات',
 ];
 
-function buildPenaltyColumns(item: TaxCase): (string | number)[] {
-  const bd = item.penaltyBreakdown;
+function buildPenaltyColumns(
+  item: TaxCase,
+  breakdown?: TaxCase['penaltyBreakdown'],
+): (string | number)[] {
+  const bd = breakdown ?? item.penaltyBreakdown;
   const payments = getCasePayments(item);
   const paymentDetail = payments
     .map((p) => {
@@ -444,7 +447,8 @@ export function buildExcelCsvRows(
         .find(
           (e) =>
             (e.type === 'art238_result' &&
-              e.art238Outcome === 'disagreement') ||
+              (e.art238Outcome === 'disagreement' ||
+                e.art238Outcome === 'agreement_referral')) ||
             (e.type === 'board_primary_post_verdict' &&
               e.primaryPostVerdictChoice === 'objection'),
         );
@@ -531,7 +535,7 @@ export function buildExcelCsvRows(
         attachmentCell,
         derivedPaymentSummary.totalPaidRials,
         derivedPaymentSummary.remainingDebtRials,
-        ...buildPenaltyColumns(item),
+        ...buildPenaltyColumns(item, derived.effectivePenaltyBreakdown),
         noteParts.join(' | '),
       ];
     }

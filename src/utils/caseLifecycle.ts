@@ -22,6 +22,7 @@ import {
   DivanResidencyType,
   isAssessmentDocument,
   NotificationType,
+  PerformancePenaltyBreakdown,
   TaxCase,
   TaxCaseEngine,
   TaxCaseEvent,
@@ -36,6 +37,7 @@ import {
   parseJalaliString,
   toPersianDigits,
 } from './jalali';
+import {recomputeOtherPenalties} from './performancePenalties';
 
 export interface DerivedDeadlineInfo {
   date: string | null;
@@ -67,6 +69,7 @@ export interface DerivedTaxCaseState {
   lastRemandOrigin?: 'supreme_council' | 'divan';
   closingReason?: CaseClosingReason;
   effectiveFigures: TaxCaseNumbersSnapshot;
+  effectivePenaltyBreakdown?: PerformancePenaltyBreakdown;
   effectiveDebtRials: number;
   nextDeadline: DerivedDeadlineInfo;
   informationalDeadline?: DerivedDeadlineInfo;
@@ -385,6 +388,7 @@ function deriveLegacyState(taxCase: TaxCase): DerivedTaxCaseState {
     canReappealToDivanAfterParallel: false,
     hasOfficialExpertRecorded: false,
     effectiveFigures: rootFigures,
+    effectivePenaltyBreakdown: taxCase.penaltyBreakdown,
     effectiveDebtRials: rootFigures.taxDebtRials,
     nextDeadline: {
       date: taxCase.dueDate || null,
@@ -441,6 +445,7 @@ export function deriveTaxCaseState(
   let closedByManualAction = false;
   let closingReason: CaseClosingReason | undefined;
   let effectiveFigures = extractRootFigures(taxCase);
+  let effectivePenaltyBreakdown = taxCase.penaltyBreakdown;
   const notes: string[] = [];
 
   const rootBaseDate = taxCase.notificationDate || taxCase.issueDate;
@@ -481,6 +486,18 @@ export function deriveTaxCaseState(
 
     if (evt.figures) {
       effectiveFigures = evt.figures;
+      if (
+        taxCase.taxType === 'مالیات بر عملکرد' &&
+        evt.figures.assessedTaxRials !== undefined
+      ) {
+        const recomputedPenalties = recomputeOtherPenalties({
+          taxCase,
+          assessedTaxRials: evt.figures.assessedTaxRials,
+        });
+        if (recomputedPenalties) {
+          effectivePenaltyBreakdown = recomputedPenalties;
+        }
+      }
     } else if (
       evt.type === 'final_sheet_issued' &&
       evt.finalAmountRials !== undefined
@@ -1063,6 +1080,7 @@ export function deriveTaxCaseState(
     lastRemandOrigin,
     closingReason,
     effectiveFigures,
+    effectivePenaltyBreakdown,
     effectiveDebtRials: effectiveFigures.taxDebtRials,
     nextDeadline,
     informationalDeadline,
@@ -1127,7 +1145,11 @@ export interface CaseEventValidationInput {
   expertName?: string;
   expertExecutionDate?: string;
   expertResult?: string;
-  art238Outcome?: 'agreement' | 'compliance' | 'disagreement';
+  art238Outcome?:
+    | 'agreement'
+    | 'agreement_referral'
+    | 'compliance'
+    | 'disagreement';
   verdictOutcome?: 'confirm_as_is' | 'adjust';
   primaryPostVerdictChoice?: 'no_objection' | 'objection';
   objector?: 'مودی' | 'اداره';
@@ -1317,8 +1339,13 @@ export function validateCaseEventInput(
   if (input.type === 'art238_result') {
     if (!input.art238Outcome) {
       fieldErrors.art238Outcome = 'انتخاب نتیجهٔ ماده ۲۳۸ الزامی است.';
-    } else if (input.art238Outcome === 'agreement' && !input.figures) {
-      fieldErrors.figures = 'در حالت توافق ماده ۲۳۸، ثبت ارقام جدید الزامی است.';
+    } else if (
+      (input.art238Outcome === 'agreement' ||
+        input.art238Outcome === 'agreement_referral') &&
+      !input.figures
+    ) {
+      fieldErrors.figures =
+        'در حالت توافق یا تعدیل ارقام ماده ۲۳۸، ثبت ارقام جدید الزامی است.';
     }
   }
 

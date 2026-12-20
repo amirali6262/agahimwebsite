@@ -300,7 +300,11 @@ export interface TaxCaseEvent {
   expertOrderDate?: string;
   expertExecutionDate?: string;
   expertResult?: string;
-  art238Outcome?: 'agreement' | 'compliance' | 'disagreement';
+  art238Outcome?:
+    | 'agreement'
+    | 'agreement_referral'
+    | 'compliance'
+    | 'disagreement';
   boardLevel?: CaseBoardLevel;
   reinviteReasonKind?: BoardInviteRescheduleKind;
   taxAdministrationApproved?: boolean;

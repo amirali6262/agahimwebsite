@@ -24,6 +24,7 @@ import {
 import {
   AttachmentMeta,
   CaseEventType,
+  EntityType,
   TaxCase,
   TaxCaseEvent,
   TaxCaseWorkflowStatus,
@@ -142,6 +143,7 @@ export interface WorkflowSubmissionPayload {
 interface CaseWorkflowModalProps {
   businessName: string;
   taxCase: TaxCase;
+  entityType?: EntityType;
   initialSelectedEventType?: CaseEventType;
   initialStepCursor?: number;
   insertBeforeEventId?: string;
@@ -2664,6 +2666,7 @@ export const CaseWorkflowModal: React.FC<CaseWorkflowModalProps> = (props) => {
       <EventsCaseWorkflowModal
         businessName={props.businessName}
         taxCase={props.taxCase}
+        entityType={props.entityType}
         initialSelectedEventType={props.initialSelectedEventType}
         initialStepCursor={props.initialStepCursor}
         insertBeforeEventId={props.insertBeforeEventId}

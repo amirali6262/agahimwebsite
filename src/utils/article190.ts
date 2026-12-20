@@ -3,6 +3,7 @@ import {
   DeclarationFilingStatus,
   EntityType,
   TaxCase,
+  TaxCaseNumbersSnapshot,
 } from '../types/tax';
 import {
   compareJalaliDates,
@@ -118,12 +119,32 @@ export function getArticle190TaxBaseRials(
   taxCase: TaxCase,
   fallbackDebtRials: number,
 ): number {
-  const assessed = taxCase.assessedTaxRials;
+  return getArticle190TaxBaseFromFigures(
+    {
+      assessedTaxRials: taxCase.assessedTaxRials,
+      taxExemptionRials: taxCase.taxExemptionRials,
+      paidTaxRials: taxCase.paidTaxRials,
+      goodComplianceRewardRials: taxCase.goodComplianceRewardRials,
+      taxDebtRials: fallbackDebtRials,
+    },
+    fallbackDebtRials,
+  );
+}
+
+/**
+ * Computes the unpaid tax principal from an effective figures snapshot
+ * (including figures adjusted in later stages such as Article 238 or board verdicts).
+ */
+export function getArticle190TaxBaseFromFigures(
+  figures: TaxCaseNumbersSnapshot,
+  fallbackDebtRials: number,
+): number {
+  const assessed = figures.assessedTaxRials;
   if (typeof assessed === 'number' && Number.isFinite(assessed)) {
     const deductions =
-      (taxCase.taxExemptionRials ?? 0) +
-      (taxCase.paidTaxRials ?? 0) +
-      (taxCase.goodComplianceRewardRials ?? 0);
+      (figures.taxExemptionRials ?? 0) +
+      (figures.paidTaxRials ?? 0) +
+      (figures.goodComplianceRewardRials ?? 0);
     return Math.max(0, Math.round(assessed - deductions));
   }
   return Math.max(0, Math.round(Number(fallbackDebtRials) || 0));
@@ -280,6 +301,7 @@ export function computeArticle190Penalty(params: {
   overrideFilingStatus?: DeclarationFilingStatus;
   overrideDeadlineDate?: string;
   overrideDeclaredTaxRials?: number;
+  overrideTaxBaseRials?: number;
 }): Article190Result {
   const {
     taxCase,
@@ -298,10 +320,11 @@ export function computeArticle190Penalty(params: {
     taxCase.declarationDeadlineDate ??
     getDefaultDeclarationDeadline(taxCase.fiscalYear, entityType);
   const assessmentNotificationDate = taxCase.notificationDate || '';
-  const effectiveTaxBaseRials = getArticle190TaxBaseRials(
-    taxCase,
-    effectiveDebtRials,
-  );
+  const effectiveTaxBaseRials =
+    typeof params.overrideTaxBaseRials === 'number' &&
+    Number.isFinite(params.overrideTaxBaseRials)
+      ? Math.max(0, Math.round(params.overrideTaxBaseRials))
+      : getArticle190TaxBaseRials(taxCase, effectiveDebtRials);
   const declaredTaxRials = Math.max(
     0,
     Math.round(
@@ -473,6 +496,37 @@ export function computeArticle190Penalty(params: {
     totalPenaltyRials: totalRes.penaltyTotal,
     slices: totalRes.slices,
   };
+}
+
+/**
+ * Automatic Article 190 late-payment estimate for display up to the given date.
+ * Falls back to a timely declaration and the statutory filing deadline when the
+ * case has no declaration settings saved yet.
+ */
+export function computeAutoArticle190Penalty(params: {
+  taxCase: TaxCase;
+  figures: TaxCaseNumbersSnapshot;
+  entityType?: EntityType;
+  asOfDate?: string;
+}): Article190Result {
+  const {taxCase, figures, entityType} = params;
+  const autoCase: TaxCase = {
+    ...taxCase,
+    declarationFilingStatus: taxCase.declarationFilingStatus ?? 'timely',
+    declarationDeadlineDate:
+      taxCase.declarationDeadlineDate ||
+      getDefaultDeclarationDeadline(taxCase.fiscalYear, entityType),
+  };
+  return computeArticle190Penalty({
+    taxCase: autoCase,
+    effectiveDebtRials: figures.taxDebtRials,
+    entityType,
+    asOfDate: params.asOfDate ?? getTodayJalaliString(),
+    overrideTaxBaseRials: getArticle190TaxBaseFromFigures(
+      figures,
+      figures.taxDebtRials,
+    ),
+  });
 }
 
 export function formatArticle190SummaryText(
