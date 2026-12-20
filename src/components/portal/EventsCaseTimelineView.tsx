@@ -1755,6 +1755,51 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                           </span>
                         </div>
                       )}
+
+                      {evt.finalSheetPenaltiesRials !== undefined && (
+                        <div className="pt-2 border-t border-slate-200/70 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15 text-xs space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                              جرایم مندرج در برگ قطعی:{' '}
+                            </span>
+                            <span className="font-extrabold tabular-nums text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                              {formatRials(evt.finalSheetPenaltiesRials)}
+                            </span>
+                          </div>
+                          {evt.finalSheetPenaltyBreakdown && (
+                            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                              {evt.finalSheetPenaltyBreakdown.article190Rials ? (
+                                <span>م ۱۹۰: {formatRials(evt.finalSheetPenaltyBreakdown.article190Rials)}</span>
+                              ) : null}
+                              {evt.finalSheetPenaltyBreakdown.article192Rials ? (
+                                <span>م ۱۹۲: {formatRials(evt.finalSheetPenaltyBreakdown.article192Rials)}</span>
+                              ) : null}
+                              {evt.finalSheetPenaltyBreakdown.article193BalanceSheetRials ? (
+                                <span>م ۱۹۳ ترازنامه: {formatRials(evt.finalSheetPenaltyBreakdown.article193BalanceSheetRials)}</span>
+                              ) : null}
+                              {evt.finalSheetPenaltyBreakdown.article193BooksRials ? (
+                                <span>م ۱۹۳ دفاتر: {formatRials(evt.finalSheetPenaltyBreakdown.article193BooksRials)}</span>
+                              ) : null}
+                              {evt.finalSheetPenaltyBreakdown.article272AuditRials ? (
+                                <span>م ۲۷۲: {formatRials(evt.finalSheetPenaltyBreakdown.article272AuditRials)}</span>
+                              ) : null}
+                            </div>
+                          )}
+                          {evt.figures && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                                اختلاف با محاسبات:{' '}
+                              </span>
+                              <span className="font-extrabold tabular-nums text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                {formatRials(
+                                  (evt.figures.taxPenaltiesRials ?? 0) -
+                                    evt.finalSheetPenaltiesRials,
+                                )}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })()}

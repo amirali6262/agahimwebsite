@@ -882,6 +882,37 @@ export const EventsCaseWorkflowModal: React.FC<
   const [documentNumber, setDocumentNumber] = useState(
     () => editingEvent?.documentNumber ?? '',
   );
+  const [finalSheetPenaltiesRials, setFinalSheetPenaltiesRials] = useState(
+    () =>
+      editingEvent?.finalSheetPenaltiesRials !== undefined
+        ? String(editingEvent.finalSheetPenaltiesRials)
+        : '',
+  );
+  const [fsArt190, setFsArt190] = useState(() =>
+    editingEvent?.finalSheetPenaltyBreakdown?.article190Rials !== undefined
+      ? String(editingEvent.finalSheetPenaltyBreakdown.article190Rials)
+      : '',
+  );
+  const [fsArt192, setFsArt192] = useState(() =>
+    editingEvent?.finalSheetPenaltyBreakdown?.article192Rials !== undefined
+      ? String(editingEvent.finalSheetPenaltyBreakdown.article192Rials)
+      : '',
+  );
+  const [fsArt193Bal, setFsArt193Bal] = useState(() =>
+    editingEvent?.finalSheetPenaltyBreakdown?.article193BalanceSheetRials !== undefined
+      ? String(editingEvent.finalSheetPenaltyBreakdown.article193BalanceSheetRials)
+      : '',
+  );
+  const [fsArt193Books, setFsArt193Books] = useState(() =>
+    editingEvent?.finalSheetPenaltyBreakdown?.article193BooksRials !== undefined
+      ? String(editingEvent.finalSheetPenaltyBreakdown.article193BooksRials)
+      : '',
+  );
+  const [fsArt272, setFsArt272] = useState(() =>
+    editingEvent?.finalSheetPenaltyBreakdown?.article272AuditRials !== undefined
+      ? String(editingEvent.finalSheetPenaltyBreakdown.article272AuditRials)
+      : '',
+  );
   // برگ تشخیص جدید صادرشده پس از تعدیل ارقام (جزئی از مراحل اعتراض همین پرونده)
   const [newAssessmentNumber, setNewAssessmentNumber] = useState(
     () => editingEvent?.newAssessmentNumber ?? '',
@@ -1362,6 +1393,41 @@ export const EventsCaseWorkflowModal: React.FC<
           notificationDate,
           figures: effectiveEventFigures,
           finalAmountRials: effectiveEventFigures?.taxDebtRials,
+          finalSheetPenaltiesRials: (() => {
+            const bd = {
+              article190Rials: parseGroupedNumber(fsArt190),
+              article192Rials: parseGroupedNumber(fsArt192),
+              article193BalanceSheetRials: parseGroupedNumber(fsArt193Bal),
+              article193BooksRials: parseGroupedNumber(fsArt193Books),
+              article272AuditRials: parseGroupedNumber(fsArt272),
+            };
+            const hasBd = Object.values(bd).some(
+              (v) => v !== undefined && v !== null && v > 0,
+            );
+            if (hasBd) {
+              return (
+                (bd.article190Rials ?? 0) +
+                (bd.article192Rials ?? 0) +
+                (bd.article193BalanceSheetRials ?? 0) +
+                (bd.article193BooksRials ?? 0) +
+                (bd.article272AuditRials ?? 0)
+              );
+            }
+            return parseGroupedNumber(finalSheetPenaltiesRials) ?? undefined;
+          })(),
+          finalSheetPenaltyBreakdown: (() => {
+            const bd = {
+              article190Rials: parseGroupedNumber(fsArt190),
+              article192Rials: parseGroupedNumber(fsArt192),
+              article193BalanceSheetRials: parseGroupedNumber(fsArt193Bal),
+              article193BooksRials: parseGroupedNumber(fsArt193Books),
+              article272AuditRials: parseGroupedNumber(fsArt272),
+            };
+            const hasBd = Object.values(bd).some(
+              (v) => v !== undefined && v !== null && v > 0,
+            );
+            return hasBd ? bd : undefined;
+          })(),
         };
       case 'supreme_complaint':
         return {
@@ -1446,6 +1512,12 @@ export const EventsCaseWorkflowModal: React.FC<
     directVerdictAccepted,
     closingReason,
     closingReasonNote,
+    finalSheetPenaltiesRials,
+    fsArt190,
+    fsArt192,
+    fsArt193Bal,
+    fsArt193Books,
+    fsArt272,
   ]);
 
   const requiresPairedBoardReinvite =
@@ -1634,6 +1706,8 @@ export const EventsCaseWorkflowModal: React.FC<
           validationInput.newAssessmentNotificationDate,
         newAssessmentDueDate: validationInput.newAssessmentDueDate,
         finalAmountRials: validationInput.finalAmountRials,
+        finalSheetPenaltiesRials: validationInput.finalSheetPenaltiesRials,
+        finalSheetPenaltyBreakdown: validationInput.finalSheetPenaltyBreakdown,
         residency: validationInput.residency,
         supremeOutcome: validationInput.supremeOutcome,
         divanOutcome: validationInput.divanOutcome,
@@ -2549,6 +2623,48 @@ export const EventsCaseWorkflowModal: React.FC<
                                 {validationResult.fieldErrors.notificationDate}
                               </p>
                             )}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          جرایم مندرج در برگ قطعی (ریال)
+                        </label>
+                        <FormattedNumberInput
+                          value={finalSheetPenaltiesRials}
+                          onChange={setFinalSheetPenaltiesRials}
+                          placeholder="0"
+                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                        />
+                        <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60">
+                          جرایمی که سازمان امور مالیاتی در برگ قطعی درج کرده است (برای مقایسه با محاسبات).
+                        </p>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]">
+                          جرایم به تفکیک (اختیاری)
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {[
+                            {label: 'ماده ۱۹۰ (دیرکرد)', val: fsArt190, set: setFsArt190},
+                            {label: 'ماده ۱۹۲', val: fsArt192, set: setFsArt192},
+                            {label: 'ماده ۱۹۳ (ترازنامه)', val: fsArt193Bal, set: setFsArt193Bal},
+                            {label: 'ماده ۱۹۳ (دفاتر)', val: fsArt193Books, set: setFsArt193Books},
+                            {label: 'ماده ۲۷۲', val: fsArt272, set: setFsArt272},
+                          ].map((f) => (
+                            <div key={f.label}>
+                              <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1">
+                                {f.label}
+                              </label>
+                              <FormattedNumberInput
+                                value={f.val}
+                                onChange={f.set}
+                                placeholder="0"
+                                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[34px]"
+                              />
+                            </div>
+                          ))}
                         </div>
                       </div>
 

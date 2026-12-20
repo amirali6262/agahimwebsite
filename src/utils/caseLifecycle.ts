@@ -1197,6 +1197,8 @@ export interface CaseEventValidationInput {
   newAssessmentNotificationDate?: string;
   newAssessmentDueDate?: string;
   finalAmountRials?: number;
+  finalSheetPenaltiesRials?: number;
+  finalSheetPenaltyBreakdown?: PerformancePenaltyBreakdown;
   figures?: TaxCaseNumbersSnapshot;
   residency?: DivanResidencyType;
   supremeOutcome?: 'remand' | 'affirm';

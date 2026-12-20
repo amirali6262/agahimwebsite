@@ -1507,7 +1507,8 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     activeConfig?.fields.filter(
       (f) =>
         f.group === 'deductions' &&
-        !(hideMovedFields && QUICK_FORM_FIELD_KEYS.has(f.key)),
+        !(hideMovedFields && QUICK_FORM_FIELD_KEYS.has(f.key)) &&
+        !(taxType === 'مالیات بر عملکرد'),
     ) ?? [];
 
   const renderFieldError = (key: string) => {
@@ -1860,9 +1861,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
       deductionsExceedDebt: false,
     };
 
-    const visiblePrimaryFields = isPerformanceAssessmentDoc
-      ? primaryFields.filter((f) => f.key !== 'taxPenaltiesRials')
-      : primaryFields;
+    const visiblePrimaryFields =
+      taxType === 'مالیات بر عملکرد'
+        ? primaryFields.filter((f) => f.key !== 'article105IncentiveRials')
+        : primaryFields;
 
     return (
       <div className="space-y-5">
@@ -1900,11 +1902,19 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 return (
                   <div key={field.key} className="min-w-0">
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5 truncate">
-                      {field.label}{' '}
+                      {(taxType === 'مالیات بر عملکرد' && field.key === 'taxPenaltiesRials'
+                        ? 'جرایم مالیاتی تا تاریخ صدور برگ تشخیص'
+                        : field.label)}{' '}
                       {field.required && (
                         <span className="text-rose-600 aizome:text-rose-400">*</span>
                       )}
                     </label>
+                    {taxType === 'مالیات بر عملکرد' &&
+                      field.key === 'taxPenaltiesRials' && (
+                        <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60">
+                          جمع کل جرائم مالیاتی برگ تشخیص را یکجا وارد کنید.
+                        </p>
+                      )}
                     <FormattedNumberInput
                       compact
                       value={row.fieldInputs[field.key]}
@@ -1927,6 +1937,111 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 );
               })}
             </div>
+
+            {taxType === 'مالیات بر عملکرد' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-start">
+                {/* سایر کسورات (combined) */}
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5 truncate">
+                    سایر کسورات (ریال)
+                  </label>
+                  <FormattedNumberInput
+                    compact
+                    value={(() => {
+                      const a =
+                        parseGroupedNumber(
+                          row.fieldInputs.article105IncentiveRials,
+                        ) ?? 0;
+                      const e =
+                        parseGroupedNumber(
+                          row.fieldInputs.taxExemptionRials,
+                        ) ?? 0;
+                      const g =
+                        parseGroupedNumber(
+                          row.fieldInputs.goodComplianceRewardRials,
+                        ) ?? 0;
+                      const sum = a + e + g;
+                      return sum === 0 ? '' : String(sum);
+                    })()}
+                    onChange={(val) => {
+                      updateRow(row.rowId, (r) => ({
+                        ...r,
+                        fieldInputs: {
+                          ...r.fieldInputs,
+                          taxExemptionRials: val === '' ? '0' : val,
+                          article105IncentiveRials: '0',
+                          goodComplianceRewardRials: '0',
+                        },
+                      }));
+                      clearFieldError(
+                        rowErrKey(row.rowId, 'taxExemptionRials'),
+                      );
+                    }}
+                    disabled={!isEditing}
+                    ariaLabel="سایر کسورات"
+                    className={
+                      fieldErrors[
+                        rowErrKey(row.rowId, 'taxExemptionRials')
+                      ]
+                        ? 'border-rose-500'
+                        : ''
+                    }
+                  />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60">
+                    بخشودگی مالیاتی، جایزه خوش‌حسابی و سایر کسورات برگ تشخیص را اینجا با هم جمع کنید و وارد کنید.
+                  </p>
+                  {renderFieldError(
+                    rowErrKey(row.rowId, 'taxExemptionRials'),
+                  )}
+                </div>
+
+                {/* مالیات پرداختی با اظهارنامه */}
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5 truncate">
+                    مالیات پرداختی با اظهارنامه (ریال)
+                  </label>
+                  <FormattedNumberInput
+                    compact
+                    value={row.fieldInputs.paidTaxRials}
+                    onChange={(val) => {
+                      updateRow(row.rowId, (r) => ({
+                        ...r,
+                        fieldInputs: {
+                          ...r.fieldInputs,
+                          paidTaxRials: val,
+                        },
+                      }));
+                      clearFieldError(
+                        rowErrKey(row.rowId, 'paidTaxRials'),
+                      );
+                    }}
+                    disabled={!isEditing}
+                    ariaLabel="مالیات پرداختی با اظهارنامه"
+                    className={
+                      fieldErrors[rowErrKey(row.rowId, 'paidTaxRials')]
+                        ? 'border-rose-500'
+                        : ''
+                    }
+                  />
+                  {renderFieldError(
+                    rowErrKey(row.rowId, 'paidTaxRials'),
+                  )}
+                </div>
+
+                {/* بدهی مالیاتی read-only */}
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5 truncate">
+                    بدهی مالیاتی (محاسبه خودکار)
+                  </label>
+                  <div className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-100 dark:bg-slate-800/60 aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px] flex items-center">
+                    {formatRials(debtCalculation.finalDebt)}
+                  </div>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60">
+                    این عدد به صورت خودکار محاسبه شده است. لطفاً با بدهی مالیاتی برگ تشخیص مطابقت دهید.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Deductions (flat 3-column grid, hairline separator) */}
             {deductionFields.length > 0 && (
@@ -2223,7 +2338,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
               }`}
             >
               {/* ==================== MAIN FORM COLUMN ==================== */}
-              <div className="lg:col-span-7 xl:col-span-8 min-w-0 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200/80 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/15 divide-y divide-slate-200/80 dark:divide-[#2F6BFF]/20 aizome:divide-[#DCDFE0]/15">
+              <div className={taxType === 'مالیات بر عملکرد' ? 'lg:col-span-12 xl:col-span-12 min-w-0 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200/80 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/15 divide-y divide-slate-200/80 dark:divide-[#2F6BFF]/20 aizome:divide-[#DCDFE0]/15' : 'lg:col-span-7 xl:col-span-8 min-w-0 rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200/80 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/15 divide-y divide-slate-200/80 dark:divide-[#2F6BFF]/20 aizome:divide-[#DCDFE0]/15'}>
                 {/* Preserved Previous Assessment Snapshot */}
                 {previousAssessment && (
                   <div className="px-4 sm:px-6 py-3 bg-[#EDE0C6]/70 dark:bg-[#111B3D] aizome:bg-[#273661] rounded-t-2xl flex flex-wrap items-center justify-between gap-2">
@@ -2761,7 +2876,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                                 <label
                                   className={`${showPerRowLabels ? 'block' : 'block lg:hidden'} text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5`}
                                 >
-                                  شماره برگه <span className="text-rose-600 aizome:text-rose-400">*</span>
+                                  {taxType === 'مالیات بر عملکرد' ? 'شماره برگ تشخیص' : 'شماره برگه'} <span className="text-rose-600 aizome:text-rose-400">*</span>
                                 </label>
                                 <input
                                   type="text"
@@ -3354,7 +3469,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
               {/* ==================== INDEPENDENT STICKY FINANCIAL SUMMARY PANEL ==================== */}
               <aside
                 aria-label="پنل محاسبات مالی و ثبت جرائم"
-                className="lg:col-span-5 xl:col-span-4 min-w-0 rounded-2xl bg-[#1E3B2F] text-[#FAF4E6] dark:bg-[#0E1630] dark:border dark:border-[#2F6BFF]/40 aizome:bg-[#151E3A] aizome:border aizome:border-[#DCDFE0]/20 p-4 space-y-3 shadow-sm"
+                className={taxType === 'مالیات بر عملکرد' ? 'hidden' : 'lg:col-span-5 xl:col-span-4 min-w-0 rounded-2xl bg-[#1E3B2F] text-[#FAF4E6] dark:bg-[#0E1630] dark:border dark:border-[#2F6BFF]/40 aizome:bg-[#151E3A] aizome:border aizome:border-[#DCDFE0]/20 p-4 space-y-3 shadow-sm'}
               >
                 {/* Optional option: penalties, exemptions, rewards & remissions with live totals */}
                 {!isSeasonalTax && activeConfig && singleRow && (

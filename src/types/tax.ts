@@ -323,6 +323,8 @@ export interface TaxCaseEvent {
   newAssessmentNotificationDate?: string;
   newAssessmentDueDate?: string;
   finalAmountRials?: number;
+  finalSheetPenaltiesRials?: number;
+  finalSheetPenaltyBreakdown?: PerformancePenaltyBreakdown;
   residency?: DivanResidencyType;
   supremeOutcome?: 'remand' | 'affirm';
   divanOutcome?: 'remand' | 'reject';
