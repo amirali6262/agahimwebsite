@@ -294,6 +294,7 @@ export interface TaxCaseEvent {
   notificationDate?: string; // YYYY/MM/DD Jalali
   description?: string;
   attachment?: AttachmentMeta;
+  attachments?: AttachmentMeta[];
   figures?: TaxCaseNumbersSnapshot;
   // Type-specific fields
   expertName?: string;
