@@ -733,13 +733,37 @@ export function deriveTaxCaseState(
           );
         }
         if (hasSupremeCouncilVisited || hasParallelBoardAfterSupreme) {
-          nextDeadline = {
-            date: null,
-            kind: 'none',
-            label: hasActiveArt251
-              ? 'برگ قطعی صادره (امکان شکایت مجدد دیوان یا ثبت رأی ۲۵۱ مکرر)'
-              : 'برگ قطعی صادره (قابل شکایت به دیوان عدالت یا ماده ۲۵۱ مکرر)',
-          };
+          // مهلت شکایت مجدد به دیوان پس از رأی هم‌عرض: ۳ ماه (مقیم داخل) / ۶ ماه (مقیم خارج)
+          if (canReappealToDivanAfterParallel) {
+            const parallelNotifDate =
+              [...activeEvents]
+                .reverse()
+                .find((e) => e.type === 'board_verdict' && e.boardLevel === 'parallel')
+                ?.notificationDate ||
+              [...activeEvents]
+                .reverse()
+                .find((e) => e.type === 'board_verdict' && e.boardLevel === 'parallel')
+                ?.eventDate ||
+              evt.notificationDate ||
+              evt.eventDate;
+            const divanDeadlineDate = addMonthsToJalaliString(
+              parallelNotifDate,
+              DEADLINE_CONFIG.divanInsideMonths,
+            );
+            nextDeadline = {
+              date: divanDeadlineDate,
+              kind: 'user_action',
+              label: `مهلت شکایت مجدد به دیوان عدالت (${toPersianDigits(DEADLINE_CONFIG.divanInsideMonths)} ماه از ابلاغ رأی هم‌عرض)`,
+            };
+          } else {
+            nextDeadline = {
+              date: null,
+              kind: 'none',
+              label: hasActiveArt251
+                ? 'برگ قطعی صادره (امکان شکایت مجدد دیوان یا ثبت رأی ۲۵۱ مکرر)'
+                : 'برگ قطعی صادره (قابل شکایت به دیوان عدالت یا ماده ۲۵۱ مکرر)',
+            };
+          }
         } else {
           const notifDate = evt.notificationDate || evt.eventDate;
           const displayDeadlineDate = addMonthsToJalaliString(
@@ -750,6 +774,11 @@ export function deriveTaxCaseState(
             notifDate,
             DEADLINE_CONFIG.supremeCouncil.reminderMonths,
           );
+          // مهلت شکایت به دیوان عدالت: ۳ ماه (مقیم داخل) / ۶ ماه (مقیم خارج)
+          const divanDeadlineDate = addMonthsToJalaliString(
+            notifDate,
+            DEADLINE_CONFIG.divanInsideMonths,
+          );
           notes.push(STAGE_LEGAL_NOTES.supremeDeadlineAccountantCheck);
           nextDeadline = {
             date: displayDeadlineDate,
@@ -757,6 +786,11 @@ export function deriveTaxCaseState(
             kind: 'user_action',
             label: `مهلت شکایت به شورای عالی (${toPersianDigits(DEADLINE_CONFIG.supremeCouncil.deadlineMonths)} ماه از ابلاغ)`,
             note: STAGE_LEGAL_NOTES.supremeDeadlineAccountantCheck,
+          };
+          informationalDeadline = {
+            date: divanDeadlineDate,
+            kind: 'informational',
+            label: `مهلت شکایت به دیوان عدالت (${toPersianDigits(DEADLINE_CONFIG.divanInsideMonths)} ماه از ابلاغ)`,
           };
         }
         break;
