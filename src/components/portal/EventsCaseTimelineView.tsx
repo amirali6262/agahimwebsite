@@ -27,6 +27,7 @@ import {
   TaxCaseNumbersSnapshot,
 } from '../../types/tax';
 import {computeAutoArticle190Penalty} from '../../utils/article190';
+import {sumPenaltyBreakdown} from '../../utils/performancePenalties';
 import {computeArticle192Penalty} from '../../utils/article192';
 import {formatDocumentTitle, getDueBadgeText} from '../../utils/caseChains';
 import {
@@ -305,6 +306,31 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
   const derived = useMemo(
     () => deriveTaxCaseState(taxCase, todayStr, entityType),
     [taxCase, todayStr, entityType],
+  );
+  const otherPaidPayments = useMemo(
+    () =>
+      (taxCase.payments ?? [])
+        .filter((p) => p.status === 'paid')
+        .reduce((s, p) => s + (p.amountRials ?? 0), 0),
+    [taxCase.payments],
+  );
+  const principalDebtExclPenalties = useMemo(
+    () =>
+      Math.max(
+        0,
+        (derived.effectiveFigures.assessedTaxRials ?? 0) -
+          (derived.effectiveFigures.paidTaxRials ?? 0) -
+          otherPaidPayments,
+      ),
+    [derived.effectiveFigures, otherPaidPayments],
+  );
+  const totalPenaltiesSum = useMemo(
+    () => sumPenaltyBreakdown(derived.effectivePenaltyBreakdown),
+    [derived.effectivePenaltyBreakdown],
+  );
+  const totalDebtPrincipalAndPenalties = useMemo(
+    () => principalDebtExclPenalties + totalPenaltiesSum,
+    [principalDebtExclPenalties, totalPenaltiesSum],
   );
   const hasArt238Objection = useMemo(
     () => derived.activeEvents.some((e) => e.type === 'objection_238'),
@@ -797,6 +823,33 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                 اصل مالیات:{' '}
                 <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
                   {formatRials(derived.effectiveFigures.assessedTaxRials ?? 0)}
+                </strong>
+              </span>
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+                ·
+              </span>
+              <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+                اصل بدهی مالیاتی:{' '}
+                <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                  {formatRials(principalDebtExclPenalties)}
+                </strong>
+              </span>
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+                ·
+              </span>
+              <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+                جمع کل جرایم:{' '}
+                <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                  {formatRials(totalPenaltiesSum)}
+                </strong>
+              </span>
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+                ·
+              </span>
+              <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+                جمع کل بدهی اصل و جرایم:{' '}
+                <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                  {formatRials(totalDebtPrincipalAndPenalties)}
                 </strong>
               </span>
               <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">

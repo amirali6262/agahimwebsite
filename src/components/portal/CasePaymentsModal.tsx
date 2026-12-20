@@ -625,6 +625,24 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                   {formatRials(taxCase.assessedTaxRials ?? 0)}
                 </span>
               </div>
+              <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+                <span>اصل بدهی مالیاتی</span>
+                <span className="font-bold tabular-nums">
+                  {formatRials(Math.max(0, (taxCase.assessedTaxRials ?? 0) - (taxCase.paidTaxRials ?? 0) - summary.totalPaidRials))}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+                <span>جمع کل جرایم</span>
+                <span className="font-bold tabular-nums">
+                  {formatRials((taxCase.taxPenaltiesRials ?? 0) > 0 ? (taxCase.taxPenaltiesRials ?? 0) : sumPenaltyBreakdown(taxCase.penaltyBreakdown))}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+                <span>جمع کل بدهی اصل و جرایم</span>
+                <span className="font-bold tabular-nums">
+                  {formatRials(Math.max(0, (taxCase.assessedTaxRials ?? 0) - (taxCase.paidTaxRials ?? 0) - summary.totalPaidRials) + ((taxCase.taxPenaltiesRials ?? 0) > 0 ? (taxCase.taxPenaltiesRials ?? 0) : sumPenaltyBreakdown(taxCase.penaltyBreakdown)))}
+                </span>
+              </div>
             </div>
             <div className="rounded-xl bg-emerald-50/90 dark:bg-emerald-950/35 aizome:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/60 aizome:border-emerald-500/35 px-3 py-2 flex items-center justify-between gap-2">
               <span className="text-[11px] text-emerald-700 dark:text-emerald-300">
@@ -647,6 +665,24 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                 <span>اصل مالیات</span>
                 <span className="font-bold tabular-nums">
                   {formatRials(taxCase.assessedTaxRials ?? 0)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[10px] text-rose-700/70 dark:text-rose-300/70 aizome:text-rose-200/70 font-mono-num">
+                <span>اصل بدهی مالیاتی</span>
+                <span className="font-bold tabular-nums">
+                  {formatRials(Math.max(0, (taxCase.assessedTaxRials ?? 0) - (taxCase.paidTaxRials ?? 0) - summary.totalPaidRials))}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[10px] text-rose-700/70 dark:text-rose-300/70 aizome:text-rose-200/70 font-mono-num">
+                <span>جمع کل جرایم</span>
+                <span className="font-bold tabular-nums">
+                  {formatRials((taxCase.taxPenaltiesRials ?? 0) > 0 ? (taxCase.taxPenaltiesRials ?? 0) : sumPenaltyBreakdown(taxCase.penaltyBreakdown))}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[10px] text-rose-700/70 dark:text-rose-300/70 aizome:text-rose-200/70 font-mono-num">
+                <span>جمع کل بدهی اصل و جرایم</span>
+                <span className="font-bold tabular-nums">
+                  {formatRials(Math.max(0, (taxCase.assessedTaxRials ?? 0) - (taxCase.paidTaxRials ?? 0) - summary.totalPaidRials) + ((taxCase.taxPenaltiesRials ?? 0) > 0 ? (taxCase.taxPenaltiesRials ?? 0) : sumPenaltyBreakdown(taxCase.penaltyBreakdown)))}
                 </span>
               </div>
             </div>
