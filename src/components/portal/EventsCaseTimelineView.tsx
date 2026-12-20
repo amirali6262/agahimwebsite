@@ -830,6 +830,47 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                       </span>
                     )}
                   </span>
+                  <details className="w-full text-xs mt-1">
+                    <summary className="cursor-pointer text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 hover:underline">
+                      نمایش جدول ریز محاسبه ماده ۱۹۰
+                    </summary>
+                    <div className="overflow-x-auto mt-2">
+                      <table className="w-full text-right border-collapse text-[10px]">
+                        <thead>
+                          <tr className="border-b border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 bg-slate-50 dark:bg-slate-950/60 aizome:bg-[#151E3A] text-[9px] font-semibold text-slate-500 aizome:text-[#DCDFE0]/70">
+                            <th className="py-1 px-2">از تاریخ</th>
+                            <th className="py-1 px-2">تا تاریخ</th>
+                            <th className="py-1 px-2">تعداد ماه</th>
+                            <th className="py-1 px-2">مبنا</th>
+                            <th className="py-1 px-2">نرخ</th>
+                            <th className="py-1 px-2">مبلغ</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800 aizome:divide-[#DCDFE0]/15 aizome:text-[#DCDFE0]">
+                          {(autoArticle190?.slices ?? []).map((slice) => (
+                            <tr key={slice.id}>
+                              <td className="py-1 px-2">{toPersianDigits(slice.startDate)}</td>
+                              <td className="py-1 px-2">{toPersianDigits(slice.endDate)}</td>
+                              <td className="py-1 px-2">{toPersianDigits(slice.monthsEquivalent)}</td>
+                              <td className="py-1 px-2">{formatRials(slice.principalRials)}</td>
+                              <td className="py-1 px-2">۲.۵٪</td>
+                              <td className="py-1 px-2">{formatRials(slice.penaltyRials)}</td>
+                            </tr>
+                          ))}
+                          {(autoArticle190Today?.slices ?? []).map((slice) => (
+                            <tr key={slice.id}>
+                              <td className="py-1 px-2">{toPersianDigits(slice.startDate)}</td>
+                              <td className="py-1 px-2">{toPersianDigits(slice.endDate)}</td>
+                              <td className="py-1 px-2">{toPersianDigits(slice.monthsEquivalent)}</td>
+                              <td className="py-1 px-2">{formatRials(slice.principalRials)}</td>
+                              <td className="py-1 px-2">۲.۵٪</td>
+                              <td className="py-1 px-2">{formatRials(slice.penaltyRials)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </details>
                 </>
               )}
               {(() => {

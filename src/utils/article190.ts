@@ -550,3 +550,16 @@ export function formatArticle190SummaryText(
   ].filter(Boolean);
   return lines.join('\n');
 }
+
+export function computeArticle190TodayPenalty(
+  taxCase: TaxCase,
+  figures: TaxCaseNumbersSnapshot,
+  entityType?: EntityType,
+): Article190Result {
+  return computeAutoArticle190Penalty({
+    taxCase,
+    figures,
+    entityType,
+    asOfDate: getTodayJalaliString(),
+  });
+}
