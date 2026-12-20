@@ -487,9 +487,7 @@ export interface TaxCase {
   events?: TaxCaseEvent[];
   payments?: CasePaymentRecord[];
   specialistReferrals?: SpecialistReferralRecord[];
-  //resident type for deadline calculation: 'inside' (Iran) or 'outside' (foreign)
-  residentType?: 'inside' | 'outside';
-  // Informationen اظهارنامه عملکرد برای محاسبه جریمه تأخیر ماده ۱۹۰ ق.م.م
+  // اطلاعات اظهارنامه عملکرد برای محاسبه جریمه تأخیر ماده ۱۹۰ ق.م.م
   declarationFilingStatus?: DeclarationFilingStatus;
   declarationDeadlineDate?: string; // تاریخ انقضای مهلت تسلیم اظهارنامه (YYYY/MM/DD Jalali)
   declaredTaxRials?: number; // مبلغ مالیات ابرازی (برای حالت تسلیم به‌موقع)
