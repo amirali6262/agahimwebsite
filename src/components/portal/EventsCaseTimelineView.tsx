@@ -295,16 +295,44 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
   const dialogRef = useModalAccessibility<HTMLDivElement>(true, onClose);
   const todayStr = getTodayJalaliString();
   const derived = useMemo(
-    () => deriveTaxCaseState(taxCase, todayStr),
-    [taxCase, todayStr],
+    () => deriveTaxCaseState(taxCase, todayStr, entityType),
+    [taxCase, todayStr, entityType],
   );
   const hasArt238Objection = useMemo(
     () => derived.activeEvents.some((e) => e.type === 'objection_238'),
     [derived.activeEvents],
   );
+  // برای پرونده‌های سنوات گذشته، جریمه تا تاریخ آخرین اقدام ثبت‌شده محاسبه می‌شود.
+  const lastRecordedDate = useMemo(() => {
+    const events = derived.activeEvents;
+    for (let i = events.length - 1; i >= 0; i--) {
+      if (events[i].eventDate) return events[i].eventDate;
+    }
+    return todayStr;
+  }, [derived.activeEvents, todayStr]);
   const autoArticle190 = useMemo(
     () =>
       taxCase.taxType === 'مالیات بر عملکرد' && hasArt238Objection
+        ? computeAutoArticle190Penalty({
+            taxCase,
+            figures: derived.effectiveFigures,
+            entityType,
+            asOfDate: lastRecordedDate,
+          })
+        : null,
+    [
+      taxCase,
+      hasArt238Objection,
+      derived.effectiveFigures,
+      entityType,
+      lastRecordedDate,
+    ],
+  );
+  const autoArticle190Today = useMemo(
+    () =>
+      taxCase.taxType === 'مالیات بر عملکرد' &&
+      hasArt238Objection &&
+      lastRecordedDate !== todayStr
         ? computeAutoArticle190Penalty({
             taxCase,
             figures: derived.effectiveFigures,
@@ -315,6 +343,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
     [
       taxCase,
       hasArt238Objection,
+      lastRecordedDate,
       derived.effectiveFigures,
       entityType,
       todayStr,
@@ -689,10 +718,17 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                     ·
                   </span>
                   <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
-                    جریمه دیرکرد پرداخت (ماده ۱۹۰):{' '}
+                    جریمه دیرکرد پرداخت (ماده ۱۹۰) تا تاریخ{' '}
+                    {toPersianDigits(autoArticle190.asOfDate)}:{' '}
                     <strong className="text-rose-700 dark:text-rose-300 aizome:text-[#FF7A40]">
                       {formatRials(autoArticle190.totalPenaltyRials)}
                     </strong>
+                    {autoArticle190Today?.configured && (
+                      <span className="mr-2 text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                        (برآورد تا امروز {toPersianDigits(autoArticle190Today.asOfDate)}:{' '}
+                        {formatRials(autoArticle190Today.totalPenaltyRials)})
+                      </span>
+                    )}
                   </span>
                 </>
               )}

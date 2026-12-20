@@ -751,8 +751,8 @@ export const EventsCaseWorkflowModal: React.FC<
     [taxCase.events],
   );
   const tipDerived = useMemo(
-    () => deriveTaxCaseState(taxCase, todayStr),
-    [taxCase, todayStr],
+    () => deriveTaxCaseState(taxCase, todayStr, entityType),
+    [taxCase, todayStr, entityType],
   );
 
   // When set, we are inserting missed intermediate event(s) right before active event with this ID.
@@ -804,8 +804,8 @@ export const EventsCaseWorkflowModal: React.FC<
   }, [taxCase, tipActiveEvents, clampedCursor, isEditingPastEvent, isInsertBeforeMode]);
 
   const derived = useMemo(
-    () => deriveTaxCaseState(contextTaxCase, todayStr),
-    [contextTaxCase, todayStr],
+    () => deriveTaxCaseState(contextTaxCase, todayStr, entityType),
+    [contextTaxCase, todayStr, entityType],
   );
   const formConfig = useMemo(
     () => getTaxTypeFormConfig(taxCase.taxType),
@@ -1149,7 +1149,7 @@ export const EventsCaseWorkflowModal: React.FC<
       taxCase,
       figures: figs,
       entityType,
-      asOfDate: todayStr,
+      asOfDate: eventDate || todayStr,
     });
   }, [
     taxCase,
@@ -1158,6 +1158,30 @@ export const EventsCaseWorkflowModal: React.FC<
     selectedType,
     usesFiguresEditor,
     computedFiguresSnapshot,
+    entityType,
+    eventDate,
+    todayStr,
+  ]);
+
+  const autoLatePenaltyToday = useMemo(() => {
+    if (!autoLatePenalty) return null;
+    const asOf = autoLatePenalty.asOfDate;
+    if (!asOf || asOf === todayStr) return null;
+    const figs = usesFiguresEditor
+      ? computedFiguresSnapshot
+      : derived.effectiveFigures;
+    return computeAutoArticle190Penalty({
+      taxCase,
+      figures: figs,
+      entityType,
+      asOfDate: todayStr,
+    });
+  }, [
+    autoLatePenalty,
+    taxCase,
+    usesFiguresEditor,
+    computedFiguresSnapshot,
+    derived.effectiveFigures,
     entityType,
     todayStr,
   ]);
@@ -2362,8 +2386,19 @@ export const EventsCaseWorkflowModal: React.FC<
 
                       {autoLatePenalty?.configured && (
                         <p className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 aizome:text-[#FF7A40] tabular-nums">
-                          جریمه دیرکرد پرداخت (ماده ۱۹۰) تا امروز:{' '}
+                          جریمه دیرکرد پرداخت (ماده ۱۹۰) تا تاریخ{' '}
+                          {toPersianDigits(autoLatePenalty.asOfDate)}:{' '}
                           {formatRials(autoLatePenalty.totalPenaltyRials)}
+                          {autoLatePenaltyToday?.configured && (
+                            <span className="mr-2 font-medium text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                              (برآورد تا امروز{' '}
+                              {toPersianDigits(autoLatePenaltyToday.asOfDate)}:{' '}
+                              {formatRials(
+                                autoLatePenaltyToday.totalPenaltyRials,
+                              )}
+                              )
+                            </span>
+                          )}
                         </p>
                       )}
 

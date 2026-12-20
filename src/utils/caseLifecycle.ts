@@ -20,6 +20,7 @@ import {
   CaseEventType,
   CaseStageStateId,
   DivanResidencyType,
+  EntityType,
   isAssessmentDocument,
   NotificationType,
   PerformancePenaltyBreakdown,
@@ -417,6 +418,7 @@ function deriveLegacyState(taxCase: TaxCase): DerivedTaxCaseState {
 export function deriveTaxCaseState(
   taxCase: TaxCase,
   todayStr: string = getTodayJalaliString(),
+  entityType?: EntityType,
 ): DerivedTaxCaseState {
   const engine = resolveCaseEngine(taxCase);
   if (engine === 'legacy') {
@@ -493,6 +495,7 @@ export function deriveTaxCaseState(
         const recomputedPenalties = recomputeOtherPenalties({
           taxCase,
           assessedTaxRials: evt.figures.assessedTaxRials,
+          entityType,
         });
         if (recomputedPenalties) {
           effectivePenaltyBreakdown = recomputedPenalties;
