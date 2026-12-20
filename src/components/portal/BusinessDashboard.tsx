@@ -64,7 +64,9 @@ import {
   voidLastCaseEvent,
 } from '../../utils/caseLifecycle';
 import {
+  daysUntilJalaliDate,
   formatRials,
+  getTodayJalaliString,
   toEnglishDigits,
   toPersianDigits,
 } from '../../utils/jalali';
@@ -1196,10 +1198,9 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         <table className="w-full text-right border-collapse">
           <thead>
             <tr className="border-b border-slate-200 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 bg-[#EDE0C6]/75 dark:bg-[#090A10]/80 aizome:bg-[#151E3A] text-[11px] font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
-              <th className="py-3 px-4">پرونده و آخرین برگه</th>
-              <th className="py-3 px-4">بدهی / مبلغ فعلی (ریال)</th>
+              <th className="py-3 px-4">پرونده</th>
+              <th className="py-3 px-4">مبلغ کل بدهی</th>
               <th className="py-3 px-4">وضعیت پرونده</th>
-              <th className="py-3 px-4">مهلت قانونی</th>
               <th className="no-print py-3 px-4 text-left">اقدام بعدی و ابزارها</th>
             </tr>
           </thead>
@@ -1218,6 +1219,24 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 alertSettings.leadDays,
               );
               const statusInfo = getWorkflowBadgeInfo(latest);
+              const finalIssued = isEvents
+                ? (derived?.isFinalized ?? false)
+                : latest.documentType === 'برگ قطعی' ||
+                  (latest.workflowStatus ?? '').includes('برگ قطعی');
+              const effectiveDueDateForStatus = isEvents
+                ? (derived?.nextDeadline.date || '')
+                : latest.dueDate || '';
+              const daysLeftForStatus = effectiveDueDateForStatus
+                ? daysUntilJalaliDate(effectiveDueDateForStatus)
+                : null;
+              const statusLabel = !finalIssued
+                ? daysLeftForStatus !== null && daysLeftForStatus <= 0
+                  ? 'ناقص'
+                  : 'پرونده باز'
+                : statusInfo.label;
+              const statusBadgeClass = !finalIssued
+                ? 'bg-slate-200 dark:bg-slate-700 aizome:bg-slate-700 text-slate-800 dark:text-slate-200 aizome:text-slate-200 border-slate-300 dark:border-slate-600 aizome:border-slate-600'
+                : statusInfo.badgeClass;
               const nextActionLabel = getNextCaseActionLabel(latest, derived);
               const totalAttachments = chain.nodes.reduce(
                 (sum, node) =>
@@ -1258,11 +1277,6 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                           · {toPersianDigits(chain.nodes.length)} مرحله
                         </span>
                       )}
-                      {isEvents && derived && derived.activeEvents.length > 0 && (
-                        <span className="px-1.5 py-0.5 rounded bg-[#EDE0C6] dark:bg-[#2F6BFF]/25 aizome:bg-[#DCDFE0]/15 text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#DCDFE0] text-[10px] font-bold">
-                          · {toPersianDigits(derived.activeEvents.length)} رویداد
-                        </span>
-                      )}
                       {totalAttachments > 0 && (
                         <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
                           · {toPersianDigits(totalAttachments)} سند
@@ -1281,60 +1295,22 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                       <span className="font-mono-num">
                         سال {toPersianDigits(latest.fiscalYear)}
                       </span>
-                      {latest.documentNumber && (
-                        <>
-                          {' · '}
-                          <span className="font-mono-num">
-                            شماره {toPersianDigits(latest.documentNumber)}
-                          </span>
-                        </>
-                      )}
                     </p>
                   </td>
 
-                  {/* Col 2: Current Debt + Compact Payment Summary */}
+                  {/* Col 2: Total Debt */}
                   <td className="py-3.5 px-4 whitespace-nowrap">
                     <p className="font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0] tabular-nums">
                       {formatRials(chain.currentDebtRials)}
                     </p>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60 font-mono-num">
-                      اصل: {formatRials(latest.assessedTaxRials ?? 0)} · اصل بدهی مالیاتی: {formatRials(Math.max(0, (latest.assessedTaxRials ?? 0) - (latest.paidTaxRials ?? 0)))} · جمع کل جرایم: {formatRials(latest.taxPenaltiesRials ?? 0)} · جمع کل بدهی اصل و جرایم: {formatRials(Math.max(0, (latest.assessedTaxRials ?? 0) - (latest.paidTaxRials ?? 0)) + (latest.taxPenaltiesRials ?? 0))}
-                    </p>
-                    {(() => {
-                      const paySum = getCasePaymentSummary(
-                        latest,
-                        chain.currentDebtRials,
-                      );
-                      if (paySum.totalCount === 0) return null;
-                      if (paySum.isFullyPaid) {
-                        return (
-                          <p className="mt-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
-                            تسویه‌شده کامل
-                          </p>
-                        );
-                      }
-                      return (
-                        <p className="mt-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
-                          {paySum.totalPaidRials > 0
-                            ? `مانده: ${formatRials(paySum.remainingDebtRials)} · اصل: ${formatRials(latest.assessedTaxRials ?? 0)} · اصل بدهی مالیاتی: ${formatRials(Math.max(0, (latest.assessedTaxRials ?? 0) - (latest.paidTaxRials ?? 0)))} · جمع کل جرایم: ${formatRials(latest.taxPenaltiesRials ?? 0)} · جمع کل بدهی اصل و جرایم: ${formatRials(Math.max(0, (latest.assessedTaxRials ?? 0) - (latest.paidTaxRials ?? 0)) + (latest.taxPenaltiesRials ?? 0))}`
-                            : ''}
-                          {paySum.totalPaidRials > 0 && paySum.pendingCount > 0
-                            ? ' · '
-                            : ''}
-                          {paySum.pendingCount > 0
-                            ? `${toPersianDigits(paySum.pendingCount)} قسط در انتظار`
-                            : ''}
-                        </p>
-                      );
-                    })()}
                   </td>
 
                   {/* Col 3: Status */}
                   <td className="py-3.5 px-4 whitespace-nowrap">
                     <span
-                      className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${statusInfo.badgeClass}`}
+                      className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${statusBadgeClass}`}
                     >
-                      {statusInfo.label}
+                      {statusLabel}
                     </span>
                     {(() => {
                       if (isEvents && derived) {
@@ -1465,29 +1441,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   </td>
 
                   {/* Col 4: Clean Legal Deadline */}
-                  <td className="py-3.5 px-4 whitespace-nowrap">
-                    {effectiveDueDate ? (
-                      <>
-                        <p className="font-mono-num text-slate-800 dark:text-slate-100 aizome:text-[#DCDFE0] font-bold">
-                          {toPersianDigits(effectiveDueDate)}
-                        </p>
-                        <p className={`text-[11px] font-semibold mt-0.5 ${dueInfo.className}`}>
-                          {dueInfo.label}
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 font-medium">
-                          {derived?.nextDeadline.label || 'بدون مهلت فعال'}
-                        </p>
-                        {isEvents && derived?.informationalDeadline?.date && (
-                          <p className="text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60 font-mono-num mt-0.5">
-                            اطلاع‌رسانی: {toPersianDigits(derived.informationalDeadline.date)}
-                          </p>
-                        )}
-                      </>
-                    )}
-                  </td>
+                  
 
                   {/* Col 5: Prominent Stage-Specific Next Action + Utility Tools */}
                   <td
