@@ -344,6 +344,15 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
               ·
             </span>
             <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+              اصل مالیات:{' '}
+              <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                {formatRials(latestCase.assessedTaxRials ?? 0)}
+              </strong>
+            </span>
+            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+              ·
+            </span>
+            <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
               مهلت:{' '}
               <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
                 {toPersianDigits(latestCase.dueDate)}

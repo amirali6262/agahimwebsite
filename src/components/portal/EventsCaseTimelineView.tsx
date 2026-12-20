@@ -473,7 +473,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
           `شماره برگ: ${taxCase.documentNumber ? toPersianDigits(taxCase.documentNumber) : '—'}`,
           `نوع ابلاغ: ${taxCase.notificationType || 'واقعی'} · مهلت: ${toPersianDigits(taxCase.dueDate)}`,
         ],
-        summaryAmount: `بدهی پایه: ${formatRials(taxCase.taxDebtRials ?? taxCase.amountRials ?? 0)}`,
+        summaryAmount: `بدهی پایه: ${formatRials(taxCase.taxDebtRials ?? taxCase.amountRials ?? 0)} · اصل مالیات: ${formatRials(taxCase.assessedTaxRials ?? 0)}`,
         onOpenForm: () => onEditCase(taxCase),
       },
     ];
@@ -548,7 +548,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
             ? summaryLines
             : [evt.description || 'رویداد ثبت‌شده در پرونده'],
         summaryAmount: evt.figures
-          ? `بدهی ثبت‌شده: ${formatRials(evt.figures.taxDebtRials)}`
+          ? `بدهی ثبت‌شده: ${formatRials(evt.figures.taxDebtRials)} · اصل مالیات: ${formatRials(evt.figures.assessedTaxRials ?? 0)}`
           : evt.finalAmountRials !== undefined
             ? `مبلغ قطعی: ${formatRials(evt.finalAmountRials)}`
             : undefined,
@@ -597,7 +597,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
               ? newSheetSummary
               : ['برگ تشخیص جدید صادر شد'],
           summaryAmount: evt.figures
-            ? `بدهی برگ تشخیص جدید: ${formatRials(evt.figures.taxDebtRials)}`
+            ? `بدهی برگ تشخیص جدید: ${formatRials(evt.figures.taxDebtRials)} · اصل مالیات: ${formatRials(evt.figures.assessedTaxRials ?? 0)}`
             : undefined,
           onOpenForm: () => setSelectedNodeId(newSheetId),
         });
@@ -788,6 +788,15 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                 بدهی مؤثر:{' '}
                 <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
                   {formatRials(derived.effectiveDebtRials)}
+                </strong>
+              </span>
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+                ·
+              </span>
+              <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+                اصل مالیات:{' '}
+                <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                  {formatRials(derived.effectiveFigures.assessedTaxRials ?? 0)}
                 </strong>
               </span>
               <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">

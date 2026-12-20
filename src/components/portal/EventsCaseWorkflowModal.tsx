@@ -1738,7 +1738,7 @@ export const EventsCaseWorkflowModal: React.FC<
     : derived.nextDeadline.date
       ? `مهلت: ${toPersianDigits(derived.nextDeadline.date)}`
       : derived.nextDeadline.label;
-  const debtChipText = `بدهی فعلی: ${formatRials(derived.effectiveDebtRials)}`;
+  const debtChipText = `بدهی فعلی: ${formatRials(derived.effectiveDebtRials)} · اصل مالیات: ${formatRials(derived.effectiveFigures.assessedTaxRials ?? 0)}`;
 
   // Financial fields split: primary fields (درآمد مشمول و مالیات متعلق؛ در تعدیل رأی هیأت به همراه بخشودگی مالیاتی) upfront, rest expandable
   const allFormFields = formConfig?.fields ?? [];

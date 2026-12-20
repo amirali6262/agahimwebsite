@@ -1297,6 +1297,9 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                     <p className="font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0] tabular-nums">
                       {formatRials(chain.currentDebtRials)}
                     </p>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60 font-mono-num">
+                      اصل: {formatRials(latest.assessedTaxRials ?? 0)}
+                    </p>
                     {(() => {
                       const paySum = getCasePaymentSummary(
                         latest,
@@ -1313,7 +1316,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                       return (
                         <p className="mt-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
                           {paySum.totalPaidRials > 0
-                            ? `مانده: ${formatRials(paySum.remainingDebtRials)}`
+                            ? `مانده: ${formatRials(paySum.remainingDebtRials)} · اصل: ${formatRials(latest.assessedTaxRials ?? 0)}`
                             : ''}
                           {paySum.totalPaidRials > 0 && paySum.pendingCount > 0
                             ? ' · '
@@ -2063,7 +2066,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                                       ? 'امروز'
                                       : `${toPersianDigits(daysLeft)} روز مانده`}
                                 </span>{' '}
-                                · بدهی: {formatRials(chain.currentDebtRials)}
+                                · بدهی: {formatRials(chain.currentDebtRials)} · اصل: {formatRials(taxCase.assessedTaxRials ?? 0)}
                               </p>
                               {isEvents && alertEval?.deadlineNote && (
                                 <p className="text-[10px] text-amber-700 dark:text-amber-400 aizome:text-amber-300 mt-0.5">
