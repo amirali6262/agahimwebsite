@@ -9,7 +9,7 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 const configDir = path.dirname(fileURLToPath(import.meta.url));
 
-export default defineConfig((mode) => {
+export default defineConfig(({mode}) => {
   const WEGLOT_API_KEY = loadEnv(mode, '.', '').WEGLOT_API_KEY;
   return {
     plugins: [
