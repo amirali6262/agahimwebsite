@@ -1233,7 +1233,9 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 ? (chain.derivedState ?? deriveTaxCaseState(latest))
                 : null;
               const effectiveDueDate = isEvents
-                ? (derived!.nextDeadline.date ?? '')
+                ? (derived!.nextDeadline.date ??
+                    derived!.informationalDeadline?.date ??
+                    '')
                 : latest.dueDate;
               const dueInfo = getDueBadgeText(
                 effectiveDueDate,
@@ -1245,7 +1247,9 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 : latest.documentType === 'برگ قطعی' ||
                   (latest.workflowStatus ?? '').includes('برگ قطعی');
               const effectiveDueDateForStatus = isEvents
-                ? (derived?.nextDeadline.date || '')
+                ? (derived?.nextDeadline.date ||
+                    derived?.informationalDeadline?.date ||
+                    '')
                 : latest.dueDate || '';
               const daysLeftForStatus = effectiveDueDateForStatus
                 ? daysUntilJalaliDate(effectiveDueDateForStatus)
