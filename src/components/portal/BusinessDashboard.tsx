@@ -1198,10 +1198,10 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         <table className="w-full text-right border-collapse">
           <thead>
             <tr className="border-b border-slate-200 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 bg-[#EDE0C6]/75 dark:bg-[#090A10]/80 aizome:bg-[#151E3A] text-[11px] font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
-              <th className="py-3 px-4">پرونده</th>
-              <th className="py-3 px-4">مبلغ کل بدهی</th>
-              <th className="py-3 px-4">وضعیت پرونده</th>
-              <th className="no-print py-3 px-4 text-left">اقدام بعدی و ابزارها</th>
+              <th className="py-1 px-4">پرونده</th>
+              <th className="py-1 px-4">مبلغ کل بدهی</th>
+              <th className="py-1 px-4">وضعیت پرونده</th>
+              <th className="no-print py-1 px-4 text-left">اقدام بعدی و ابزارها</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200/70 dark:divide-[#2F6BFF]/20 aizome:divide-[#DCDFE0]/15 text-xs">
@@ -1271,7 +1271,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   className="hover:bg-[#F4EAD5]/70 dark:hover:bg-[#111B3D]/60 aizome:hover:bg-[#273661]/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3EA5] dark:focus-visible:ring-[#FF7A1A] transition-colors cursor-pointer"
                 >
                   {/* Col 1: Title + clean unboxed metadata */}
-                  <td className="py-3.5 px-4">
+                  <td className="py-1 px-4">
                     <div className="flex items-center gap-2">
                       <p className="font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
                         {formatDocumentTitle(latest)}
@@ -1287,7 +1287,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 mt-0.5">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 mt-0">
                       <span>{latest.taxType}</span>
                       {latest.season && (
                         <>
@@ -1303,16 +1303,16 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   </td>
 
                   {/* Col 2: Total Debt */}
-                  <td className="py-3.5 px-4 whitespace-nowrap">
+                  <td className="py-1 px-4 whitespace-nowrap">
                     <p className="font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0] tabular-nums">
                       {formatRials(chain.currentDebtRials)}
                     </p>
                   </td>
 
                   {/* Col 3: Status */}
-                  <td className="py-3.5 px-4 whitespace-nowrap">
+                  <td className="py-1 px-4 whitespace-nowrap">
                     <span
-                      className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${statusBadgeClass}`}
+                      className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${statusBadgeClass}`}
                     >
                       {statusLabel}
                     </span>
@@ -1449,7 +1449,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
 
                   {/* Col 5: Prominent Stage-Specific Next Action + Utility Tools */}
                   <td
-                    className="no-print py-3.5 px-4 text-left whitespace-nowrap"
+                                         className="no-print py-1 px-4 text-left whitespace-nowrap"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="inline-flex items-center gap-1.5">
