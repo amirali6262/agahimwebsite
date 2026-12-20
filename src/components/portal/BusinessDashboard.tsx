@@ -1229,13 +1229,17 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
               const daysLeftForStatus = effectiveDueDateForStatus
                 ? daysUntilJalaliDate(effectiveDueDateForStatus)
                 : null;
+              const isOverdueForStatus =
+                daysLeftForStatus !== null && daysLeftForStatus <= 0;
               const statusLabel = !finalIssued
-                ? daysLeftForStatus !== null && daysLeftForStatus <= 0
+                ? isOverdueForStatus
                   ? 'ناقص'
-                  : 'پرونده باز'
+                  : 'پرونده جاری'
                 : statusInfo.label;
               const statusBadgeClass = !finalIssued
-                ? 'bg-slate-200 dark:bg-slate-700 aizome:bg-slate-700 text-slate-800 dark:text-slate-200 aizome:text-slate-200 border-slate-300 dark:border-slate-600 aizome:border-slate-600'
+                ? isOverdueForStatus
+                  ? 'bg-red-600 dark:bg-red-700 aizome:bg-red-700 text-white border-red-700 dark:border-red-800 aizome:border-red-800'
+                  : 'bg-emerald-600 dark:bg-emerald-700 aizome:bg-emerald-700 text-white border-emerald-700 dark:border-emerald-800 aizome:border-emerald-800'
                 : statusInfo.badgeClass;
               const nextActionLabel = getNextCaseActionLabel(latest, derived);
               const totalAttachments = chain.nodes.reduce(
