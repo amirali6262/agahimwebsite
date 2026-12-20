@@ -316,6 +316,11 @@ export interface TaxCaseEvent {
   objector?: CaseObjectorParty;
   documentNumber?: string;
   issueDate?: string;
+  // برگ تشخیص جدید صادرشده پس از تعدیل ارقام (جزئی از مراحل اعتراض همین پرونده)
+  newAssessmentNumber?: string;
+  newAssessmentIssueDate?: string;
+  newAssessmentNotificationDate?: string;
+  newAssessmentDueDate?: string;
   finalAmountRials?: number;
   residency?: DivanResidencyType;
   supremeOutcome?: 'remand' | 'affirm';

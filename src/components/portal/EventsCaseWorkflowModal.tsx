@@ -65,6 +65,7 @@ import {
   getTodayJalali,
   getTodayJalaliString,
   parseGroupedNumber,
+  parseJalaliString,
   toEnglishDigits,
   toPersianDigits,
 } from '../../utils/jalali';
@@ -881,6 +882,24 @@ export const EventsCaseWorkflowModal: React.FC<
   const [documentNumber, setDocumentNumber] = useState(
     () => editingEvent?.documentNumber ?? '',
   );
+  // برگ تشخیص جدید صادرشده پس از تعدیل ارقام (جزئی از مراحل اعتراض همین پرونده)
+  const [newAssessmentNumber, setNewAssessmentNumber] = useState(
+    () => editingEvent?.newAssessmentNumber ?? '',
+  );
+  const [newAssessmentIssueDate, setNewAssessmentIssueDate] = useState(
+    () =>
+      editingEvent?.newAssessmentIssueDate ??
+      editingEvent?.eventDate ??
+      defaultInsertEventDate,
+  );
+  const [newAssessmentNotificationDate, setNewAssessmentNotificationDate] =
+    useState(
+      () =>
+        editingEvent?.newAssessmentNotificationDate ??
+        editingEvent?.notificationDate ??
+        editingEvent?.eventDate ??
+        defaultInsertEventDate,
+    );
   const [description, setDescription] = useState(
     () => editingEvent?.description ?? '',
   );
@@ -987,6 +1006,16 @@ export const EventsCaseWorkflowModal: React.FC<
     );
     setIssueDate(targetEvt?.issueDate ?? targetEvt?.eventDate ?? todayStr);
     setDocumentNumber(targetEvt?.documentNumber ?? '');
+    setNewAssessmentNumber(targetEvt?.newAssessmentNumber ?? '');
+    setNewAssessmentIssueDate(
+      targetEvt?.newAssessmentIssueDate ?? targetEvt?.eventDate ?? todayStr,
+    );
+    setNewAssessmentNotificationDate(
+      targetEvt?.newAssessmentNotificationDate ??
+        targetEvt?.notificationDate ??
+        targetEvt?.eventDate ??
+        todayStr,
+    );
     setDescription(targetEvt?.description ?? '');
     setOutOfDeadlineNote(targetEvt?.outOfDeadlineNote ?? '');
     setSelectedFile(null);
@@ -1211,8 +1240,38 @@ export const EventsCaseWorkflowModal: React.FC<
     });
   };
 
+  // تعدیل ارقام پیش از صدور برگ قطعی، برگ تشخیص جدید را در همان مراحل اعتراض ثبت می‌کند
+  const producesNewAssessment =
+    (selectedType === 'art238_result' &&
+      (art238Outcome === 'agreement' || art238Outcome === 'agreement_referral')) ||
+    (selectedType === 'board_verdict' && verdictOutcome === 'adjust');
+
+  const newAssessmentDueDate = useMemo(() => {
+    if (!producesNewAssessment) return '';
+    const parsed = parseJalaliString(newAssessmentNotificationDate);
+    return parsed
+      ? addDaysToJalali(
+          parsed.jy,
+          parsed.jm,
+          parsed.jd,
+          DEADLINE_CONFIG.assessmentObjectionDays,
+        )
+      : '';
+  }, [producesNewAssessment, newAssessmentNotificationDate]);
+
   const validationInput = useMemo<CaseEventValidationInput | null>(() => {
     if (!selectedType) return null;
+    const newAssessmentFields: Partial<CaseEventValidationInput> =
+      producesNewAssessment
+        ? {
+            newAssessmentNumber:
+              toEnglishDigits(newAssessmentNumber).trim() || undefined,
+            newAssessmentIssueDate: newAssessmentIssueDate || undefined,
+            newAssessmentNotificationDate:
+              newAssessmentNotificationDate || undefined,
+            newAssessmentDueDate: newAssessmentDueDate || undefined,
+          }
+        : {};
     const effectiveEvtDate =
       selectedType === 'board_invite'
         ? notificationDate || eventDate
@@ -1245,6 +1304,7 @@ export const EventsCaseWorkflowModal: React.FC<
         return {
           ...baseInput,
           art238Outcome,
+          ...newAssessmentFields,
           figures:
             art238Outcome === 'agreement' ||
             art238Outcome === 'agreement_referral'
@@ -1280,6 +1340,7 @@ export const EventsCaseWorkflowModal: React.FC<
           notificationDate,
           documentNumber: toEnglishDigits(documentNumber).trim() || undefined,
           verdictOutcome,
+          ...newAssessmentFields,
           figures: effectiveEventFigures,
         };
       case 'board_primary_post_verdict':
@@ -1564,6 +1625,11 @@ export const EventsCaseWorkflowModal: React.FC<
         primaryPostVerdictChoice: validationInput.primaryPostVerdictChoice,
         objector: validationInput.objector,
         documentNumber: validationInput.documentNumber,
+        newAssessmentNumber: validationInput.newAssessmentNumber,
+        newAssessmentIssueDate: validationInput.newAssessmentIssueDate,
+        newAssessmentNotificationDate:
+          validationInput.newAssessmentNotificationDate,
+        newAssessmentDueDate: validationInput.newAssessmentDueDate,
         finalAmountRials: validationInput.finalAmountRials,
         residency: validationInput.residency,
         supremeOutcome: validationInput.supremeOutcome,
@@ -2784,6 +2850,81 @@ export const EventsCaseWorkflowModal: React.FC<
                         )}
                       </div>
                     )}
+
+                  {/* برگ تشخیص جدید پس از تعدیل ارقام — جزئی از مراحل اعتراض همین پرونده */}
+                  {producesNewAssessment && (
+                    <div className="rounded-2xl border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 aizome:border-[#FF5B14]/45 bg-[#F4EAD5]/70 dark:bg-[#111B3D]/60 aizome:bg-[#273661] p-3.5 space-y-2.5">
+                      <div className="space-y-0.5">
+                        <p className="text-xs font-extrabold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                          برگ تشخیص جدید صادر شد (جزئی از مراحل اعتراض همین پرونده)
+                        </p>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 leading-relaxed">
+                          با تعدیل ارقام، برگ تشخیص جدید با مشخصات زیر در همین پرونده ثبت
+                          می‌شود و پرونده جدیدی ساخته نمی‌شود.
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                            شماره برگ تشخیص جدید
+                          </label>
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={newAssessmentNumber}
+                            onChange={(e) => setNewAssessmentNumber(e.target.value)}
+                            placeholder="مثال: 1400-1234"
+                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                            تاریخ صدور برگ تشخیص جدید *
+                          </label>
+                          <JalaliDatePicker
+                            compact
+                            value={newAssessmentIssueDate}
+                            onChange={setNewAssessmentIssueDate}
+                            ariaLabel="تاریخ صدور برگ تشخیص جدید"
+                          />
+                          {showErrors &&
+                            validationResult.fieldErrors.newAssessmentIssueDate && (
+                              <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                {validationResult.fieldErrors.newAssessmentIssueDate}
+                              </p>
+                            )}
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                            تاریخ ابلاغ برگ تشخیص جدید *
+                          </label>
+                          <JalaliDatePicker
+                            compact
+                            value={newAssessmentNotificationDate}
+                            onChange={setNewAssessmentNotificationDate}
+                            ariaLabel="تاریخ ابلاغ برگ تشخیص جدید"
+                          />
+                          {showErrors &&
+                            validationResult.fieldErrors
+                              .newAssessmentNotificationDate && (
+                              <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                {
+                                  validationResult.fieldErrors
+                                    .newAssessmentNotificationDate
+                                }
+                              </p>
+                            )}
+                        </div>
+                      </div>
+                      {newAssessmentDueDate && (
+                        <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]/85 tabular-nums">
+                          مهلت اعتراض به برگ تشخیص جدید (
+                          {toPersianDigits(DEADLINE_CONFIG.assessmentObjectionDays)}{' '}
+                          روز از ابلاغ): {toPersianDigits(newAssessmentDueDate)}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   {/* Auto-Paired Follow-up Board Re-Invite Section when inserting board_expert_order before board_verdict */}
                   {requiresPairedBoardReinvite && (

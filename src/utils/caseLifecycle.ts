@@ -1157,6 +1157,10 @@ export interface CaseEventValidationInput {
   primaryPostVerdictChoice?: 'no_objection' | 'objection';
   objector?: 'مودی' | 'اداره';
   documentNumber?: string;
+  newAssessmentNumber?: string;
+  newAssessmentIssueDate?: string;
+  newAssessmentNotificationDate?: string;
+  newAssessmentDueDate?: string;
   finalAmountRials?: number;
   figures?: TaxCaseNumbersSnapshot;
   residency?: DivanResidencyType;
@@ -1361,6 +1365,44 @@ export function validateCaseEventInput(
     }
     if (!input.figures) {
       fieldErrors.figures = 'ثبت ارقام رأی هیأت الزامی است.';
+    }
+  }
+
+  // در هر تعدیل ارقام پیش از صدور برگ قطعی، برگ تشخیص جدید صادر می‌شود
+  const producesNewAssessment =
+    (input.type === 'art238_result' &&
+      (input.art238Outcome === 'agreement' ||
+        input.art238Outcome === 'agreement_referral')) ||
+    (input.type === 'board_verdict' && input.verdictOutcome === 'adjust');
+  if (producesNewAssessment) {
+    if (!input.newAssessmentIssueDate || !parseJalaliString(input.newAssessmentIssueDate)) {
+      fieldErrors.newAssessmentIssueDate = 'تاریخ صدور برگ تشخیص جدید الزامی است.';
+    } else {
+      const cmpFuture = compareJalaliDates(input.newAssessmentIssueDate, todayStr);
+      if (cmpFuture !== null && cmpFuture > 0) {
+        fieldErrors.newAssessmentIssueDate = 'تاریخ صدور برگ تشخیص جدید نمی‌تواند در آینده باشد.';
+      }
+    }
+    if (
+      !input.newAssessmentNotificationDate ||
+      !parseJalaliString(input.newAssessmentNotificationDate)
+    ) {
+      fieldErrors.newAssessmentNotificationDate = 'تاریخ ابلاغ برگ تشخیص جدید الزامی است.';
+    } else {
+      const cmpFuture = compareJalaliDates(input.newAssessmentNotificationDate, todayStr);
+      if (cmpFuture !== null && cmpFuture > 0) {
+        fieldErrors.newAssessmentNotificationDate = 'تاریخ ابلاغ برگ تشخیص جدید نمی‌تواند در آینده باشد.';
+      }
+      const newSheetIssue = input.newAssessmentIssueDate;
+      if (newSheetIssue && parseJalaliString(newSheetIssue)) {
+        const cmpIssue = compareJalaliDates(
+          input.newAssessmentNotificationDate,
+          newSheetIssue,
+        );
+        if (cmpIssue !== null && cmpIssue < 0) {
+          fieldErrors.newAssessmentNotificationDate = 'تاریخ ابلاغ برگ تشخیص جدید نمی‌تواند قبل از تاریخ صدور آن باشد.';
+        }
+      }
     }
   }
 
@@ -1576,6 +1618,10 @@ function eventToValidationInput(evt: TaxCaseEvent): CaseEventValidationInput {
     primaryPostVerdictChoice: evt.primaryPostVerdictChoice,
     objector: evt.objector,
     documentNumber: evt.documentNumber,
+    newAssessmentNumber: evt.newAssessmentNumber,
+    newAssessmentIssueDate: evt.newAssessmentIssueDate,
+    newAssessmentNotificationDate: evt.newAssessmentNotificationDate,
+    newAssessmentDueDate: evt.newAssessmentDueDate,
     finalAmountRials: evt.finalAmountRials,
     residency: evt.residency,
     supremeOutcome: evt.supremeOutcome,

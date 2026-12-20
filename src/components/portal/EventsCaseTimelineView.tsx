@@ -113,6 +113,13 @@ function getEventBadgeAndDetails(
     };
     tags.push(map[evt.art238Outcome]);
   }
+  if (
+    evt.newAssessmentNumber ||
+    evt.newAssessmentIssueDate ||
+    evt.newAssessmentNotificationDate
+  ) {
+    tags.push('برگ تشخیص جدید صادر شد');
+  }
   if (evt.verdictOutcome) {
     tags.push(
       evt.verdictOutcome === 'confirm_as_is' ? 'تأیید عین برگ' : 'تعدیل ارقام',
@@ -490,6 +497,29 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
       }
       if (evt.documentNumber) {
         summaryLines.push(`شماره: ${toPersianDigits(evt.documentNumber)}`);
+      }
+      if (
+        evt.newAssessmentNumber ||
+        evt.newAssessmentIssueDate ||
+        evt.newAssessmentNotificationDate
+      ) {
+        const newSheetParts: string[] = [];
+        if (evt.newAssessmentNumber) {
+          newSheetParts.push(
+            `شماره ${toPersianDigits(evt.newAssessmentNumber)}`,
+          );
+        }
+        if (evt.newAssessmentIssueDate) {
+          newSheetParts.push(
+            `صدور ${toPersianDigits(evt.newAssessmentIssueDate)}`,
+          );
+        }
+        if (evt.newAssessmentNotificationDate) {
+          newSheetParts.push(
+            `ابلاغ ${toPersianDigits(evt.newAssessmentNotificationDate)}`,
+          );
+        }
+        summaryLines.push(`برگ تشخیص جدید: ${newSheetParts.join(' · ')}`);
       }
       if (evt.voided) {
         summaryLines.push(`برگشت‌خورده: ${evt.voidReason || '—'}`);
@@ -1427,6 +1457,43 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                           <span className="font-bold">علت برگشت:</span>{' '}
                           {evt.voidReason || '—'}
                         </p>
+                      )}
+
+                      {(evt.newAssessmentNumber ||
+                        evt.newAssessmentIssueDate ||
+                        evt.newAssessmentNotificationDate) && (
+                        <div className="rounded-xl border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/40 aizome:border-[#FF5B14]/40 bg-[#F4EAD5]/70 dark:bg-[#111B3D]/60 aizome:bg-[#273661] px-3 py-2.5 space-y-1 text-xs">
+                          <p className="font-extrabold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                            برگ تشخیص جدید صادرشده (جزئی از مراحل اعتراض همین
+                            پرونده)
+                          </p>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 font-mono-num">
+                            {evt.newAssessmentNumber && (
+                              <span>
+                                شماره: {toPersianDigits(evt.newAssessmentNumber)}
+                              </span>
+                            )}
+                            {evt.newAssessmentIssueDate && (
+                              <span>
+                                صدور: {toPersianDigits(evt.newAssessmentIssueDate)}
+                              </span>
+                            )}
+                            {evt.newAssessmentNotificationDate && (
+                              <span>
+                                ابلاغ:{' '}
+                                {toPersianDigits(
+                                  evt.newAssessmentNotificationDate,
+                                )}
+                              </span>
+                            )}
+                            {evt.newAssessmentDueDate && (
+                              <span>
+                                مهلت اعتراض:{' '}
+                                {toPersianDigits(evt.newAssessmentDueDate)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       )}
 
                       {evt.figures && (
