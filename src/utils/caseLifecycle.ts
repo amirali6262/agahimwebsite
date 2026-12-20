@@ -1404,11 +1404,14 @@ export function validateCaseEventInput(
   }
 
   // در هر تعدیل ارقام پیش از صدور برگ قطعی، برگ تشخیص جدید صادر می‌شود
+  // از مرحلهٔ هیأت تجدیدنظر به بعد دیگر برگ تشخیص صادر نمی‌شود و فقط برگ قطعی اصلاحی صادر می‌شود
   const producesNewAssessment =
     (input.type === 'art238_result' &&
       (input.art238Outcome === 'agreement' ||
         input.art238Outcome === 'agreement_referral')) ||
-    (input.type === 'board_verdict' && input.verdictOutcome === 'adjust');
+    (input.type === 'board_verdict' &&
+      input.verdictOutcome === 'adjust' &&
+      (state.boardLevel ?? 'primary') === 'primary');
   if (producesNewAssessment) {
     if (!input.newAssessmentIssueDate || !parseJalaliString(input.newAssessmentIssueDate)) {
       fieldErrors.newAssessmentIssueDate = 'تاریخ صدور برگ تشخیص جدید الزامی است.';

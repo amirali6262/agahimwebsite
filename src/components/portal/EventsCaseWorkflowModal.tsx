@@ -1241,10 +1241,13 @@ export const EventsCaseWorkflowModal: React.FC<
   };
 
   // تعدیل ارقام پیش از صدور برگ قطعی، برگ تشخیص جدید را در همان مراحل اعتراض ثبت می‌کند
+  // از مرحلهٔ هیأت تجدیدنظر به بعد دیگر برگ تشخیص صادر نمی‌شود و فقط برگ قطعی اصلاحی صادر می‌شود
   const producesNewAssessment =
     (selectedType === 'art238_result' &&
       (art238Outcome === 'agreement' || art238Outcome === 'agreement_referral')) ||
-    (selectedType === 'board_verdict' && verdictOutcome === 'adjust');
+    (selectedType === 'board_verdict' &&
+      verdictOutcome === 'adjust' &&
+      (derived.boardLevel ?? 'primary') === 'primary');
 
   const newAssessmentDueDate = useMemo(() => {
     if (!producesNewAssessment) return '';
