@@ -568,7 +568,27 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
 
     const handleOpenEditCase = (item: TaxCase, editImmediately = true) => {
     setDraftTemplate(null);
-    setEditingCase(item);
+    // For event-engine cases the effective figures live in the last event snapshot,
+    // not the stale root fields. Seed the form from the effective figures so edits
+    // are visible and actually persist instead of being silently dropped.
+    let seed = item;
+    if (resolveCaseEngine(item) === 'events') {
+      const derived = deriveTaxCaseState(item);
+      const eff = derived.effectiveFigures;
+      seed = {
+        ...item,
+        taxableIncomeRials: eff.taxableIncomeRials ?? item.taxableIncomeRials,
+        article105IncentiveRials: eff.article105IncentiveRials ?? item.article105IncentiveRials,
+        assessedTaxRials: eff.assessedTaxRials ?? item.assessedTaxRials,
+        taxPenaltiesRials: eff.taxPenaltiesRials ?? item.taxPenaltiesRials,
+        taxExemptionRials: eff.taxExemptionRials ?? item.taxExemptionRials,
+        paidTaxRials: eff.paidTaxRials ?? item.paidTaxRials,
+        goodComplianceRewardRials: eff.goodComplianceRewardRials ?? item.goodComplianceRewardRials,
+        taxDebtRials: eff.taxDebtRials ?? item.taxDebtRials,
+        amountRials: eff.taxDebtRials ?? item.amountRials,
+      };
+    }
+    setEditingCase(seed);
     setFormInitialEditMode(editImmediately);
     setFormModalOpen(true);
   };
@@ -1201,6 +1221,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
               <th className="py-1 px-4">پرونده</th>
               <th className="py-1 px-4">مبلغ کل بدهی</th>
               <th className="py-1 px-4">وضعیت پرونده</th>
+              <th className="py-1 px-4">مهلت اقدام</th>
               <th className="no-print py-1 px-4 text-left">اقدام بعدی و ابزارها</th>
             </tr>
           </thead>
@@ -1444,8 +1465,12 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                     })()}
                   </td>
 
-                  {/* Col 4: Clean Legal Deadline */}
-                  
+                  {/* Col 4: Action Deadline (مهلت اقدام) */}
+                  <td className="py-1 px-4 whitespace-nowrap">
+                    <p className="font-mono-num tabular-nums text-[11px] text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]">
+                      {effectiveDueDate ? toPersianDigits(effectiveDueDate) : '—'}
+                    </p>
+                  </td>
 
                   {/* Col 5: Prominent Stage-Specific Next Action + Utility Tools */}
                   <td
