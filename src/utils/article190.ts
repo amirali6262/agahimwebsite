@@ -142,6 +142,7 @@ export function getArticle190TaxBaseFromFigures(
   const assessed = figures.assessedTaxRials;
   if (typeof assessed === 'number' && Number.isFinite(assessed)) {
     const deductions =
+      (figures.article105IncentiveRials ?? 0) +
       (figures.taxExemptionRials ?? 0) +
       (figures.paidTaxRials ?? 0) +
       (figures.goodComplianceRewardRials ?? 0);

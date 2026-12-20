@@ -323,7 +323,8 @@ export function calculateFiguresWithFormula(
           0,
           (values.assessedTaxRials ?? 0) +
             (values.taxPenaltiesRials ?? 0) -
-            ((values.taxExemptionRials ?? 0) +
+            ((values.article105IncentiveRials ?? 0) +
+              (values.taxExemptionRials ?? 0) +
               (values.paidTaxRials ?? 0) +
               (values.goodComplianceRewardRials ?? 0)),
         ),

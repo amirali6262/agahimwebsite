@@ -2049,7 +2049,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                                       ? 'امروز'
                                       : `${toPersianDigits(daysLeft)} روز مانده`}
                                 </span>{' '}
-                                · بدهی: {formatRials(chain.currentDebtRials)} · اصل: {formatRials(taxCase.assessedTaxRials ?? 0)} · اصل بدهی مالیاتی: {formatRials(Math.max(0, (taxCase.assessedTaxRials ?? 0) - (taxCase.paidTaxRials ?? 0)))} · جمع کل جرایم: {formatRials(taxCase.taxPenaltiesRials ?? 0)} · جمع کل بدهی اصل و جرایم: {formatRials(Math.max(0, (taxCase.assessedTaxRials ?? 0) - (taxCase.paidTaxRials ?? 0)) + (taxCase.taxPenaltiesRials ?? 0))}
+                                · بدهی: {formatRials(chain.currentDebtRials)} · اصل: {formatRials(taxCase.assessedTaxRials ?? 0)} · اصل بدهی مالیاتی: {formatRials(Math.max(0, (taxCase.assessedTaxRials ?? 0) - (taxCase.article105IncentiveRials ?? 0) - (taxCase.paidTaxRials ?? 0)))} · جمع کل جرایم: {formatRials(taxCase.taxPenaltiesRials ?? 0)} · جمع کل بدهی اصل و جرایم: {formatRials(Math.max(0, (taxCase.assessedTaxRials ?? 0) - (taxCase.article105IncentiveRials ?? 0) - (taxCase.paidTaxRials ?? 0)) + (taxCase.taxPenaltiesRials ?? 0))}
                               </p>
                               {isEvents && alertEval?.deadlineNote && (
                                 <p className="text-[10px] text-amber-700 dark:text-amber-400 aizome:text-amber-300 mt-0.5">

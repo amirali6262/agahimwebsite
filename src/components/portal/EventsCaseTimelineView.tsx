@@ -319,6 +319,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
       Math.max(
         0,
         (derived.effectiveFigures.assessedTaxRials ?? 0) -
+          (derived.effectiveFigures.article105IncentiveRials ?? 0) -
           (derived.effectiveFigures.paidTaxRials ?? 0) -
           otherPaidPayments,
       ),

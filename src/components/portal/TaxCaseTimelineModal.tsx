@@ -355,7 +355,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
             <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
               اصل بدهی مالیاتی:{' '}
               <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
-                {formatRials(Math.max(0, (latestCase.assessedTaxRials ?? 0) - (latestCase.paidTaxRials ?? 0)))}
+                {formatRials(Math.max(0, (latestCase.assessedTaxRials ?? 0) - (latestCase.article105IncentiveRials ?? 0) - (latestCase.paidTaxRials ?? 0)))}
               </strong>
             </span>
             <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">

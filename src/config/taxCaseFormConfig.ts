@@ -58,7 +58,7 @@ const STANDARD_ASSESSMENT_FIELDS: readonly TaxFieldConfig[] = [
     group: 'primary',
     required: true,
     defaultValue: 0,
-    debtRole: 'info',
+    debtRole: 'subtract',
   },
   {
     key: 'assessedTaxRials',
@@ -110,6 +110,7 @@ function calculateStandardDebt(
   const grossLiability =
     (values.assessedTaxRials ?? 0) + (values.taxPenaltiesRials ?? 0);
   const totalDeductions =
+    (values.article105IncentiveRials ?? 0) +
     (values.taxExemptionRials ?? 0) +
     (values.paidTaxRials ?? 0) +
     (values.goodComplianceRewardRials ?? 0);
@@ -134,7 +135,7 @@ function createStandardConfig(
     defaultDocumentType,
     documentTypeLocked: true,
     objectionDeadlineDays: DEFAULT_OBJECTION_DEADLINE_DAYS,
-    formulaDescription: 'مالیات متعلق + جرائم − (بخشودگی + پرداختی + جوائز)',
+    formulaDescription: 'مالیات متعلق + جرائم − (مشوق ۱۰۵ + بخشودگی + پرداختی + جوائز)',
     fields: STANDARD_ASSESSMENT_FIELDS,
     calculateDebt: calculateStandardDebt,
   };

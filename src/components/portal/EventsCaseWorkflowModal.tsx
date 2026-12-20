@@ -1738,7 +1738,7 @@ export const EventsCaseWorkflowModal: React.FC<
     : derived.nextDeadline.date
       ? `مهلت: ${toPersianDigits(derived.nextDeadline.date)}`
       : derived.nextDeadline.label;
-  const debtChipText = `بدهی فعلی: ${formatRials(derived.effectiveDebtRials)} · اصل مالیات: ${formatRials(derived.effectiveFigures.assessedTaxRials ?? 0)} · اصل بدهی مالیاتی: ${formatRials(Math.max(0, (derived.effectiveFigures.assessedTaxRials ?? 0) - (derived.effectiveFigures.paidTaxRials ?? 0)))} · جمع کل جرایم: ${formatRials(derived.effectiveFigures.taxPenaltiesRials ?? 0)} · جمع کل بدهی اصل و جرایم: ${formatRials(Math.max(0, (derived.effectiveFigures.assessedTaxRials ?? 0) - (derived.effectiveFigures.paidTaxRials ?? 0)) + (derived.effectiveFigures.taxPenaltiesRials ?? 0))}`;
+  const debtChipText = `بدهی فعلی: ${formatRials(derived.effectiveDebtRials)} · اصل مالیات: ${formatRials(derived.effectiveFigures.assessedTaxRials ?? 0)} · اصل بدهی مالیاتی: ${formatRials(Math.max(0, (derived.effectiveFigures.assessedTaxRials ?? 0) - (derived.effectiveFigures.article105IncentiveRials ?? 0) - (derived.effectiveFigures.paidTaxRials ?? 0)))} · جمع کل جرایم: ${formatRials(derived.effectiveFigures.taxPenaltiesRials ?? 0)} · جمع کل بدهی اصل و جرایم: ${formatRials(Math.max(0, (derived.effectiveFigures.assessedTaxRials ?? 0) - (derived.effectiveFigures.article105IncentiveRials ?? 0) - (derived.effectiveFigures.paidTaxRials ?? 0)) + (derived.effectiveFigures.taxPenaltiesRials ?? 0))}`;
 
   // Financial fields split: primary fields (درآمد مشمول و مالیات متعلق؛ در تعدیل رأی هیأت به همراه بخشودگی مالیاتی) upfront, rest expandable
   const allFormFields = formConfig?.fields ?? [];
