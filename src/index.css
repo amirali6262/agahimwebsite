@@ -195,6 +195,17 @@ html.aizome {
   }
 }
 
+/* Dark theme: all calendars use white text */
+.dark .ag-calendar,
+.dark .ag-calendar * {
+  color: #ffffff;
+}
+
+.dark .ag-calendar select option {
+  background-color: #0E1630;
+  color: #ffffff;
+}
+
 @media print {
   body {
     background: #ffffff !important;

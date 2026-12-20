@@ -134,7 +134,7 @@ export const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
 
       {open && (
         <div
-          className={`absolute z-50 mt-1.5 ${
+          className={`ag-calendar absolute z-50 mt-1.5 ${
             popoverAlign === 'left' ? 'left-0' : 'right-0'
           } w-[290px] sm:w-[310px] max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-900 aizome:bg-[#222F55] shadow-2xl p-3.5 space-y-3`}
         >

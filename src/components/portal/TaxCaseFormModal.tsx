@@ -307,6 +307,24 @@ function createRowDraft(source?: Partial<TaxCase> | null): CaseRowDraft {
   };
 }
 
+// Short hover hint for each penalty item (max 6 words).
+const PenaltyHintLabel: React.FC<{label: string; hint: string}> = ({
+  label,
+  hint,
+}) => (
+  <span className="relative inline-flex max-w-full align-top">
+    <label className="block text-[10px] font-semibold text-[#F4EAD5]/80 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1 truncate cursor-help">
+      {label}
+    </label>
+    <span
+      role="tooltip"
+      className="pointer-events-none absolute bottom-full right-0 z-50 mb-0.5 hidden group-hover:block whitespace-nowrap rounded-lg bg-[#0B1226] px-2 py-1 text-[10px] font-medium text-white shadow-lg ring-1 ring-white/20 aizome:bg-[#16203B]"
+    >
+      {hint}
+    </span>
+  </span>
+);
+
 export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   businessId,
   businessName,
@@ -353,7 +371,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   });
   const [notificationType, setNotificationType] = useState<
     NotificationType | ''
-  >(initialCase?.notificationType ?? draftTemplate?.notificationType ?? 'قانونی');
+  >(initialCase?.notificationType ?? draftTemplate?.notificationType ?? 'واقعی');
 
   // Article 190 QMM declaration filing fields (shown for مالیات بر عملکرد برگ تشخیص / برگ مطالبه)
   const [declarationFilingStatus, setDeclarationFilingStatus] = useState<
@@ -3409,10 +3427,11 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                         {isPerformanceAssessmentDoc ? (
                           <div className="grid grid-cols-2 gap-2">
                             {/* ماده ۱۹۰ */}
-                            <div className="min-w-0">
-                              <label className="block text-[10px] font-semibold text-[#F4EAD5]/80 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1 truncate">
-                                ماده ۱۹۰ (۲.۵٪ ماهانه)
-                              </label>
+                            <div className="min-w-0 group">
+                              <PenaltyHintLabel
+                                label="ماده ۱۹۰ (۲.۵٪ ماهانه)"
+                                hint="جریمه تأخیر پرداخت مالیات"
+                              />
                               <FormattedNumberInput
                                 compact
                                 unitLabel=""
@@ -3427,10 +3446,11 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                             </div>
 
                             {/* ماده ۱۹۲ */}
-                            <div className="min-w-0">
-                              <label className="block text-[10px] font-semibold text-[#F4EAD5]/80 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1 truncate">
-                                ماده ۱۹۲ ({fiscalYear && fiscalYear <= 1394 ? '۴۰٪' : '۳۰٪ / ۱۰٪'})
-                              </label>
+                            <div className="min-w-0 group">
+                              <PenaltyHintLabel
+                                label={`ماده ۱۹۲ (${fiscalYear && fiscalYear <= 1394 ? '۴۰٪' : '۳۰٪ / ۱۰٪'})`}
+                                hint="جریمه کتمان درآمد و هزینه"
+                              />
                               <div className="flex items-center gap-1.5">
                                 <div className="flex-1 min-w-0">
                                   <FormattedNumberInput
@@ -3479,10 +3499,11 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                             </div>
 
                             {/* ماده ۱۹۳ ترازنامه */}
-                            <div className="min-w-0">
-                              <label className="block text-[10px] font-semibold text-[#F4EAD5]/80 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1 truncate">
-                                ماده ۱۹۳ ترازنامه (۲۰٪)
-                              </label>
+                            <div className="min-w-0 group">
+                              <PenaltyHintLabel
+                                label="ماده ۱۹۳ ترازنامه (۲۰٪)"
+                                hint="جریمه عدم تسلیم ترازنامه"
+                              />
                               <div className="flex items-center gap-1.5">
                                 <div className="flex-1 min-w-0">
                                   <FormattedNumberInput
@@ -3525,10 +3546,11 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                             </div>
 
                             {/* ماده ۲۷۲ */}
-                            <div className="min-w-0">
-                              <label className="block text-[10px] font-semibold text-[#F4EAD5]/80 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1 truncate">
-                                ماده ۲۷۲ (۲۰٪)
-                              </label>
+                            <div className="min-w-0 group">
+                              <PenaltyHintLabel
+                                label="ماده ۲۷۲ (۲۰٪)"
+                                hint="عدم ارائه گزارش حسابرسی در مهلت"
+                              />
                               <div className="flex items-center gap-1.5">
                                 <div className="flex-1 min-w-0">
                                   <FormattedNumberInput
@@ -3571,10 +3593,11 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                             </div>
 
                             {/* ماده ۱۹۳ دفاتر */}
-                            <div className="min-w-0 col-span-2">
-                              <label className="block text-[10px] font-semibold text-[#F4EAD5]/80 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1 truncate">
-                                ماده ۱۹۳ دفاتر قانونی (۲۰٪ یا ۱۰٪)
-                              </label>
+                            <div className="min-w-0 col-span-2 group">
+                              <PenaltyHintLabel
+                                label="ماده ۱۹۳ دفاتر قانونی (۲۰٪ یا ۱۰٪)"
+                                hint="جریمه عدم ارائه یا رد دفاتر"
+                              />
                               <div className="flex items-center gap-1.5">
                                 <select
                                   disabled={!isEditing}
@@ -3663,10 +3686,11 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                             </div>
                           </div>
                         ) : (
-                          <div className="min-w-0">
-                            <label className="block text-[10px] font-semibold text-[#F4EAD5]/80 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1">
-                              جرائم مالیاتی
-                            </label>
+                          <div className="min-w-0 group">
+                            <PenaltyHintLabel
+                              label="جرائم مالیاتی"
+                              hint="مجموع جرائم ثبت‌شده برگ تشخیص"
+                            />
                             <FormattedNumberInput
                               compact
                               unitLabel=""
