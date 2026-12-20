@@ -81,6 +81,7 @@ interface EventsCaseTimelineViewProps {
 }
 
 const ROOT_NODE_ID = '__root__';
+const NEW_ASSESSMENT_NODE_PREFIX = '__new_assessment__';
 
 function getEventBadgeAndDetails(
   evt: TaxCaseEvent,
@@ -525,6 +526,14 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
         summaryLines.push(`برگشت‌خورده: ${evt.voidReason || '—'}`);
       }
 
+      const hasNewAssessment =
+        !evt.voided &&
+        Boolean(
+          evt.newAssessmentNumber ||
+            evt.newAssessmentIssueDate ||
+            evt.newAssessmentNotificationDate,
+        );
+
       nodes.push({
         id: evt.id,
         stepNumber: activeStepCounter,
@@ -532,7 +541,8 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
         shortDate: evt.eventDate,
         tone: getDotToneForEvent(evt),
         isVoided: Boolean(evt.voided),
-        isLatest: !evt.voided && lastActiveEvent?.id === evt.id,
+        isLatest:
+          !evt.voided && !hasNewAssessment && lastActiveEvent?.id === evt.id,
         summaryLines:
           summaryLines.length > 0
             ? summaryLines
@@ -547,6 +557,51 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
             ? () => onOpenWorkflow(taxCase, {initialStepCursor: activeIdx})
             : undefined,
       });
+
+      // برگ تشخیص جدید صادرشده پس از تعدیل ارقام — مرحله‌ای داخل همین پرونده
+      if (hasNewAssessment) {
+        const newSheetId = `${NEW_ASSESSMENT_NODE_PREFIX}${evt.id}`;
+        const newSheetSummary: string[] = [];
+        if (evt.newAssessmentNumber) {
+          newSheetSummary.push(
+            `شماره برگ تشخیص جدید: ${toPersianDigits(evt.newAssessmentNumber)}`,
+          );
+        }
+        if (evt.newAssessmentIssueDate) {
+          newSheetSummary.push(
+            `تاریخ صدور: ${toPersianDigits(evt.newAssessmentIssueDate)}`,
+          );
+        }
+        if (evt.newAssessmentNotificationDate) {
+          newSheetSummary.push(
+            `تاریخ ابلاغ: ${toPersianDigits(evt.newAssessmentNotificationDate)}`,
+          );
+        }
+        if (evt.newAssessmentDueDate) {
+          newSheetSummary.push(
+            `مهلت اعتراض: ${toPersianDigits(evt.newAssessmentDueDate)}`,
+          );
+        }
+        nodes.push({
+          id: newSheetId,
+          stepNumber: activeStepCounter,
+          title: 'برگ تشخیص جدید',
+          shortDate:
+            evt.newAssessmentNotificationDate ||
+            evt.newAssessmentIssueDate ||
+            evt.eventDate,
+          tone: 'green',
+          isLatest: lastActiveEvent?.id === evt.id,
+          summaryLines:
+            newSheetSummary.length > 0
+              ? newSheetSummary
+              : ['برگ تشخیص جدید صادر شد'],
+          summaryAmount: evt.figures
+            ? `بدهی برگ تشخیص جدید: ${formatRials(evt.figures.taxDebtRials)}`
+            : undefined,
+          onOpenForm: () => setSelectedNodeId(newSheetId),
+        });
+      }
     });
 
     return nodes;
@@ -576,12 +631,27 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
     () => dotNodes.findIndex((n) => n.id === selectedNodeId),
     [dotNodes, selectedNodeId],
   );
+  const isNewAssessmentSelected = Boolean(
+    selectedNodeId &&
+      selectedNodeId.startsWith(NEW_ASSESSMENT_NODE_PREFIX),
+  );
   const selectedEvent = useMemo(
     () =>
-      selectedNodeId && selectedNodeId !== ROOT_NODE_ID
+      selectedNodeId &&
+      selectedNodeId !== ROOT_NODE_ID &&
+      !selectedNodeId.startsWith(NEW_ASSESSMENT_NODE_PREFIX)
         ? visibleEventsChronological.find((e) => e.id === selectedNodeId) ?? null
         : null,
     [selectedNodeId, visibleEventsChronological],
+  );
+  const selectedNewAssessmentEvent = useMemo(
+    () =>
+      isNewAssessmentSelected && selectedNodeId
+        ? visibleEventsChronological.find(
+            (e) => e.id === selectedNodeId.slice(NEW_ASSESSMENT_NODE_PREFIX.length),
+          ) ?? null
+        : null,
+    [isNewAssessmentSelected, selectedNodeId, visibleEventsChronological],
   );
   const isRootSelected = selectedNodeId === ROOT_NODE_ID;
 
@@ -953,7 +1023,8 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
           </section>
 
           {/* Click-to-Open Full Details Panel */}
-          {selectedNodeId && (isRootSelected || selectedEvent) && (
+          {selectedNodeId &&
+            (isRootSelected || selectedEvent || selectedNewAssessmentEvent) && (
             <section
               aria-live="polite"
               className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-[#1E3B2F]/35 dark:border-[#2F6BFF]/55 aizome:border-[#DCDFE0]/30 p-5 space-y-4 shadow-sm"
@@ -968,15 +1039,17 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                   <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0] truncate">
                     {isRootSelected
                       ? `ثبت پایه — ${formatDocumentTitle(taxCase)}`
-                      : getCaseEventDisplayTitle(
-                          selectedEvent!,
-                          visibleEventsChronological.slice(
-                            0,
-                            visibleEventsChronological.findIndex(
-                              (e) => e.id === selectedEvent!.id,
+                      : isNewAssessmentSelected
+                        ? 'برگ تشخیص جدید صادرشده'
+                        : getCaseEventDisplayTitle(
+                            selectedEvent!,
+                            visibleEventsChronological.slice(
+                              0,
+                              visibleEventsChronological.findIndex(
+                                (e) => e.id === selectedEvent!.id,
+                              ),
                             ),
-                          ),
-                        )}
+                          )}
                   </h3>
                 </div>
 
@@ -1170,6 +1243,69 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                         </div>
                       )}
                     </div>
+                  )}
+                </div>
+              )}
+
+              {/* New Assessment Sheet Node Full Content */}
+              {selectedNewAssessmentEvent && (
+                <div className="space-y-3.5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                        برگ تشخیص جدید صادرشده در نتیجه تعدیل ارقام (جزئی از مراحل اعتراض همین پرونده)
+                      </p>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 font-mono-num">
+                        {selectedNewAssessmentEvent.newAssessmentNumber && (
+                          <span>
+                            شماره:{' '}
+                            {toPersianDigits(
+                              selectedNewAssessmentEvent.newAssessmentNumber,
+                            )}
+                          </span>
+                        )}
+                        {selectedNewAssessmentEvent.newAssessmentIssueDate && (
+                          <span>
+                            تاریخ صدور:{' '}
+                            {toPersianDigits(
+                              selectedNewAssessmentEvent.newAssessmentIssueDate,
+                            )}
+                          </span>
+                        )}
+                        {selectedNewAssessmentEvent.newAssessmentNotificationDate && (
+                          <span>
+                            تاریخ ابلاغ:{' '}
+                            {toPersianDigits(
+                              selectedNewAssessmentEvent.newAssessmentNotificationDate,
+                            )}
+                          </span>
+                        )}
+                        {selectedNewAssessmentEvent.newAssessmentDueDate && (
+                          <span>
+                            مهلت اعتراض:{' '}
+                            {toPersianDigits(
+                              selectedNewAssessmentEvent.newAssessmentDueDate,
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedNodeId(selectedNewAssessmentEvent.id)
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white/80 dark:bg-[#090A10] aizome:bg-[#16203B] px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69]"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>مشاهده مرحله تعدیل</span>
+                    </button>
+                  </div>
+                  {selectedNewAssessmentEvent.figures && (
+                    <FiguresSnapshotGrid
+                      figures={selectedNewAssessmentEvent.figures}
+                      compact
+                    />
                   )}
                 </div>
               )}
