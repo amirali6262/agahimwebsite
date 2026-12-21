@@ -125,16 +125,17 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
   };
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20">
-        <div>
-          <p className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#EDE0C6] dark:bg-[#111B3D] aizome:bg-[#16203B] border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 text-xs font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+    <div className="space-y-6">
+      {/* Welcome & Primary Action Header */}
+      <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col gap-1.5 min-w-0">
+          <span className="inline-flex self-start items-center px-2.5 py-1 rounded-lg bg-[var(--p-surface-container)] text-[var(--p-primary-text)] text-xs font-semibold">
             خوش آمدید، {customer.fullName}
-          </p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+          </span>
+          <h1 className="text-[22px] leading-8 font-extrabold text-[var(--p-text)]">
             کسب‌وکارهای تعریف‌شده
           </h1>
-          <p className="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-400 aizome:text-[#DCDFE0]/75">
+          <p className="text-xs leading-5 text-[var(--p-text-muted)]">
             می‌توانید به تعداد نامحدود کسب‌وکار جدید ایجاد کرده و برای مدیریت پرونده‌ها وارد داشبورد اختصاصی هر کدام شوید.
           </p>
         </div>
@@ -142,33 +143,33 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
         <button
           type="button"
           onClick={openCreateModal}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] px-5 py-3 text-sm font-bold transition-colors whitespace-nowrap shrink-0 min-h-[46px] shadow-sm"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-6 py-2.5 text-[13px] font-bold transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-[18px] h-[18px]" aria-hidden="true" />
           <span>تعریف کسب‌وکار جدید</span>
         </button>
-      </div>
+      </section>
 
       {businesses.length === 0 ? (
-        <div className="rounded-3xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-dashed border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/30 py-16 px-6 text-center">
-          <Building2 className="w-12 h-12 mx-auto text-[#1E3B2F]/40 dark:text-[#2F6BFF]/60 aizome:text-[#DCDFE0]/45" />
-          <h2 className="mt-4 text-lg font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+        <div className="rounded-2xl bg-[var(--p-surface-card)] border border-dashed border-[var(--p-border)] py-16 px-6 text-center">
+          <Building2 className="w-12 h-12 mx-auto text-[var(--p-text-muted)] opacity-50" />
+          <h2 className="mt-4 text-lg font-bold text-[var(--p-text)]">
             هنوز هیچ کسب‌وکاری ثبت نشده است
           </h2>
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 max-w-md mx-auto">
+          <p className="mt-2 text-xs sm:text-sm text-[var(--p-text-muted)] max-w-md mx-auto">
             اولین کسب‌وکار حقیقی یا حقوقی خود را تعریف کنید تا داشبورد مالیاتی اختصاصی آن فعال شود.
           </p>
           <button
             type="button"
             onClick={openCreateModal}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] px-5 py-2.5 text-sm font-bold shadow-sm"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-5 py-2.5 min-h-[40px] text-[13px] font-bold transition-colors"
           >
             <Plus className="w-4 h-4" />
             <span>افزودن اولین کسب‌وکار</span>
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           {businesses.map((biz) => {
             const bizCases = taxCases.filter((c) => c.businessId === biz.id);
             const bizChains = buildTaxCaseChains(bizCases, leadDays);
@@ -181,30 +182,28 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
             );
 
             return (
-              <div
+              <article
                 key={biz.id}
-                className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-6 flex flex-col justify-between hover:border-[#1E3B2F]/60 dark:hover:border-[#2F6BFF] aizome:hover:border-[#DCDFE0]/50 transition-colors"
+                className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] hover:border-[var(--p-primary)] p-6 flex flex-col justify-between gap-4 transition-colors"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1.5 text-xs text-[var(--p-text-muted)] min-w-0">
                       {biz.entityType === 'حقوقی' ? (
-                        <Building2 className="w-4 h-4 text-[#1E3B2F] dark:text-[#2F6BFF] aizome:text-[#DCDFE0]" />
+                        <Building2 className="w-[18px] h-[18px] text-[var(--p-primary-text)] shrink-0" aria-hidden="true" />
                       ) : (
-                        <UserCheck className="w-4 h-4 text-[#1E3B2F] dark:text-[#749AFF] aizome:text-[#FF7A40]" />
+                        <UserCheck className="w-[18px] h-[18px] text-[var(--p-tertiary)] shrink-0" aria-hidden="true" />
                       )}
-                      <span className="font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]">
-                        شخص {biz.entityType}
+                      <span className="font-semibold text-[var(--p-text)] truncate">
+                        شخص {biz.entityType} · {biz.city || 'تهران'}
                       </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{biz.city || 'تهران'}</span>
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         onClick={() => openEditModal(biz)}
-                        className="p-2 rounded-lg text-slate-400 aizome:text-[#DCDFE0]/60 hover:text-slate-700 dark:hover:text-slate-200 aizome:hover:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69]"
+                        className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--p-text-muted)] hover:bg-[var(--p-surface-low)] hover:text-[var(--p-text)] transition-colors"
                         aria-label={`ویرایش ${biz.name}`}
                       >
                         <Edit3 className="w-4 h-4" />
@@ -212,7 +211,7 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(biz.id)}
-                        className="p-2 rounded-lg text-slate-400 aizome:text-[#DCDFE0]/60 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 aizome:hover:bg-rose-950/35"
+                        className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--p-text-muted)] hover:bg-[var(--p-error-bg)] hover:text-[var(--p-error)] transition-colors"
                         aria-label={`حذف ${biz.name}`}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -220,11 +219,11 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                     </div>
                   </div>
 
-                  <h2 className="mt-3 text-lg font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0] truncate">
+                  <h2 className="text-lg leading-7 font-bold text-[var(--p-text)] truncate">
                     {biz.name}
                   </h2>
 
-                  <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+                  <p className="text-xs font-semibold text-[var(--p-text-muted)] font-mono-num tabular-nums truncate">
                     {biz.entityType === 'حقوقی' ? 'شناسه ملی' : 'کد ملی'}:{' '}
                     {toPersianDigits(biz.nationalId)}
                     {biz.economicCode && (
@@ -232,42 +231,48 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                         {' · '}کد اقتصادی: {toPersianDigits(biz.economicCode)}
                       </>
                     )}
-                  </div>
+                  </p>
 
                   {/* Per-Business Stats Strip */}
-                  <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 aizome:border-[#DCDFE0]/15 grid grid-cols-3 gap-3 text-xs">
+                  <div className="pt-4 mt-2 border-t border-[var(--p-border)] grid grid-cols-3 gap-2">
                     <div>
-                      <p className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">پرونده‌ها</p>
-                      <p className="mt-1 text-base font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0] tabular-nums">
+                      <span className="block text-xs font-semibold text-[var(--p-text-muted)]">
+                        پرونده‌ها
+                      </span>
+                      <span className="mt-0.5 block text-[15px] font-bold text-[var(--p-text)] tabular-nums">
                         {toPersianDigits(bizCases.length)}
-                      </p>
+                      </span>
                     </div>
                     <div>
-                      <p className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">نزدیک موعد</p>
-                      <p className="mt-1">
-                        <span
-                          className={`inline-block text-base font-bold tabular-nums ${
-                            urgentCount > 0
-                              ? 'px-2 py-0.5 rounded-lg bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#2F6BFF] dark:text-white aizome:bg-[#FF5B14] aizome:text-[#12192E]'
-                              : 'text-[#1E3B2F] dark:text-[#749AFF] aizome:text-[#DCDFE0]'
-                          }`}
-                        >
-                          {toPersianDigits(urgentCount)}
-                        </span>
-                      </p>
+                      <span className="block text-xs font-semibold text-[var(--p-text-muted)]">
+                        نزدیک موعد
+                      </span>
+                      <div className="mt-0.5">
+                        {urgentCount > 0 ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--p-warning-bg)] text-[var(--p-warning-text)] text-xs font-semibold tabular-nums whitespace-nowrap">
+                            {toPersianDigits(urgentCount)} فوری
+                          </span>
+                        ) : (
+                          <span className="text-xs font-semibold text-[var(--p-tertiary)] tabular-nums">
+                            {toPersianDigits(0)}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">جمع مبالغ</p>
-                      <p className="mt-1 text-xs font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0] tabular-nums truncate">
+                    <div className="min-w-0">
+                      <span className="block text-xs font-semibold text-[var(--p-text-muted)]">
+                        جمع مبالغ
+                      </span>
+                      <span className="mt-0.5 block text-xs font-semibold text-[var(--p-text)] tabular-nums truncate">
                         {formatRials(totalAmount)}
-                      </p>
+                      </span>
                     </div>
                   </div>
                 </div>
 
                 {confirmDeleteId === biz.id ? (
-                  <div className="mt-5 pt-4 border-t border-rose-200 dark:border-rose-900/50 aizome:border-rose-800/60 space-y-2">
-                    <p className="text-xs text-rose-700 dark:text-rose-300 aizome:text-rose-300 font-medium">
+                  <div className="pt-4 border-t border-[var(--p-error)]/40 space-y-2">
+                    <p className="text-xs text-[var(--p-error)] font-medium">
                       تمامی پرونده‌های این کسب‌وکار حذف می‌شود. مطمئن هستید؟
                     </p>
                     <div className="flex items-center gap-2">
@@ -277,14 +282,14 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                           onDeleteBusiness(biz.id);
                           setConfirmDeleteId(null);
                         }}
-                        className="flex-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white py-2 text-xs font-semibold"
+                        className="flex-1 rounded-xl bg-[var(--p-error)] hover:opacity-90 text-white py-2 text-xs font-semibold transition-opacity"
                       >
                         تایید حذف
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
-                        className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/30 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] aizome:hover:bg-[#2C3C69]"
+                        className="flex-1 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:bg-[var(--p-surface-container)] py-2 text-xs font-medium text-[var(--p-text)] transition-colors"
                       >
                         انصراف
                       </button>
@@ -294,16 +299,16 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectBusiness(biz.id)}
-                    className="mt-5 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] py-2.5 text-sm font-bold transition-colors min-h-[44px] shadow-sm"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-4 py-2.5 text-[13px] font-bold transition-colors min-h-[40px]"
                   >
                     <span>ورود به داشبورد مالیاتی</span>
-                    <ArrowLeft className="w-4 h-4" />
+                    <ArrowLeft className="w-[18px] h-[18px]" aria-hidden="true" />
                   </button>
                 )}
-              </div>
+              </article>
             );
           })}
-        </div>
+        </section>
       )}
 
       {/* Create / Edit Business Modal */}
@@ -311,20 +316,20 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
         <div
           ref={modalDialogRef}
           tabIndex={-1}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 aizome:bg-[#12192E]/75 backdrop-blur-sm p-4 focus:outline-none"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 focus:outline-none"
           role="dialog"
           aria-modal="true"
           aria-label={editing ? 'ویرایش کسب‌وکار' : 'تعریف کسب‌وکار جدید'}
         >
-          <div className="w-full max-w-lg rounded-3xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 p-6 sm:p-7 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 aizome:border-[#DCDFE0]/15">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+          <div className="w-full max-w-lg rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 sm:p-7 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-[var(--p-border)]">
+              <h2 className="text-lg font-bold text-[var(--p-text)]">
                 {editing ? 'ویرایش اطلاعات کسب‌وکار' : 'تعریف کسب‌وکار جدید'}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-2 rounded-lg text-slate-500 aizome:text-[#DCDFE0]/70 hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#273661]"
+                className="p-2 rounded-lg text-[var(--p-text-muted)] hover:bg-[var(--p-surface-low)] hover:text-[var(--p-text)] transition-colors"
                 aria-label="بستن"
               >
                 <X className="w-5 h-5" />
@@ -333,13 +338,13 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
 
             <form onSubmit={handleSave} className="mt-5 space-y-4">
               {error && (
-                <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 aizome:bg-rose-950/40 border border-rose-200 dark:border-rose-900 aizome:border-rose-700/60 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 aizome:text-rose-200">
+                <div className="rounded-xl bg-[var(--p-error-bg)] border border-[var(--p-error)]/40 px-3.5 py-2.5 text-xs font-medium text-[var(--p-error-text)]">
                   {error}
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-2">
+                <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-2">
                   نوع شخصیت *
                 </label>
                 <div className="grid grid-cols-2 gap-3">
@@ -350,8 +355,8 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                       onClick={() => setEntityType(type)}
                       className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${
                         entityType === type
-                          ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white aizome:border-[#DCDFE0] aizome:bg-[#DCDFE0] aizome:text-[#1C2747]'
-                          : 'border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/25 text-slate-600 dark:text-slate-400 aizome:text-[#DCDFE0]/70 aizome:hover:bg-[#273661]'
+                          ? 'border-[var(--p-primary)] bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                          : 'border-[var(--p-border)] bg-[var(--p-surface-low)] text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
                       }`}
                     >
                       شخص {type}
@@ -361,7 +366,7 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1.5">
                   {entityType === 'حقوقی'
                     ? 'نام شرکت / موسسه *'
                     : 'نام کسب‌وکار / واحد صنفی *'}
@@ -370,13 +375,13 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                  className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-sm text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                  <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1.5">
                     {entityType === 'حقوقی'
                       ? 'شناسه ملی (۱۱ رقم) *'
                       : 'کد ملی (۱۰ رقم) *'}
@@ -386,11 +391,11 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                     dir="ltr"
                     value={nationalId}
                     onChange={(e) => setNationalId(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                    className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-sm text-[var(--p-text)] font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                  <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1.5">
                     کد اقتصادی
                   </label>
                   <input
@@ -398,14 +403,14 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                     dir="ltr"
                     value={economicCode}
                     onChange={(e) => setEconomicCode(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                    className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-sm text-[var(--p-text)] font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                  <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1.5">
                     کد واحد مالیاتی (اختیاری)
                   </label>
                   <input
@@ -413,11 +418,11 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                     dir="ltr"
                     value={taxOfficeCode}
                     onChange={(e) => setTaxOfficeCode(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                    className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-sm text-[var(--p-text)] font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                  <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1.5">
                     شهر
                   </label>
                   <input
@@ -425,34 +430,34 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="تهران"
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                    className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-sm text-[var(--p-text)] placeholder:text-[var(--p-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1.5">
                   نشانی (اختیاری)
                 </label>
                 <input
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                  className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-sm text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
                 />
               </div>
 
               <div className="pt-2 flex items-center gap-3">
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] py-3 text-sm font-bold transition-colors shadow-sm"
+                  className="flex-1 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] py-3 text-sm font-bold transition-colors"
                 >
                   {editing ? 'ذخیره تغییرات' : 'ایجاد کسب‌وکار'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-5 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/30 py-3 text-sm font-medium text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] aizome:hover:bg-[#2C3C69]"
+                  className="px-5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:bg-[var(--p-surface-container)] py-3 text-sm font-medium text-[var(--p-text)] transition-colors"
                 >
                   انصراف
                 </button>

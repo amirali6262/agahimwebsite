@@ -42,45 +42,45 @@ export const SmsSimulatorOverlay: React.FC<SmsSimulatorDrawerProps> = ({
       {/* Live Simulated SMS Banner Toast */}
       {activeToast && (
         <div
-          className="fixed top-4 left-4 right-4 md:right-auto md:w-[400px] z-[60] rounded-2xl bg-[#1E3B2F] dark:bg-[#0E1630] aizome:bg-[#222F55] text-[#F4EAD5] dark:text-white aizome:text-[#DCDFE0] border border-[#2C5242] dark:border-[#2F6BFF]/50 aizome:border-[#DCDFE0]/30 shadow-2xl p-4"
+          className="fixed top-4 left-4 right-4 md:right-auto md:w-[400px] z-[60] rounded-2xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] border border-[var(--p-sidebar-border)] shadow-2xl p-4"
           role="status"
           aria-live="polite"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#F4EAD5] dark:bg-[#2F6BFF] aizome:bg-[#FF5B14] flex items-center justify-center shrink-0">
-                <MessageSquare className="w-4 h-4 text-[#1E3B2F] dark:text-white aizome:text-[#12192E]" />
+              <div className="w-9 h-9 rounded-xl bg-[var(--p-primary)] text-[var(--p-on-primary)] flex items-center justify-center shrink-0">
+                <MessageSquare className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-xs text-[#F4EAD5]/80 dark:text-[#90AEFF] aizome:text-[#DCDFE0]/75 font-medium">
+                <p className="text-xs text-[var(--p-sidebar-muted)] font-medium">
                   پیامک شبیه‌سازی‌شده جدید
                 </p>
-                <p className="text-sm font-bold text-white aizome:text-[#DCDFE0]">{activeToast.title}</p>
+                <p className="text-sm font-bold text-[var(--p-sidebar-text)]">{activeToast.title}</p>
               </div>
             </div>
             <button
               type="button"
               onClick={onDismissToast}
-              className="p-1.5 rounded-lg text-[#F4EAD5]/70 aizome:text-[#DCDFE0]/70 hover:text-white hover:bg-white/10"
+              className="p-1.5 rounded-lg text-[var(--p-sidebar-muted)] hover:text-[var(--p-sidebar-text)] hover:bg-white/10 transition-colors"
               aria-label="بستن پیامک"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <p className="mt-2.5 text-xs leading-relaxed text-[#F4EAD5]/90 dark:text-[#F6F4EE]/90 aizome:text-[#DCDFE0]/90">
+          <p className="mt-2.5 text-xs leading-relaxed text-[var(--p-sidebar-text)]/90">
             {activeToast.body}
           </p>
 
-          <div className="mt-3 flex items-center justify-between gap-2 pt-2.5 border-t border-white/10 aizome:border-[#DCDFE0]/15">
-            <span className="text-[11px] text-[#F4EAD5]/70 dark:text-[#90AEFF] aizome:text-[#DCDFE0]/70 font-mono-num">
+          <div className="mt-3 flex items-center justify-between gap-2 pt-2.5 border-t border-[var(--p-sidebar-border)]">
+            <span className="text-[11px] text-[var(--p-sidebar-muted)] font-mono-num">
               گیرنده: {toPersianDigits(activeToast.phone)}
             </span>
             {activeToast.otpCode && (
               <button
                 type="button"
                 onClick={() => handleCopy(activeToast.id, activeToast.otpCode!)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] px-3 py-1.5 text-xs font-bold text-[#090A10] aizome:text-[#12192E] transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] px-3 py-1.5 text-xs font-bold text-[var(--p-on-primary)] transition-colors"
               >
                 {copiedId === activeToast.id ? (
                   <>
@@ -106,36 +106,36 @@ export const SmsSimulatorOverlay: React.FC<SmsSimulatorDrawerProps> = ({
         <div
           ref={drawerRef}
           tabIndex={-1}
-          className="fixed inset-0 z-50 flex justify-end bg-slate-950/50 aizome:bg-[#12192E]/70 backdrop-blur-sm focus:outline-none"
+          className="fixed inset-0 z-50 flex justify-end bg-[var(--p-sidebar-bg)]/65 backdrop-blur-sm focus:outline-none"
           role="dialog"
           aria-modal="true"
           aria-label="صندوق پیامک‌های شبیه‌سازی‌شده"
         >
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 aizome:bg-[#1C2747] h-full flex flex-col border-r border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 shadow-2xl">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 flex items-center justify-between">
+          <div className="w-full max-w-md bg-[var(--p-surface-card)] text-[var(--p-text)] h-full flex flex-col border-r border-[var(--p-border)] shadow-2xl">
+            <div className="px-5 py-4 border-b border-[var(--p-border)] bg-[var(--p-surface-low)] flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                <h3 className="text-base font-bold text-[var(--p-text)]">
                   صندوق پیامک‌های سیستم
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 mt-0.5">
+                <p className="text-xs text-[var(--p-text-muted)] mt-0.5">
                   شبیه‌ساز کدهای تایید و هشدارهای سررسید مالیاتی
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-2 rounded-lg text-slate-500 aizome:text-[#DCDFE0]/75 hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#222F55] min-w-[40px] min-h-[40px] flex items-center justify-center"
+                className="p-2 rounded-lg text-[var(--p-text-muted)] hover:bg-[var(--p-surface-container)] hover:text-[var(--p-text)] min-w-[40px] min-h-[40px] flex items-center justify-center transition-colors"
                 aria-label="بستن صندوق پیامک"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-950/50 aizome:bg-[#16203B] border-b border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 flex items-center justify-between gap-2 text-xs">
+            <div className="px-5 py-2.5 bg-[var(--p-surface-low)]/75 border-b border-[var(--p-border)] flex items-center justify-between gap-2 text-xs">
               <button
                 type="button"
                 onClick={onMarkAllRead}
-                className="text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] hover:underline font-medium"
+                className="text-[var(--p-primary-text)] hover:underline font-medium"
               >
                 علامت‌گذاری همه به عنوان خوانده‌شده
               </button>
@@ -143,7 +143,7 @@ export const SmsSimulatorOverlay: React.FC<SmsSimulatorDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onClearAll}
-                  className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 aizome:text-rose-300 hover:underline font-medium"
+                  className="inline-flex items-center gap-1 text-[var(--p-error-text)] hover:underline font-medium"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>پاک کردن تاریخچه</span>
@@ -153,9 +153,9 @@ export const SmsSimulatorOverlay: React.FC<SmsSimulatorDrawerProps> = ({
 
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
               {messages.length === 0 ? (
-                <div className="py-16 text-center text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
-                  <MessageSquare className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30 mb-3" />
-                  <p className="text-sm font-medium text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]">
+                <div className="py-16 text-center text-[var(--p-text-muted)]">
+                  <MessageSquare className="w-10 h-10 mx-auto opacity-30 mb-3" />
+                  <p className="text-sm font-medium text-[var(--p-text)]">
                     هنوز پیامکی در صندوق ثبت نشده است
                   </p>
                   <p className="text-xs mt-1">
@@ -168,12 +168,12 @@ export const SmsSimulatorOverlay: React.FC<SmsSimulatorDrawerProps> = ({
                     key={msg.id}
                     className={`rounded-xl border p-3.5 transition-colors ${
                       msg.read
-                        ? 'border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 bg-white dark:bg-slate-900 aizome:bg-[#222F55]'
-                        : 'border-teal-300 dark:border-teal-700 aizome:border-[#FF5B14]/65 bg-teal-50/40 dark:bg-teal-950/20 aizome:bg-[#273661]'
+                        ? 'border-[var(--p-border)] bg-[var(--p-surface-card)]'
+                        : 'border-[var(--p-primary)]/45 bg-[var(--p-surface-low)]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 aizome:text-[#DCDFE0]">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[var(--p-text-muted)]">
+                      <span className="font-semibold text-[var(--p-text)]">
                         {msg.title}
                       </span>
                       <span className="font-mono-num">
@@ -183,10 +183,10 @@ export const SmsSimulatorOverlay: React.FC<SmsSimulatorDrawerProps> = ({
                         })}
                       </span>
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85">
+                    <p className="mt-2 text-xs leading-relaxed text-[var(--p-text)]/85">
                       {msg.body}
                     </p>
-                    <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                    <div className="mt-2.5 flex items-center justify-between text-[11px] text-[var(--p-text-muted)]">
                       <span className="font-mono-num">
                         شماره: {toPersianDigits(msg.phone)}
                       </span>
@@ -194,7 +194,7 @@ export const SmsSimulatorOverlay: React.FC<SmsSimulatorDrawerProps> = ({
                         <button
                           type="button"
                           onClick={() => handleCopy(msg.id, msg.otpCode!)}
-                          className="text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] font-semibold hover:underline font-mono-num"
+                          className="text-[var(--p-primary-text)] font-semibold hover:underline font-mono-num"
                         >
                           کد تایید: {toPersianDigits(msg.otpCode)}
                         </button>

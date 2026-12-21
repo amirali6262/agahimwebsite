@@ -206,6 +206,160 @@ html.aizome {
   color: #ffffff;
 }
 
+/* ==========================================================================
+   Scoped Customer Portal Palette Tokens
+   Default: Modern FinTech ("fintech") | Alternative: Emerald Trust ("emerald")
+   ========================================================================== */
+[data-portal-palette="fintech"] {
+  --p-bg: #F8F9FF;
+  --p-surface-card: #FFFFFF;
+  --p-surface-low: #EFF4FF;
+  --p-surface-container: #E5EEFF;
+  --p-border: #C3C6D7;
+  --p-text: #0B1C30;
+  --p-text-muted: #434655;
+  --p-primary: #004AC6;
+  --p-primary-text: #004AC6;
+  --p-primary-hover: #003BA0;
+  --p-primary-container: #2563EB;
+  --p-on-primary: #FFFFFF;
+  --p-secondary: #545F73;
+  --p-tertiary: #006058;
+  --p-tertiary-bg: #D1FAE5;
+  --p-tertiary-text: #065F46;
+  --p-sidebar-bg: #111C2D;
+  --p-sidebar-surface: #1E293B;
+  --p-sidebar-border: #334155;
+  --p-sidebar-text: #F8FAFC;
+  --p-sidebar-muted: #94A3B8;
+  --p-warning: #B45309;
+  --p-warning-bg: #FEF3C7;
+  --p-warning-text: #78350F;
+  --p-error: #BF0715;
+  --p-error-bg: #FFDAD6;
+  --p-error-text: #93000B;
+}
+
+[data-portal-palette="emerald"] {
+  --p-bg: #F8F9FF;
+  --p-surface-card: #FFFFFF;
+  --p-surface-low: #ECFDF5;
+  --p-surface-container: #D1FAE5;
+  --p-border: #C3C6D7;
+  --p-text: #0B1C30;
+  --p-text-muted: #434655;
+  --p-primary: #005C55;
+  --p-primary-text: #005C55;
+  --p-primary-hover: #004741;
+  --p-primary-container: #007B71;
+  --p-on-primary: #FFFFFF;
+  --p-secondary: #545F73;
+  --p-tertiary: #006058;
+  --p-tertiary-bg: #D1FAE5;
+  --p-tertiary-text: #065F46;
+  --p-sidebar-bg: #19362A;
+  --p-sidebar-surface: #244838;
+  --p-sidebar-border: #315E4A;
+  --p-sidebar-text: #F8FAFC;
+  --p-sidebar-muted: #A7C4B8;
+  --p-warning: #AC4D01;
+  --p-warning-bg: #FEF3C7;
+  --p-warning-text: #78350F;
+  --p-error: #BF0715;
+  --p-error-bg: #FFDAD6;
+  --p-error-text: #93000B;
+}
+
+html.dark [data-portal-palette="fintech"] {
+  --p-bg: #031427;
+  --p-surface-card: #0B1C30;
+  --p-surface-low: #102034;
+  --p-surface-container: #1B2B3F;
+  --p-border: #2C3E57;
+  --p-text: #D3E4FE;
+  --p-text-muted: #A9B8CF;
+  --p-primary: #2563EB;
+  --p-primary-text: #B4C5FF;
+  --p-primary-hover: #1D4ED8;
+  --p-primary-container: #2563EB;
+  --p-on-primary: #FFFFFF;
+  --p-secondary: #64748B;
+  --p-tertiary: #6BD8CB;
+  --p-tertiary-bg: #0A3631;
+  --p-tertiary-text: #B3FFF3;
+  --p-sidebar-bg: #081220;
+  --p-sidebar-surface: #132238;
+  --p-sidebar-border: #233854;
+  --p-sidebar-text: #F8FAFC;
+  --p-sidebar-muted: #94A3B8;
+  --p-warning: #F59E0B;
+  --p-warning-bg: #3D2A07;
+  --p-warning-text: #FDE68A;
+  --p-error: #FFB4AB;
+  --p-error-bg: #541016;
+  --p-error-text: #FFDAD6;
+}
+
+html.dark [data-portal-palette="emerald"] {
+  --p-bg: #071A15;
+  --p-surface-card: #0E261F;
+  --p-surface-low: #143229;
+  --p-surface-container: #1C4035;
+  --p-border: #2A5648;
+  --p-text: #E2F4EE;
+  --p-text-muted: #A4C9BC;
+  --p-primary: #0F766E;
+  --p-primary-text: #6BD8CB;
+  --p-primary-hover: #0D615B;
+  --p-primary-container: #007B71;
+  --p-on-primary: #FFFFFF;
+  --p-secondary: #64748B;
+  --p-tertiary: #6BD8CB;
+  --p-tertiary-bg: #0A3631;
+  --p-tertiary-text: #B3FFF3;
+  --p-sidebar-bg: #0B1F18;
+  --p-sidebar-surface: #163329;
+  --p-sidebar-border: #244D3F;
+  --p-sidebar-text: #F8FAFC;
+  --p-sidebar-muted: #9BC1B4;
+  --p-warning: #F59E0B;
+  --p-warning-bg: #3D2A07;
+  --p-warning-text: #FDE68A;
+  --p-error: #FFB4AB;
+  --p-error-bg: #541016;
+  --p-error-text: #FFDAD6;
+}
+
+html.aizome [data-portal-palette] {
+  --p-bg: #1C2747;
+  --p-surface-card: #222F55;
+  --p-surface-low: #273661;
+  --p-surface-container: #16203B;
+  --p-border: rgba(220, 223, 224, 0.22);
+  --p-text: #DCDFE0;
+  --p-text-muted: #B4BAC2;
+  --p-primary: #FF5B14;
+  --p-primary-text: #FF874D;
+  --p-primary-hover: #E04D0D;
+  --p-primary-container: #FF5B14;
+  --p-on-primary: #12192E;
+  --p-secondary: #8B95A5;
+  --p-tertiary: #5ED49C;
+  --p-tertiary-bg: #18343A;
+  --p-tertiary-text: #B7F0D3;
+  --p-sidebar-bg: #16203B;
+  --p-sidebar-surface: #222F55;
+  --p-sidebar-border: rgba(220, 223, 224, 0.18);
+  --p-sidebar-text: #DCDFE0;
+  --p-sidebar-muted: #A3AAB3;
+  --p-warning: #FF874D;
+  --p-warning-bg: #362620;
+  --p-warning-text: #FFD0B8;
+  --p-error: #FFB4AB;
+  --p-error-bg: #4C1D24;
+  --p-error-text: #FFDAD6;
+}
+
 @media print {
   body {
     background: #ffffff !important;

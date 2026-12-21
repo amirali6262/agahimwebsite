@@ -37,7 +37,7 @@ export const SpecialistReferralButton: React.FC<SpecialistReferralButtonProps> =
   <button
     type="button"
     onClick={onClick}
-    className={`relative inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-l from-[#FF3EA5] to-[#E62B8F] hover:from-[#F22B96] hover:to-[#CF1F7D] dark:from-[#FF7A1A] dark:to-[#E8690E] dark:hover:from-[#FF8933] dark:hover:to-[#D95E08] aizome:from-[#FF5B14] aizome:to-[#E04D0D] text-[#090A10] aizome:text-[#12192E] font-extrabold shadow-md ring-2 ring-[#FF3EA5]/35 dark:ring-[#FF7A1A]/40 aizome:ring-[#FF5B14]/45 transition-all whitespace-nowrap ${
+    className={`relative inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] font-extrabold shadow-sm ring-1 ring-[var(--p-primary)]/25 transition-all whitespace-nowrap ${
       compact
         ? 'px-2.5 py-1.5 text-[11px] rounded-lg'
         : 'px-3.5 py-2 text-xs min-h-[38px]'
@@ -47,7 +47,7 @@ export const SpecialistReferralButton: React.FC<SpecialistReferralButtonProps> =
     <UserCheck className={compact ? 'w-3.5 h-3.5 shrink-0' : 'w-4 h-4 shrink-0'} />
     <span>ارجاع به متخصص</span>
     {count > 0 && (
-      <span className="px-1.5 py-0.5 rounded-md bg-[#1E3B2F] text-[#FAF4E6] dark:bg-[#090A10] dark:text-[#FF7A1A] aizome:bg-[#1C2747] aizome:text-[#DCDFE0] text-[10px] font-mono-num leading-none">
+      <span className="px-1.5 py-0.5 rounded-md bg-[var(--p-on-primary)]/20 text-[var(--p-on-primary)] text-[10px] font-mono-num leading-none">
         {toPersianDigits(count)}
       </span>
     )}
@@ -149,21 +149,21 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
       role="dialog"
       aria-modal="true"
       aria-label="ارجاع پرونده به متخصص مالیاتی"
-      className="fixed inset-0 z-[80] focus:outline-none bg-slate-950/70 aizome:bg-[#12192E]/85 backdrop-blur-sm overflow-y-auto p-3 sm:p-5"
+      className="fixed inset-0 z-[80] focus:outline-none bg-[var(--p-sidebar-bg)]/75 backdrop-blur-sm overflow-y-auto p-3 sm:p-5"
     >
       <div className="min-h-full flex items-center justify-center">
-        <div className="w-full max-w-2xl my-auto rounded-3xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 shadow-2xl overflow-hidden">
+        <div className="w-full max-w-2xl my-auto rounded-3xl bg-[var(--p-surface-card)] border border-[var(--p-border)] text-[var(--p-text)] shadow-2xl overflow-hidden">
           {/* Header */}
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 flex items-center justify-between gap-3 bg-[#1E3B2F] dark:bg-[#090A10] aizome:bg-[#16203B] text-[#FAF4E6] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+          <div className="px-5 py-4 border-b border-[var(--p-sidebar-border)] flex items-center justify-between gap-3 bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)]">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-[#FF3EA5] dark:bg-[#FF7A1A] aizome:bg-[#FF5B14] flex items-center justify-center shrink-0">
-                <UserCheck className="w-5 h-5 text-[#090A10] aizome:text-[#12192E]" />
+              <div className="w-9 h-9 rounded-xl bg-[var(--p-primary)] text-[var(--p-on-primary)] flex items-center justify-center shrink-0">
+                <UserCheck className="w-5 h-5" />
               </div>
               <div className="min-w-0">
                 <h2 className="text-sm sm:text-base font-extrabold truncate">
                   ارجاع پرونده به متخصص مالیاتی
                 </h2>
-                <p className="text-[11px] opacity-80 truncate">
+                <p className="text-[11px] text-[var(--p-sidebar-muted)] truncate">
                   {formatDocumentTitle(taxCase)} · سال مالی{' '}
                   {toPersianDigits(taxCase.fiscalYear)} · مرحله: {stageLabel}
                 </p>
@@ -172,7 +172,7 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg hover:bg-white/15 transition-colors"
+              className="p-1.5 rounded-lg text-[var(--p-sidebar-muted)] hover:text-[var(--p-sidebar-text)] hover:bg-white/10 transition-colors"
               aria-label="بستن"
             >
               <X className="w-5 h-5" />
@@ -185,41 +185,41 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
                 initial={{opacity: 0, scale: 0.94, y: 10}}
                 animate={{opacity: 1, scale: 1, y: 0}}
                 transition={{duration: 0.35, ease: 'easeOut'}}
-                className="relative overflow-hidden rounded-3xl border border-[#FF3EA5]/35 dark:border-[#FF7A1A]/40 aizome:border-[#FF5B14]/45 bg-gradient-to-b from-white via-[#FAF4E6] to-[#F4EAD5]/90 dark:from-[#162247] dark:via-[#0E1630] dark:to-[#090A10] aizome:from-[#2A3966] aizome:via-[#222F55] aizome:to-[#16203B] px-6 py-8 sm:py-10 text-center space-y-5 shadow-inner"
+                className="relative overflow-hidden rounded-3xl border border-[var(--p-primary)]/30 bg-[var(--p-surface-low)] px-6 py-8 sm:py-10 text-center space-y-5"
               >
                 <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
                   <motion.div
                     initial={{scale: 0.5, opacity: 0}}
                     animate={{scale: 1, opacity: 1}}
                     transition={{delay: 0.08, type: 'spring', stiffness: 260, damping: 18}}
-                    className="w-20 h-20 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 dark:from-[#FF7A1A] dark:to-[#E8690E] aizome:from-[#FF5B14] aizome:to-[#E04D0D] ring-8 ring-emerald-500/15 dark:ring-[#FF7A1A]/20 aizome:ring-[#FF5B14]/25 flex items-center justify-center shadow-lg"
+                    className="w-20 h-20 rounded-full bg-[var(--p-tertiary-bg)] border-2 border-[var(--p-tertiary)]/40 ring-8 ring-[var(--p-tertiary)]/10 flex items-center justify-center shadow-sm"
                   >
-                    <CheckCircle2 className="w-10 h-10 text-white dark:text-[#090A10] aizome:text-[#12192E]" />
+                    <CheckCircle2 className="w-10 h-10 text-[var(--p-tertiary-text)]" />
                   </motion.div>
-                  <Sparkles className="w-5 h-5 text-[#FF3EA5] dark:text-[#FF7A1A] aizome:text-[#FF7A40] absolute -top-1 -right-1" />
-                  <Sparkles className="w-4 h-4 text-emerald-500 dark:text-[#90AEFF] aizome:text-[#DCDFE0] absolute bottom-0 -left-2" />
+                  <Sparkles className="w-5 h-5 text-[var(--p-primary-text)] absolute -top-1 -right-1" />
+                  <Sparkles className="w-4 h-4 text-[var(--p-tertiary-text)] absolute bottom-0 -left-2" />
                 </div>
 
                 <div className="space-y-2 max-w-md mx-auto">
-                  <h3 className="text-lg sm:text-xl font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] leading-snug">
+                  <h3 className="text-lg sm:text-xl font-extrabold text-[var(--p-text)] leading-snug">
                     ممنون از اعتماد شما به آگاهیم
                   </h3>
-                  <p className="text-sm sm:text-base font-semibold text-[#1E3B2F]/85 dark:text-[#FF7A1A] aizome:text-[#FF7A40] leading-relaxed">
+                  <p className="text-sm sm:text-base font-semibold text-[var(--p-primary-text)] leading-relaxed">
                     بزودی متخصصین ما با شما تماس میگیرند
                   </p>
                 </div>
 
-                <div className="max-w-md mx-auto rounded-2xl bg-white/85 dark:bg-[#090A10]/70 aizome:bg-[#151E3A]/85 border border-slate-200/80 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/15 px-4 py-3 text-xs text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5">
-                  <span className="font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                <div className="max-w-md mx-auto rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-4 py-3 text-xs text-[var(--p-text-muted)] flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5">
+                  <span className="font-bold text-[var(--p-primary-text)]">
                     درخواست: {submittedRecord.requestType}
                   </span>
                   <span aria-hidden="true" className="opacity-35">·</span>
                   <span>
-                    مسئول: <strong>{submittedRecord.contactName}</strong>
+                    مسئول: <strong className="text-[var(--p-text)]">{submittedRecord.contactName}</strong>
                   </span>
                   <span aria-hidden="true" className="opacity-35">·</span>
-                  <span className="inline-flex items-center gap-1 font-mono-num" dir="ltr">
-                    <PhoneCall className="w-3.5 h-3.5 text-emerald-600 dark:text-[#FF7A1A] aizome:text-[#FF5B14]" />
+                  <span className="inline-flex items-center gap-1 font-mono-num text-[var(--p-text)]" dir="ltr">
+                    <PhoneCall className="w-3.5 h-3.5 text-[var(--p-tertiary-text)]" />
                     {toPersianDigits(submittedRecord.contactPhone)}
                   </span>
                 </div>
@@ -228,14 +228,14 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
                   <button
                     type="button"
                     onClick={onClose}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1E3B2F] hover:bg-[#162C23] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] text-[#FAF4E6] px-6 py-2.5 text-xs sm:text-sm font-extrabold shadow-md transition-colors"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-6 py-2.5 text-xs sm:text-sm font-extrabold shadow-sm transition-colors"
                   >
                     <span>بازگشت به پرونده</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setSubmittedRecord(null)}
-                    className="inline-flex items-center justify-center rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white/80 dark:bg-[#090A10]/60 aizome:bg-[#16203B] px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-4 py-2.5 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] transition-colors"
                   >
                     ثبت درخواست جدید / مشاهده سوابق
                   </button>
@@ -245,14 +245,14 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
             <>
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
-                <div className="rounded-xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300">
+                <div className="rounded-xl bg-[var(--p-error-bg)] border border-[var(--p-error)]/35 px-3.5 py-2.5 text-xs font-medium text-[var(--p-error-text)]">
                   {error}
                 </div>
               )}
 
               {/* Ordered Request Types: 1- لایحه نویسی 2- حضور در هیات 3- واگذاری کل پرونده */}
               <div className="space-y-2">
-                <label className="block text-xs font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                <label className="block text-xs font-bold text-[var(--p-text)]">
                   نوع درخواست ارجاع به متخصص را انتخاب کنید *
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -266,16 +266,16 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
                         onClick={() => setRequestType(type)}
                         className={`text-right rounded-2xl border p-3.5 transition-all flex flex-col gap-2 ${
                           active
-                            ? 'border-[#FF3EA5] bg-[#FF3EA5]/12 ring-2 ring-[#FF3EA5]/30 dark:border-[#FF7A1A] dark:bg-[#FF7A1A]/15 dark:ring-[#FF7A1A]/35 aizome:border-[#FF5B14] aizome:bg-[#FF5B14]/15 aizome:ring-[#FF5B14]/35'
-                            : 'border-slate-200 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 bg-white/75 dark:bg-[#090A10]/65 aizome:bg-[#151E3A] hover:border-slate-400'
+                            ? 'border-[var(--p-primary)] bg-[var(--p-surface-container)] ring-2 ring-[var(--p-primary)]/25'
+                            : 'border-[var(--p-border)] bg-[var(--p-surface-low)] hover:border-[var(--p-primary)]/60 hover:bg-[var(--p-surface-container)]/60'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span
                             className={`w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center ${
                               active
-                                ? 'bg-[#FF3EA5] text-[#090A10] dark:bg-[#FF7A1A] aizome:bg-[#FF5B14] aizome:text-[#12192E]'
-                                : 'bg-[#EDE0C6] text-[#1E3B2F] dark:bg-[#111B3D] dark:text-[#90AEFF] aizome:bg-[#273661] aizome:text-[#DCDFE0]'
+                                ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                                : 'bg-[var(--p-surface-card)] border border-[var(--p-border)] text-[var(--p-text)]'
                             }`}
                           >
                             {meta.numberLabel}
@@ -283,18 +283,18 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
                           <span
                             className={
                               active
-                                ? 'text-[#C21872] dark:text-[#FF9D52] aizome:text-[#FF7A40]'
-                                : 'text-slate-400 dark:text-slate-500 aizome:text-[#DCDFE0]/55'
+                                ? 'text-[var(--p-primary-text)]'
+                                : 'text-[var(--p-text-muted)]'
                             }
                           >
                             {meta.icon}
                           </span>
                         </div>
                         <div>
-                          <p className="text-xs sm:text-sm font-extrabold text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                          <p className={`text-xs sm:text-sm font-extrabold ${active ? 'text-[var(--p-primary-text)]' : 'text-[var(--p-text)]'}`}>
                             {type}
                           </p>
-                          <p className="mt-1 text-[10px] leading-relaxed text-slate-600 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                          <p className="mt-1 text-[10px] leading-relaxed text-[var(--p-text-muted)]">
                             {meta.subtitle}
                           </p>
                         </div>
@@ -307,7 +307,7 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
               {/* Contact Person & Phone */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90 mb-1.5">
+                  <label className="block text-xs font-semibold text-[var(--p-text)] mb-1.5">
                     نام و نام خانوادگی مسئول *
                   </label>
                   <input
@@ -315,11 +315,11 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
                     placeholder="مثلاً: علی محمدی"
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none focus:ring-2 focus:ring-[#FF3EA5] dark:focus:ring-[#FF7A1A]"
+                    className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-xs sm:text-sm text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90 mb-1.5">
+                  <label className="block text-xs font-semibold text-[var(--p-text)] mb-1.5">
                     شماره تماس مسئول *
                   </label>
                   <input
@@ -328,14 +328,14 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
                     value={contactPhone}
                     onChange={(e) => setContactPhone(e.target.value)}
                     placeholder="09123456789"
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-[#FF3EA5] dark:focus:ring-[#FF7A1A]"
+                    className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-xs sm:text-sm text-[var(--p-text)] font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                   />
                 </div>
               </div>
 
               {/* Optional Notes */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90 mb-1.5">
+                <label className="block text-xs font-semibold text-[var(--p-text)] mb-1.5">
                   توضیحات تکمیلی (اختیاری)
                 </label>
                 <textarea
@@ -343,7 +343,7 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="جزئیات مهم، مهلت جلسه، نکات کلیدی دفاع یا زمان مناسب تماس را بنویسید..."
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none focus:ring-2 focus:ring-[#FF3EA5] dark:focus:ring-[#FF7A1A]"
+                  className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-xs sm:text-sm text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                 />
               </div>
 
@@ -351,13 +351,13 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-[#EDE0C6] dark:hover:bg-[#111B3D]"
+                  className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-4 py-2.5 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] transition-colors"
                 >
                   بستن
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-l from-[#FF3EA5] to-[#E62B8F] hover:from-[#F22B96] hover:to-[#CF1F7D] dark:from-[#FF7A1A] dark:to-[#E8690E] aizome:from-[#FF5B14] aizome:to-[#E04D0D] text-[#090A10] aizome:text-[#12192E] px-5 py-2.5 text-xs sm:text-sm font-extrabold shadow-md"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-5 py-2.5 text-xs sm:text-sm font-extrabold shadow-sm transition-colors"
                 >
                   <Send className="w-4 h-4" />
                   <span>ثبت درخواست ارجاع به متخصص</span>
@@ -367,8 +367,8 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
 
             {/* Previous Referrals on this Case */}
             {existingReferrals.length > 0 && (
-              <div className="pt-4 border-t border-slate-200 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15 space-y-2">
-                <h3 className="text-xs font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+              <div className="pt-4 border-t border-[var(--p-border)] space-y-2">
+                <h3 className="text-xs font-bold text-[var(--p-text)]">
                   درخواست‌های ارجاع قبلی این پرونده (
                   {toPersianDigits(existingReferrals.length)})
                 </h3>
@@ -376,23 +376,23 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
                   {[...existingReferrals].reverse().map((ref) => (
                     <div
                       key={ref.id}
-                      className="rounded-xl bg-white/80 dark:bg-[#090A10]/70 aizome:bg-[#151E3A] border border-slate-200 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15 px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs"
+                      className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs"
                     >
                       <div className="space-y-0.5 min-w-0">
-                        <p className="font-extrabold text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                        <p className="font-extrabold text-[var(--p-text)]">
                           {ref.requestType}{' '}
-                          <span className="font-normal text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                          <span className="font-normal text-[11px] text-[var(--p-text-muted)]">
                             · در مرحله: {ref.stageLabel}
                           </span>
                         </p>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                        <p className="text-[11px] text-[var(--p-text-muted)]">
                           مسئول: {ref.contactName} ·{' '}
                           <span className="font-mono-num" dir="ltr">
                             {toPersianDigits(ref.contactPhone)}
                           </span>
                         </p>
                         {ref.notes && (
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                          <p className="text-[11px] text-[var(--p-text-muted)]">
                             {ref.notes}
                           </p>
                         )}
@@ -401,7 +401,7 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
                         <button
                           type="button"
                           onClick={() => onDeleteReferral(taxCase.id, ref.id)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/35 shrink-0"
+                          className="p-1.5 rounded-lg text-[var(--p-text-muted)] hover:text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)] shrink-0 transition-colors"
                           title="حذف درخواست"
                           aria-label="حذف درخواست ارجاع"
                         >

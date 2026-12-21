@@ -3,8 +3,12 @@ import {
   ArrowRight,
   Building2,
   KeyRound,
+  Landmark,
+  Lock,
   MessageSquare,
   Phone,
+  Send,
+  ShieldCheck,
   UserCheck,
 } from 'lucide-react';
 import {Business, CustomerProfile, EntityType} from '../../types/tax';
@@ -12,6 +16,8 @@ import {toEnglishDigits, toPersianDigits} from '../../utils/jalali';
 
 interface PortalAuthProps {
   customers: CustomerProfile[];
+  portalPalette?: 'fintech' | 'emerald';
+  onChangePortalPalette?: (palette: 'fintech' | 'emerald') => void;
   onBackToWebsite: () => void;
   onSendOtpSms: (phone: string, otpCode: string, contextTitle: string) => void;
   onCompleteRegister: (payload: {
@@ -25,6 +31,8 @@ interface PortalAuthProps {
 
 export const PortalAuth: React.FC<PortalAuthProps> = ({
   customers,
+  portalPalette = 'fintech',
+  onChangePortalPalette,
   onBackToWebsite,
   onSendOtpSms,
   onCompleteRegister,
@@ -185,37 +193,95 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
     });
   };
 
-  return (
-    <div className="min-h-screen bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-xl w-full mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={onBackToWebsite}
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[#1E3B2F]/80 dark:text-[#F6F4EE]/80 aizome:text-[#DCDFE0]/80 hover:text-[#1E3B2F] dark:hover:text-white aizome:hover:text-[#DCDFE0] transition-colors min-h-[40px]"
-          >
-            <ArrowRight className="w-4 h-4" />
-            <span>بازگشت به وب‌سایت عمومی</span>
-          </button>
-          <span className="inline-flex items-center rounded-xl bg-[#1E3B2F] dark:bg-[#0E1630] aizome:bg-[#16203B] px-2.5 py-1 border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25">
-            <img
-              src="/assets/aistudio/download_4bf2ed15.png"
-              alt="آگاهیم"
-              className="h-7 w-auto object-contain"
-            />
-          </span>
-        </div>
+  const inputClass =
+    'w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-sm text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)] transition-colors';
 
-        <div className="rounded-3xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-6 sm:p-8 shadow-sm">
-          <div className="pb-6 border-b border-slate-200/80 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/20">
-            <h1 className="text-xl sm:text-2xl font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+  return (
+    <div className="min-h-screen bg-[var(--p-bg)] text-[var(--p-text)] flex flex-col">
+      {/* Minimal Auth Header */}
+      <header className="sticky top-0 z-30 bg-[var(--p-surface-card)] border-b border-[var(--p-border)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="inline-flex items-center gap-2 rounded-xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] px-3 py-1.5 shrink-0">
+              <Landmark className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="text-sm font-extrabold">آگاهیم</span>
+            </span>
+            <span
+              aria-hidden="true"
+              className="hidden sm:inline text-[var(--p-border)] font-light"
+            >
+              /
+            </span>
+            <span className="hidden sm:inline-flex items-center rounded-lg bg-[var(--p-surface-low)] border border-[var(--p-border)]/60 px-2.5 py-1 text-[11px] font-bold text-[var(--p-text-muted)] whitespace-nowrap">
+              پرتال مشتریان
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {onChangePortalPalette && (
+              <div
+                role="group"
+                aria-label="انتخاب پالت رنگی پرتال"
+                className="hidden sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)]"
+              >
+                <button
+                  type="button"
+                  onClick={() => onChangePortalPalette('fintech')}
+                  aria-pressed={portalPalette === 'fintech'}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap ${
+                    portalPalette === 'fintech'
+                      ? 'bg-[var(--p-surface-card)] text-[var(--p-primary-text)] shadow-xs'
+                      : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
+                  }`}
+                >
+                  فین‌تک مدرن
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangePortalPalette('emerald')}
+                  aria-pressed={portalPalette === 'emerald'}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap ${
+                    portalPalette === 'emerald'
+                      ? 'bg-[var(--p-surface-card)] text-[var(--p-primary-text)] shadow-xs'
+                      : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
+                  }`}
+                >
+                  اعتماد مالی
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={onBackToWebsite}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] hover:bg-[var(--p-surface-low)] px-3 py-2 text-xs font-bold text-[var(--p-text)] transition-colors min-h-[40px] whitespace-nowrap"
+            >
+              <ArrowRight className="w-4 h-4" />
+              <span>بازگشت به وب‌سایت</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Centered Auth Card */}
+      <main className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-8 sm:py-12">
+        <div
+          className={`w-full ${
+            mode === 'register' && step === 'form' ? 'max-w-xl' : 'max-w-md'
+          } rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 sm:p-8 shadow-sm transition-all`}
+        >
+          <div className="pb-5 border-b border-[var(--p-border)]/70">
+            <div className="w-12 h-12 rounded-xl bg-[var(--p-surface-container)] text-[var(--p-primary-text)] flex items-center justify-center mb-4">
+              <ShieldCheck className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <h1 className="text-[22px] font-extrabold tracking-tight text-[var(--p-text)]">
               {step === 'otp'
                 ? 'تایید کد پیامکی'
                 : mode === 'register'
                   ? 'ایجاد پروفایل و ثبت اولین کسب‌وکار'
                   : 'ورود به پرتال مشتریان'}
             </h1>
-            <p className="mt-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/75">
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--p-text-muted)]">
               {step === 'otp'
                 ? `کد ۵ رقمی به شماره ${toPersianDigits(phone)} شبیه‌سازی و ارسال شد.`
                 : 'پس از ورود می‌توانید به تعداد نامحدود کسب‌وکار تعریف و پرونده‌های مالیاتی را مدیریت کنید.'}
@@ -223,17 +289,17 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
           </div>
 
           {step === 'form' && (
-            <div className="mt-5 grid grid-cols-2 gap-1 p-1 bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#151E3A] border border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 rounded-xl">
+            <div className="mt-5 grid grid-cols-2 gap-1 p-1 bg-[var(--p-surface-low)] border border-[var(--p-border)] rounded-xl">
               <button
                 type="button"
                 onClick={() => {
                   setMode('register');
                   setError('');
                 }}
-                className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                className={`py-2.5 px-3 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
                   mode === 'register'
-                    ? 'bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] shadow-sm'
-                    : 'text-[#1E3B2F]/75 dark:text-[#F6F4EE]/75 aizome:text-[#DCDFE0]/75 hover:text-[#1E3B2F] dark:hover:text-white aizome:hover:text-[#DCDFE0]'
+                    ? 'bg-[var(--p-surface-card)] text-[var(--p-primary-text)] shadow-sm'
+                    : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
                 }`}
               >
                 ثبت‌نام مشتری جدید
@@ -244,10 +310,10 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                   setMode('login');
                   setError('');
                 }}
-                className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                className={`py-2.5 px-3 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
                   mode === 'login'
-                    ? 'bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] shadow-sm'
-                    : 'text-[#1E3B2F]/75 dark:text-[#F6F4EE]/75 aizome:text-[#DCDFE0]/75 hover:text-[#1E3B2F] dark:hover:text-white aizome:hover:text-[#DCDFE0]'
+                    ? 'bg-[var(--p-surface-card)] text-[var(--p-primary-text)] shadow-sm'
+                    : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
                 }`}
               >
                 ورود با شماره موبایل
@@ -256,21 +322,24 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
           )}
 
           {error && (
-            <div className="mt-5 rounded-xl bg-rose-50 dark:bg-rose-950/40 aizome:bg-rose-950/40 border border-rose-200 dark:border-rose-900 aizome:border-rose-700/60 px-4 py-3 text-xs font-medium text-rose-700 dark:text-rose-300 aizome:text-rose-200 leading-relaxed">
+            <div
+              role="alert"
+              className="mt-5 rounded-xl bg-[var(--p-error-bg)] border border-[var(--p-error)]/30 px-4 py-3 text-xs font-semibold text-[var(--p-error-text)] leading-relaxed"
+            >
               {error}
             </div>
           )}
 
           {step === 'form' ? (
-            <form onSubmit={handleSendOtp} className="mt-6 space-y-5" noValidate>
+            <form onSubmit={handleSendOtp} className="mt-5 space-y-4" noValidate>
               {mode === 'register' && (
                 <>
                   {/* Entity Type Switch */}
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90 mb-2">
+                    <label className="block text-xs font-bold text-[var(--p-text)] mb-2">
                       نوع شخصیت کسب‌وکار *
                     </label>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {(['حقوقی', 'حقیقی'] as EntityType[]).map((type) => {
                         const active = entityType === type;
                         return (
@@ -278,10 +347,10 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                             key={type}
                             type="button"
                             onClick={() => setEntityType(type)}
-                            className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors min-h-[46px] ${
+                            className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs sm:text-sm font-bold transition-colors min-h-[44px] ${
                               active
-                                ? 'border-[#1E3B2F] dark:border-[#2F6BFF] aizome:border-[#DCDFE0] bg-[#1E3B2F] dark:bg-[#2F6BFF] aizome:bg-[#DCDFE0] text-[#F4EAD5] dark:text-white aizome:text-[#1C2747]'
-                                : 'border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/25 bg-[#F4EAD5]/60 dark:bg-[#090A10] aizome:bg-[#151E3A] text-slate-600 dark:text-slate-400 aizome:text-[#DCDFE0]/75 hover:border-slate-300 aizome:hover:border-[#DCDFE0]/45'
+                                ? 'border-[var(--p-primary)] bg-[var(--p-primary)] text-[var(--p-on-primary)] shadow-xs'
+                                : 'border-[var(--p-border)] bg-[var(--p-surface-low)] text-[var(--p-text-muted)] hover:border-[var(--p-primary)]/60 hover:text-[var(--p-text)]'
                             }`}
                           >
                             {type === 'حقوقی' ? (
@@ -300,9 +369,9 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90 mb-1.5">
+                      <label className="block text-xs font-bold text-[var(--p-text)] mb-1.5">
                         {entityType === 'حقوقی'
                           ? 'نام شرکت / موسسه *'
                           : 'نام کسب‌وکار / فروشگاه *'}
@@ -316,12 +385,12 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                             ? 'مثلاً: شرکت توسعه فناوری البرز'
                             : 'مثلاً: بازرگانی محمدی'
                         }
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                        className={inputClass}
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90 mb-1.5">
+                      <label className="block text-xs font-bold text-[var(--p-text)] mb-1.5">
                         {entityType === 'حقوقی'
                           ? 'شناسه ملی (۱۱ رقم) *'
                           : 'کد ملی (۱۰ رقم) *'}
@@ -334,14 +403,14 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                         placeholder={
                           entityType === 'حقوقی' ? '14001234567' : '0012345678'
                         }
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                        className={`${inputClass} font-mono-num text-left`}
                       />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90 mb-1.5">
+                      <label className="block text-xs font-bold text-[var(--p-text)] mb-1.5">
                         کد اقتصادی (اختیاری)
                       </label>
                       <input
@@ -350,11 +419,11 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                         value={economicCode}
                         onChange={(e) => setEconomicCode(e.target.value)}
                         placeholder="411123456789"
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                        className={`${inputClass} font-mono-num text-left`}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90 mb-1.5">
+                      <label className="block text-xs font-bold text-[var(--p-text)] mb-1.5">
                         شهر محل فعالیت
                       </label>
                       <input
@@ -362,13 +431,13 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                         value={city}
                         onChange={(e) => setCity(e.target.value)}
                         placeholder="تهران"
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                        className={inputClass}
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90 mb-1.5">
+                    <label className="block text-xs font-bold text-[var(--p-text)] mb-1.5">
                       نام و نام خانوادگی مدیر / مودی *
                     </label>
                     <input
@@ -376,49 +445,57 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="نام کامل شما برای نمایش در پروفایل"
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                      className={inputClass}
                     />
                   </div>
                 </>
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90 mb-1.5">
+                <label className="block text-xs font-bold text-[var(--p-text)] mb-1.5">
                   شماره موبایل جهت ارسال کد تایید پیامکی *
                 </label>
                 <div className="relative">
-                  <Phone className="w-4 h-4 text-[#1E3B2F] dark:text-[#2F6BFF] aizome:text-[#DCDFE0]/75 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Phone className="w-4 h-4 text-[var(--p-primary-text)] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="tel"
                     dir="ltr"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="09123456789"
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] pl-4 pr-10 py-2.5 text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                    className={`${inputClass} pl-4 pr-10 font-mono-num text-left`}
                   />
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] py-3 text-sm font-bold transition-colors min-h-[48px] shadow-sm"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] py-3 text-sm font-bold transition-colors min-h-[44px] shadow-xs"
               >
-                <MessageSquare className="w-4 h-4" />
+                <Send className="w-4 h-4" />
                 <span>ارسال کد تایید پیامکی</span>
               </button>
             </form>
           ) : (
-            <form onSubmit={handleVerifyOtp} className="mt-6 space-y-5">
-              <div className="rounded-xl bg-[#EDE0C6] dark:bg-[#111B3D] aizome:bg-[#16203B] border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 p-4 text-xs text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] font-medium leading-relaxed">
-                پیامک شبیه‌سازی‌شده در بالای صفحه نمایش داده شد. می‌توانید کد ۵ رقمی را از اعلان بالا با یک کلیک درج کنید یا مستقیماً تایپ نمایید.
+            <form onSubmit={handleVerifyOtp} className="mt-5 space-y-5">
+              <div className="flex items-start gap-2.5 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] p-3.5 text-xs text-[var(--p-text)] font-medium leading-relaxed">
+                <MessageSquare
+                  className="w-4 h-4 text-[var(--p-primary-text)] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <span>
+                  پیامک شبیه‌سازی‌شده در بالای صفحه نمایش داده شد. می‌توانید کد ۵
+                  رقمی را از اعلان بالا با یک کلیک درج کنید یا مستقیماً تایپ
+                  نمایید.
+                </span>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90 mb-1.5">
+                <label className="block text-xs font-bold text-[var(--p-text)] mb-1.5">
                   کد تایید ۵ رقمی
                 </label>
                 <div className="relative">
-                  <KeyRound className="w-4 h-4 text-[#1E3B2F] dark:text-[#2F6BFF] aizome:text-[#DCDFE0]/75 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <KeyRound className="w-4 h-4 text-[var(--p-primary-text)] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     dir="ltr"
@@ -426,7 +503,7 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                     value={otpInput}
                     onChange={(e) => setOtpInput(e.target.value)}
                     placeholder="•••••"
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] pl-4 pr-10 py-3 text-lg tracking-[0.4em] text-center text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                    className={`${inputClass} pl-4 pr-10 py-3 text-lg tracking-[0.4em] text-center font-mono-num`}
                   />
                 </div>
               </div>
@@ -438,7 +515,7 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                     setStep('form');
                     setError('');
                   }}
-                  className="text-slate-600 dark:text-slate-400 aizome:text-[#DCDFE0]/75 hover:underline"
+                  className="text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:underline font-medium"
                 >
                   ویرایش اطلاعات و شماره تماس
                 </button>
@@ -446,10 +523,10 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                   type="button"
                   disabled={countdown > 0}
                   onClick={handleResend}
-                  className={`font-medium ${
+                  className={`font-bold ${
                     countdown > 0
-                      ? 'text-slate-400 aizome:text-[#DCDFE0]/45 cursor-not-allowed'
-                      : 'text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] hover:underline'
+                      ? 'text-[var(--p-text-muted)]/60 cursor-not-allowed'
+                      : 'text-[var(--p-primary-text)] hover:underline'
                   }`}
                 >
                   {countdown > 0
@@ -460,14 +537,24 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] py-3 text-sm font-bold transition-colors min-h-[48px] shadow-sm"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] py-3 text-sm font-bold transition-colors min-h-[44px] shadow-xs"
               >
-                تایید کد و ورود به پرتال
+                <ShieldCheck className="w-4 h-4" />
+                <span>تایید کد و ورود به پرتال</span>
               </button>
             </form>
           )}
+
+          {/* Security Footer */}
+          <div className="mt-6 pt-4 border-t border-[var(--p-border)]/70 flex items-center justify-center gap-2 text-[11px] text-[var(--p-text-muted)]">
+            <Lock
+              className="w-3.5 h-3.5 text-[var(--p-tertiary)] shrink-0"
+              aria-hidden="true"
+            />
+            <span>اطلاعات پرونده‌ها به‌صورت امن ذخیره می‌شود</span>
+          </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 };

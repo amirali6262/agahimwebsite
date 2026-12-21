@@ -542,20 +542,20 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="مدیریت پرداخت‌های جزئی و اقساط پرونده"
-      className="fixed inset-0 z-[60] bg-slate-950/70 focus:outline-none aizome:bg-[#12192E]/85 backdrop-blur-sm p-2 sm:p-3 flex flex-col"
+      className="fixed inset-0 z-[60] bg-[var(--p-sidebar-bg)]/75 focus:outline-none backdrop-blur-sm p-2 sm:p-3 flex flex-col"
     >
-      <div className="w-full h-full rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 shadow-2xl overflow-hidden flex flex-col">
+      <div className="w-full h-full rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] text-[var(--p-text)] shadow-2xl overflow-hidden flex flex-col">
         {/* Compact Full-Width Header */}
-        <div className="shrink-0 px-4 sm:px-5 py-2.5 border-b border-slate-200 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 flex items-center justify-between gap-3">
+        <div className="shrink-0 px-4 sm:px-5 py-2.5 border-b border-[var(--p-border)] bg-[var(--p-surface-low)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-[#1E3B2F] dark:bg-[#2F6BFF] aizome:bg-[#FF5B14] flex items-center justify-center shrink-0">
-              <Wallet className="w-4 h-4 text-[#F4EAD5] dark:text-white aizome:text-[#12192E]" />
+            <div className="w-8 h-8 rounded-xl bg-[var(--p-tertiary-bg)] border border-[var(--p-tertiary)]/30 flex items-center justify-center shrink-0">
+              <Wallet className="w-4 h-4 text-[var(--p-tertiary-text)]" />
             </div>
             <div className="min-w-0 flex flex-wrap items-baseline gap-x-2.5">
-              <h2 className="text-sm sm:text-base font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] truncate">
+              <h2 className="text-sm sm:text-base font-extrabold text-[var(--p-text)] truncate">
                 پرداخت‌های جزئی و اقساط پرونده
               </h2>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 truncate font-mono-num">
+              <span className="text-[11px] text-[var(--p-text-muted)] truncate font-mono-num">
                 {formatDocumentTitle(taxCase)} · سال مالی{' '}
                 {toPersianDigits(taxCase.fiscalYear)}
                 {taxCase.documentNumber
@@ -567,14 +567,14 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
 
           <div className="flex items-center gap-2 shrink-0">
             {isPerformanceTax && (
-              <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#151E3A] border border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20">
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--p-surface-card)] border border-[var(--p-border)]">
                 <button
                   type="button"
                   onClick={() => setView('payments')}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap ${
                     view === 'payments'
-                      ? 'bg-[#1E3B2F] text-[#FAF4E6] dark:bg-[#2F6BFF] dark:text-white aizome:bg-[#FF5B14] aizome:text-[#12192E]'
-                      : 'text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/75'
+                      ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                      : 'text-[var(--p-text-muted)] hover:bg-[var(--p-surface-container)] hover:text-[var(--p-text)]'
                   }`}
                 >
                   <Wallet className="w-3.5 h-3.5 shrink-0" />
@@ -585,8 +585,8 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                   onClick={() => setView('penalties')}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap ${
                     view === 'penalties'
-                      ? 'bg-[#FF3EA5] text-[#090A10] dark:bg-[#FF7A1A] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:text-[#12192E]'
-                      : 'text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/75'
+                      ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                      : 'text-[var(--p-text-muted)] hover:bg-[var(--p-surface-container)] hover:text-[var(--p-text)]'
                   }`}
                 >
                   <Calculator className="w-3.5 h-3.5 shrink-0" />
@@ -598,7 +598,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#16203B] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-[#EDE0C6] dark:hover:bg-[#111B3D] aizome:hover:bg-[#273661]"
+              className="inline-flex items-center gap-1 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] transition-colors"
               aria-label="بستن"
             >
               <X className="w-4 h-4" />
@@ -608,89 +608,89 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
         </div>
 
         {/* Compact KPI Summary Strip + Slim Progress Bar */}
-        <div className="shrink-0 px-4 sm:px-5 py-2.5 border-b border-slate-200/70 dark:border-[#2F6BFF]/20 aizome:border-[#DCDFE0]/15 bg-[#F4EAD5]/55 dark:bg-[#090A10]/60 aizome:bg-[#151E3A]/65 space-y-2">
+        <div className="shrink-0 px-4 sm:px-5 py-2.5 border-b border-[var(--p-border)] bg-[var(--p-surface-low)]/75 space-y-2">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-            <div className="rounded-xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200/80 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/15 px-3 py-2 flex flex-col gap-1">
+            <div className="rounded-xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-3 py-2 flex flex-col gap-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                <span className="text-[11px] text-[var(--p-text-muted)]">
                   بدهی مؤثر
                 </span>
-                <span className="text-xs sm:text-sm font-extrabold text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0] tabular-nums">
+                <span className="text-xs sm:text-sm font-extrabold text-[var(--p-text)] tabular-nums">
                   {formatRials(effectiveDebtRials)}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+              <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--p-text-muted)] font-mono-num">
                 <span>اصل مالیات</span>
-                <span className="font-bold tabular-nums">
+                <span className="font-bold tabular-nums text-[var(--p-text)]">
                   {formatRials(taxCase.assessedTaxRials ?? 0)}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+              <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--p-text-muted)] font-mono-num">
                 <span>اصل بدهی مالیاتی</span>
-                <span className="font-bold tabular-nums">
+                <span className="font-bold tabular-nums text-[var(--p-text)]">
                   {formatRials(Math.max(0, (taxCase.assessedTaxRials ?? 0) - (taxCase.article105IncentiveRials ?? 0) - (taxCase.paidTaxRials ?? 0) - summary.totalPaidRials))}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+              <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--p-text-muted)] font-mono-num">
                 <span>جمع کل جرایم</span>
-                <span className="font-bold tabular-nums">
+                <span className="font-bold tabular-nums text-[var(--p-text)]">
                   {formatRials((taxCase.taxPenaltiesRials ?? 0) > 0 ? (taxCase.taxPenaltiesRials ?? 0) : sumPenaltyBreakdown(taxCase.penaltyBreakdown))}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+              <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--p-text-muted)] font-mono-num">
                 <span>جمع کل بدهی اصل و جرایم</span>
-                <span className="font-bold tabular-nums">
+                <span className="font-bold tabular-nums text-[var(--p-text)]">
                   {formatRials(Math.max(0, (taxCase.assessedTaxRials ?? 0) - (taxCase.article105IncentiveRials ?? 0) - (taxCase.paidTaxRials ?? 0) - summary.totalPaidRials) + ((taxCase.taxPenaltiesRials ?? 0) > 0 ? (taxCase.taxPenaltiesRials ?? 0) : sumPenaltyBreakdown(taxCase.penaltyBreakdown)))}
                 </span>
               </div>
             </div>
-            <div className="rounded-xl bg-emerald-50/90 dark:bg-emerald-950/35 aizome:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/60 aizome:border-emerald-500/35 px-3 py-2 flex items-center justify-between gap-2">
-              <span className="text-[11px] text-emerald-700 dark:text-emerald-300">
+            <div className="rounded-xl bg-[var(--p-tertiary-bg)] border border-[var(--p-tertiary)]/35 px-3 py-2 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-[var(--p-tertiary-text)]">
                 پرداخت‌شده ({toPersianDigits(summary.paidCount)})
               </span>
-              <span className="text-xs sm:text-sm font-extrabold text-emerald-800 dark:text-emerald-200 tabular-nums">
+              <span className="text-xs sm:text-sm font-extrabold text-[var(--p-tertiary-text)] tabular-nums">
                 {formatRials(summary.totalPaidRials)}
               </span>
             </div>
-            <div className="rounded-xl bg-rose-50/85 dark:bg-rose-950/30 aizome:bg-rose-950/35 border border-rose-200 dark:border-rose-800/60 aizome:border-rose-500/35 px-3 py-2 flex flex-col gap-1">
+            <div className="rounded-xl bg-[var(--p-error-bg)] border border-[var(--p-error)]/35 px-3 py-2 flex flex-col gap-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] text-rose-700 dark:text-rose-300">
+                <span className="text-[11px] font-medium text-[var(--p-error-text)]">
                   ماندهٔ واقعی
                 </span>
-                <span className="text-xs sm:text-sm font-extrabold text-rose-800 dark:text-rose-200 tabular-nums">
+                <span className="text-xs sm:text-sm font-extrabold text-[var(--p-error-text)] tabular-nums">
                   {formatRials(summary.remainingDebtRials)}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2 text-[10px] text-rose-700/70 dark:text-rose-300/70 aizome:text-rose-200/70 font-mono-num">
+              <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--p-error-text)]/80 font-mono-num">
                 <span>اصل مالیات</span>
                 <span className="font-bold tabular-nums">
                   {formatRials(taxCase.assessedTaxRials ?? 0)}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2 text-[10px] text-rose-700/70 dark:text-rose-300/70 aizome:text-rose-200/70 font-mono-num">
+              <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--p-error-text)]/80 font-mono-num">
                 <span>اصل بدهی مالیاتی</span>
                 <span className="font-bold tabular-nums">
                   {formatRials(Math.max(0, (taxCase.assessedTaxRials ?? 0) - (taxCase.article105IncentiveRials ?? 0) - (taxCase.paidTaxRials ?? 0) - summary.totalPaidRials))}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2 text-[10px] text-rose-700/70 dark:text-rose-300/70 aizome:text-rose-200/70 font-mono-num">
+              <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--p-error-text)]/80 font-mono-num">
                 <span>جمع کل جرایم</span>
                 <span className="font-bold tabular-nums">
                   {formatRials((taxCase.taxPenaltiesRials ?? 0) > 0 ? (taxCase.taxPenaltiesRials ?? 0) : sumPenaltyBreakdown(taxCase.penaltyBreakdown))}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2 text-[10px] text-rose-700/70 dark:text-rose-300/70 aizome:text-rose-200/70 font-mono-num">
+              <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--p-error-text)]/80 font-mono-num">
                 <span>جمع کل بدهی اصل و جرایم</span>
                 <span className="font-bold tabular-nums">
                   {formatRials(Math.max(0, (taxCase.assessedTaxRials ?? 0) - (taxCase.article105IncentiveRials ?? 0) - (taxCase.paidTaxRials ?? 0) - summary.totalPaidRials) + ((taxCase.taxPenaltiesRials ?? 0) > 0 ? (taxCase.taxPenaltiesRials ?? 0) : sumPenaltyBreakdown(taxCase.penaltyBreakdown)))}
                 </span>
               </div>
             </div>
-            <div className="rounded-xl bg-amber-50/90 dark:bg-amber-950/30 aizome:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 aizome:border-amber-500/35 px-3 py-2 flex items-center justify-between gap-2">
-              <span className="text-[11px] text-amber-800 dark:text-amber-300">
+            <div className="rounded-xl bg-[var(--p-warning-bg)] border border-[var(--p-warning)]/35 px-3 py-2 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-[var(--p-warning-text)]">
                 اقساط در انتظار
               </span>
-              <span className="text-xs sm:text-sm font-extrabold text-amber-900 dark:text-amber-200 tabular-nums">
+              <span className="text-xs sm:text-sm font-extrabold text-[var(--p-warning-text)] tabular-nums">
                 {summary.pendingCount > 0
                   ? `${toPersianDigits(summary.pendingCount)} مورد (${formatRials(summary.pendingAmountRials)})`
                   : 'ندارد'}
@@ -700,20 +700,20 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
 
           {effectiveDebtRials > 0 && (
             <div className="flex items-center gap-3">
-              <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 whitespace-nowrap">
+              <span className="text-[10px] font-semibold text-[var(--p-text-muted)] whitespace-nowrap">
                 پیشرفت تسویه:
               </span>
-              <div className="h-2 flex-1 rounded-full bg-[#EDE0C6] dark:bg-[#090A10] aizome:bg-[#151E3A] overflow-hidden border border-slate-200/70 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15">
+              <div className="h-2 flex-1 rounded-full bg-[var(--p-surface-container)] overflow-hidden border border-[var(--p-border)]">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
                     summary.isFullyPaid
-                      ? 'bg-emerald-500'
-                      : 'bg-[#FF3EA5] dark:bg-[#FF7A1A] aizome:bg-[#FF5B14]'
+                      ? 'bg-[var(--p-tertiary)]'
+                      : 'bg-[var(--p-primary)]'
                   }`}
                   style={{width: `${summary.progressPercent}%`}}
                 />
               </div>
-              <span className="text-[11px] font-bold font-mono-num text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] whitespace-nowrap">
+              <span className="text-[11px] font-bold font-mono-num text-[var(--p-primary-text)] whitespace-nowrap">
                 {toPersianDigits(summary.progressPercent)}٪
               </span>
             </div>
@@ -722,16 +722,16 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
 
         {/* Full-Width 2-Column Workspace (Zero Vertical Page Scroll on Desktop) */}
         {isPerformanceTax && view === 'penalties' ? (
-          <div className="flex-1 min-h-0 flex flex-col gap-3 p-3 sm:p-4 overflow-hidden">
+          <div className="flex-1 min-h-0 flex flex-col gap-3 p-3 sm:p-4 overflow-hidden bg-[var(--p-surface-card)]">
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#151E3A] border border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20">
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)]">
                 <button
                   type="button"
                   onClick={() => setPenaltySubTab('190')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
                     penaltySubTab === '190'
-                      ? 'bg-[#1E3B2F] text-[#FAF4E6] dark:bg-[#FF7A1A] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:text-[#12192E]'
-                      : 'text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/75'
+                      ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                      : 'text-[var(--p-text-muted)] hover:bg-[var(--p-surface-container)] hover:text-[var(--p-text)]'
                   }`}
                 >
                   ماده ۱۹۰ (تأخیر ماهانه ۲.۵٪)
@@ -741,24 +741,24 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                   onClick={() => setPenaltySubTab('192')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
                     penaltySubTab === '192'
-                      ? 'bg-[#1E3B2F] text-[#FAF4E6] dark:bg-[#FF7A1A] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:text-[#12192E]'
-                      : 'text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/75'
+                      ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                      : 'text-[var(--p-text-muted)] hover:bg-[var(--p-surface-container)] hover:text-[var(--p-text)]'
                   }`}
                 >
                   ماده ۱۹۲ (کتمان درآمد / هزینه غیرواقعی)
                 </button>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-num text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-num text-[var(--p-text-muted)]">
                 <span>
-                  ۱۹۰: <strong className="text-amber-700 dark:text-amber-300 aizome:text-[#FF7A40]">{formatRials(article190LiveTotal)}</strong>
+                  ۱۹۰: <strong className="text-[var(--p-warning-text)]">{formatRials(article190LiveTotal)}</strong>
                 </span>
                 <span aria-hidden="true" className="opacity-40">+</span>
                 <span>
-                  ۱۹۲: <strong className="text-rose-700 dark:text-rose-300">{formatRials(article192LiveTotal)}</strong>
+                  ۱۹۲: <strong className="text-[var(--p-error-text)]">{formatRials(article192LiveTotal)}</strong>
                 </span>
                 <span aria-hidden="true" className="opacity-40">=</span>
                 <span>
-                  جمع جرایم: <strong className="text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">{formatRials(article190LiveTotal + article192LiveTotal)}</strong>
+                  جمع جرایم: <strong className="text-[var(--p-text)]">{formatRials(article190LiveTotal + article192LiveTotal)}</strong>
                 </span>
               </div>
             </div>
@@ -771,20 +771,20 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
               const art272 = Math.max(0, bd.article272AuditRials ?? 0);
               const savedTotal = sumPenaltyBreakdown(bd);
               return (
-                <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 bg-[#F4EAD5]/70 dark:bg-[#090A10]/65 aizome:bg-[#151E3A]/75 px-3 py-2 text-[11px]">
-                  <span className="font-bold text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0] whitespace-nowrap">
+                <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-[11px]">
+                  <span className="font-bold text-[var(--p-text)] whitespace-nowrap">
                     جرائم ثبت‌شده در برگ تشخیص:
                   </span>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-num text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-num text-[var(--p-text-muted)]">
                     <span>
                       ماده ۱۹۰:{' '}
-                      <strong className="text-amber-800 dark:text-amber-300">
+                      <strong className="text-[var(--p-warning-text)]">
                         {formatRials(bd.article190Rials ?? 0)}
                       </strong>
                     </span>
                     <span>
                       ماده ۱۹۲:{' '}
-                      <strong className="text-rose-700 dark:text-rose-300">
+                      <strong className="text-[var(--p-error-text)]">
                         {formatRials(bd.article192Rials ?? 0)}
                       </strong>
                     </span>
@@ -796,17 +796,17 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                       }
                     >
                       ماده ۱۹۳ (ترازنامه + دفاتر):{' '}
-                      <strong className="text-indigo-700 dark:text-indigo-300 aizome:text-[#90AEFF]">
+                      <strong className="text-[var(--p-primary-text)]">
                         {formatRials(art193Total)}
                       </strong>
                     </span>
                     <span>
                       ماده ۲۷۲:{' '}
-                      <strong className="text-violet-700 dark:text-violet-300">
+                      <strong className="text-[var(--p-primary-text)]">
                         {formatRials(art272)}
                       </strong>
                     </span>
-                    <span className="border-r border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 pr-2.5 font-extrabold text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                    <span className="border-r border-[var(--p-border)] pr-2.5 font-extrabold text-[var(--p-text)]">
                       جمع: {formatRials(savedTotal)}
                     </span>
                   </div>
@@ -831,11 +831,11 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
             )}
           </div>
         ) : (
-        <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 bg-[var(--p-surface-card)]">
           {/* Right Column: Action Panel (Single / Installment / Bulk Edit) */}
           <div className="lg:col-span-5 flex flex-col gap-2.5 lg:min-h-0 lg:overflow-y-auto">
             {/* 3-Mode Tab Bar */}
-            <div className="shrink-0 grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#151E3A] border border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20">
+            <div className="shrink-0 grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)]">
               <button
                 type="button"
                 onClick={() => {
@@ -845,8 +845,8 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                 }}
                 className={`py-2 px-2 rounded-lg text-[11px] sm:text-xs font-bold transition-colors flex items-center justify-center gap-1 whitespace-nowrap ${
                   mode === 'single'
-                    ? 'bg-[#FF3EA5] text-[#090A10] dark:bg-[#FF7A1A] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:text-[#12192E] shadow-sm'
-                    : 'text-[#1E3B2F]/75 dark:text-[#F6F4EE]/75 aizome:text-[#DCDFE0]/75 hover:text-[#1E3B2F] dark:hover:text-white'
+                    ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)] shadow-sm'
+                    : 'text-[var(--p-text-muted)] hover:bg-[var(--p-surface-container)] hover:text-[var(--p-text)]'
                 }`}
               >
                 {editingRecord ? (
@@ -868,8 +868,8 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                 }}
                 className={`py-2 px-2 rounded-lg text-[11px] sm:text-xs font-bold transition-colors flex items-center justify-center gap-1 whitespace-nowrap ${
                   mode === 'installment'
-                    ? 'bg-[#FF3EA5] text-[#090A10] dark:bg-[#FF7A1A] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:text-[#12192E] shadow-sm'
-                    : 'text-[#1E3B2F]/75 dark:text-[#F6F4EE]/75 aizome:text-[#DCDFE0]/75 hover:text-[#1E3B2F] dark:hover:text-white'
+                    ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)] shadow-sm'
+                    : 'text-[var(--p-text-muted)] hover:bg-[var(--p-surface-container)] hover:text-[var(--p-text)]'
                 }`}
               >
                 <CalendarClock className="w-3.5 h-3.5 shrink-0" />
@@ -884,8 +884,8 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                 }}
                 className={`py-2 px-2 rounded-lg text-[11px] sm:text-xs font-bold transition-colors flex items-center justify-center gap-1 whitespace-nowrap ${
                   mode === 'bulk'
-                    ? 'bg-[#FF3EA5] text-[#090A10] dark:bg-[#FF7A1A] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:text-[#12192E] shadow-sm'
-                    : 'text-[#1E3B2F]/75 dark:text-[#F6F4EE]/75 aizome:text-[#DCDFE0]/75 hover:text-[#1E3B2F] dark:hover:text-white'
+                    ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)] shadow-sm'
+                    : 'text-[var(--p-text-muted)] hover:bg-[var(--p-surface-container)] hover:text-[var(--p-text)]'
                 }`}
               >
                 <Layers className="w-3.5 h-3.5 shrink-0" />
@@ -894,12 +894,12 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
             </div>
 
             {error && (
-              <div className="shrink-0 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-300">
+              <div className="shrink-0 rounded-xl bg-[var(--p-error-bg)] border border-[var(--p-error)]/35 px-3 py-2 text-xs font-medium text-[var(--p-error-text)]">
                 {error}
               </div>
             )}
             {feedback && (
-              <div className="shrink-0 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3 py-2 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+              <div className="shrink-0 rounded-xl bg-[var(--p-tertiary-bg)] border border-[var(--p-tertiary)]/35 px-3 py-2 text-xs font-medium text-[var(--p-tertiary-text)]">
                 {feedback}
               </div>
             )}
@@ -908,10 +908,10 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
             {mode === 'single' && (
               <form
                 onSubmit={handleSubmitSingleOrEdit}
-                className="rounded-2xl bg-[#F4EAD5]/65 dark:bg-[#090A10]/70 aizome:bg-[#151E3A]/85 border border-slate-200/80 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 p-3.5 space-y-3"
+                className="rounded-2xl bg-[var(--p-surface-low)] border border-[var(--p-border)] p-3.5 space-y-3"
               >
                 {editingRecord && (
-                  <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-700/60 px-2.5 py-1.5 text-[11px] font-bold text-amber-900 dark:text-amber-200">
+                  <div className="flex items-center justify-between gap-2 rounded-lg bg-[var(--p-warning-bg)] border border-[var(--p-warning)]/35 px-2.5 py-1.5 text-[11px] font-bold text-[var(--p-warning-text)]">
                     <span>
                       در حال ویرایش{' '}
                       {editingRecord.installmentIndex && editingRecord.installmentTotal
@@ -931,7 +931,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85">
+                      <label className="text-[11px] font-semibold text-[var(--p-text)]">
                         مبلغ (ریال) *
                       </label>
                       {!editingRecord && summary.remainingDebtRials > 0 && (
@@ -940,7 +940,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                           onClick={() =>
                             setAmountInput(String(summary.remainingDebtRials))
                           }
-                          className="text-[10px] font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] hover:underline"
+                          className="text-[10px] font-bold text-[var(--p-primary-text)] hover:underline"
                         >
                           کل مانده
                         </button>
@@ -950,11 +950,11 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                       value={amountInput}
                       onChange={setAmountInput}
                       placeholder="مثلاً ۵۰,۰۰۰,۰۰۰"
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14]"
+                      className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] font-mono-num focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
                       تاریخ پرداخت / سررسید *
                     </label>
                     <JalaliDatePicker
@@ -966,13 +966,13 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
                       روش پرداخت
                     </label>
                     <select
                       value={method}
                       onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                      className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                     >
                       {PAYMENT_METHODS.map((m) => (
                         <option key={m} value={m}>
@@ -982,13 +982,13 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
                       وضعیت
                     </label>
                     <select
                       value={status}
                       onChange={(e) => setStatus(e.target.value as PaymentStatus)}
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                      className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                     >
                       <option value="paid">پرداخت و تسویه‌شده</option>
                       <option value="pending">در انتظار پرداخت (چک / قسط)</option>
@@ -998,7 +998,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
                       شماره فیش / چک (اختیاری)
                     </label>
                     <input
@@ -1006,11 +1006,11 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                       value={receiptNumber}
                       onChange={(e) => setReceiptNumber(e.target.value)}
                       placeholder="مثلاً 123456"
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] font-mono-num"
+                      className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] font-mono-num focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
                       توضیحات (اختیاری)
                     </label>
                     <input
@@ -1018,14 +1018,14 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder="توضیح کوتاه..."
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                      className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 aizome:border-[#DCDFE0]/30 bg-white/80 dark:bg-slate-950 aizome:bg-[#16203B] px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] cursor-pointer hover:border-[#1E3B2F] dark:hover:border-[#2F6BFF] truncate">
-                    <Paperclip className="w-3.5 h-3.5 shrink-0" />
+                  <label className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-2 text-xs font-medium text-[var(--p-text)] cursor-pointer hover:border-[var(--p-primary)] hover:bg-[var(--p-surface-container)] transition-colors truncate">
+                    <Paperclip className="w-3.5 h-3.5 shrink-0 text-[var(--p-primary-text)]" />
                     <span className="truncate">
                       {selectedFile
                         ? selectedFile.name
@@ -1046,7 +1046,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setRemoveExistingAttachment(true)}
-                        className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 hover:underline"
+                        className="text-[10px] font-semibold text-[var(--p-error-text)] hover:underline"
                       >
                         حذف پیوست قبلی ({editingRecord.attachment.fileName})
                       </button>
@@ -1056,7 +1056,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1E3B2F] hover:bg-[#162C23] dark:bg-[#2F6BFF] dark:hover:bg-[#1F56E0] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-[#FAF4E6] dark:text-white aizome:text-[#12192E] px-4 py-2.5 text-xs font-bold disabled:opacity-60 shadow-sm"
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-4 py-2.5 text-xs font-bold disabled:opacity-60 shadow-sm transition-colors"
                 >
                   {editingRecord ? (
                     <Save className="w-3.5 h-3.5" />
@@ -1078,12 +1078,12 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
             {mode === 'installment' && (
               <form
                 onSubmit={handleCreateInstallments}
-                className="rounded-2xl bg-[#F4EAD5]/65 dark:bg-[#090A10]/70 aizome:bg-[#151E3A]/85 border border-slate-200/80 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 p-3.5 space-y-3"
+                className="rounded-2xl bg-[var(--p-surface-low)] border border-[var(--p-border)] p-3.5 space-y-3"
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85">
+                      <label className="text-[11px] font-semibold text-[var(--p-text)]">
                         مبلغ کل تقسیط (ریال) *
                       </label>
                       {summary.remainingDebtRials > 0 && (
@@ -1092,7 +1092,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                           onClick={() =>
                             setInstTotalInput(String(summary.remainingDebtRials))
                           }
-                          className="text-[10px] font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] hover:underline"
+                          className="text-[10px] font-bold text-[var(--p-primary-text)] hover:underline"
                         >
                           ماندهٔ فعلی
                         </button>
@@ -1102,11 +1102,11 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                       value={instTotalInput}
                       onChange={setInstTotalInput}
                       placeholder="مبلغ کل برای تقسیم"
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] font-mono-num"
+                      className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] font-mono-num focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
                       سررسید قسط اول *
                     </label>
                     <JalaliDatePicker
@@ -1118,7 +1118,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
                       تعداد اقساط (۲ تا ۲۴)
                     </label>
                     <input
@@ -1131,17 +1131,17 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                           Math.max(2, Math.min(24, Number(e.target.value) || 2)),
                         )
                       }
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] font-mono-num"
+                      className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] font-mono-num focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
                       فاصله هر قسط
                     </label>
                     <select
                       value={instInterval}
                       onChange={(e) => setInstInterval(Number(e.target.value))}
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                      className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                     >
                       <option value={1}>ماهانه (هر ۱ ماه)</option>
                       <option value={2}>هر ۲ ماه</option>
@@ -1151,7 +1151,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
+                  <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
                     توضیح مشترک اقساط (اختیاری)
                   </label>
                   <input
@@ -1159,15 +1159,15 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                     value={instNotes}
                     onChange={(e) => setInstNotes(e.target.value)}
                     placeholder="مثلاً تقسیط ماده ۱۶۷"
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                    className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                   />
                 </div>
 
-                <div className="rounded-xl bg-white/70 dark:bg-[#0E1630] aizome:bg-[#16203B] border border-slate-200 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15 px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                <div className="rounded-xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-3 py-2 text-[11px] text-[var(--p-text-muted)]">
                   {previewInstallmentAmount > 0 ? (
                     <>
                       پیش‌نمایش: {toPersianDigits(instCount)} قسط تقریباً هر کدام{' '}
-                      <strong className="font-mono-num text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                      <strong className="font-mono-num text-[var(--p-primary-text)]">
                         {formatRials(previewInstallmentAmount)}
                       </strong>
                     </>
@@ -1178,7 +1178,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
 
                 <button
                   type="submit"
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1E3B2F] hover:bg-[#162C23] dark:bg-[#2F6BFF] dark:hover:bg-[#1F56E0] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-[#FAF4E6] dark:text-white aizome:text-[#12192E] px-4 py-2.5 text-xs font-bold shadow-sm"
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-4 py-2.5 text-xs font-bold shadow-sm transition-colors"
                 >
                   <CalendarClock className="w-3.5 h-3.5" />
                   <span>ایجاد جدول اقساط</span>
@@ -1190,9 +1190,9 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
             {mode === 'bulk' && (
               <form
                 onSubmit={handleApplyBulkEdit}
-                className="rounded-2xl bg-[#F4EAD5]/65 dark:bg-[#090A10]/70 aizome:bg-[#151E3A]/85 border border-slate-200/80 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 p-3.5 space-y-2.5"
+                className="rounded-2xl bg-[var(--p-surface-low)] border border-[var(--p-border)] p-3.5 space-y-2.5"
               >
-                <div className="rounded-lg bg-[#EDE0C6]/75 dark:bg-[#111B3D] aizome:bg-[#273661] px-3 py-1.5 text-[11px] font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#DCDFE0]">
+                <div className="rounded-lg bg-[var(--p-surface-container)] border border-[var(--p-primary)]/25 px-3 py-1.5 text-[11px] font-bold text-[var(--p-primary-text)]">
                   {effectiveSelectedIds.size > 0
                     ? `ویرایش کلی روی ${toPersianDigits(effectiveSelectedIds.size)} مورد انتخاب‌شده`
                     : payments.length > 0
@@ -1202,7 +1202,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
                       تغییر وضعیت
                     </label>
                     <select
@@ -1210,7 +1210,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                       onChange={(e) =>
                         setBulkStatus(e.target.value as 'keep' | PaymentStatus)
                       }
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                      className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                     >
                       <option value="keep">تغییر نکند</option>
                       <option value="paid">همه تسویه‌شده</option>
@@ -1218,7 +1218,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
                       تغییر روش پرداخت
                     </label>
                     <select
@@ -1226,7 +1226,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                       onChange={(e) =>
                         setBulkMethod(e.target.value as 'keep' | PaymentMethod)
                       }
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                      className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                     >
                       <option value="keep">تغییر نکند</option>
                       {PAYMENT_METHODS.map((m) => (
@@ -1240,7 +1240,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
                       تغییر مبلغ
                     </label>
                     <select
@@ -1250,7 +1250,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                           e.target.value as 'keep' | 'same' | 'split_total',
                         )
                       }
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                      className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                     >
                       <option value="keep">تغییر نکند</option>
                       <option value="same">مبلغ یکسان برای همه</option>
@@ -1259,7 +1259,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                   </div>
                   {bulkAmountMode !== 'keep' && (
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
+                      <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
                         {bulkAmountMode === 'same'
                           ? 'مبلغ جدید هر مورد'
                           : 'مبلغ کل برای تقسیم'}
@@ -1268,7 +1268,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                         value={bulkAmountInput}
                         onChange={setBulkAmountInput}
                         placeholder="ریال"
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] font-mono-num"
+                        className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text)] font-mono-num focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                       />
                     </div>
                   )}
@@ -1276,7 +1276,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
 
                 <div className="space-y-2">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
                       تغییر تاریخ سررسیدها
                     </label>
                     <select
@@ -1289,7 +1289,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                             | 'reschedule',
                         )
                       }
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                      className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                     >
                       <option value="keep">تغییر نکند</option>
                       <option value="shift_months">جابه‌جایی همه تاریخ‌ها (± ماه)</option>
@@ -1299,7 +1299,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
 
                   {bulkDateMode === 'shift_months' && (
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                      <span className="text-[11px] text-[var(--p-text-muted)]">
                         تعداد ماه (+ جلو / - عقب):
                       </span>
                       <input
@@ -1308,7 +1308,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                         max={24}
                         value={bulkShiftMonths}
                         onChange={(e) => setBulkShiftMonths(Number(e.target.value))}
-                        className="w-20 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-2.5 py-1 text-xs font-mono-num text-center text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                        className="w-20 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1 text-xs font-mono-num text-center text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                       />
                     </div>
                   )}
@@ -1324,7 +1324,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                         onChange={(e) =>
                           setBulkRescheduleInterval(Number(e.target.value))
                         }
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                        className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                       >
                         <option value={1}>ماهانه</option>
                         <option value={2}>هر ۲ ماه</option>
@@ -1342,7 +1342,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                         e.target.value as 'keep' | 'replace' | 'append',
                       )
                     }
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                    className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                   >
                     <option value="keep">توضیحات تغییر نکند</option>
                     <option value="replace">جایگزینی توضیحات</option>
@@ -1354,7 +1354,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                       value={bulkNotesInput}
                       onChange={(e) => setBulkNotesInput(e.target.value)}
                       placeholder="متن توضیح مشترک..."
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                      className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                     />
                   )}
                 </div>
@@ -1362,7 +1362,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                 <button
                   type="submit"
                   disabled={bulkTargetIds.size === 0}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1E3B2F] hover:bg-[#162C23] dark:bg-[#2F6BFF] dark:hover:bg-[#1F56E0] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-[#FAF4E6] dark:text-white aizome:text-[#12192E] px-4 py-2 text-xs font-bold disabled:opacity-50"
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-4 py-2 text-xs font-bold disabled:opacity-50 transition-colors"
                 >
                   <Layers className="w-3.5 h-3.5" />
                   <span>
@@ -1374,11 +1374,11 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
           </div>
 
           {/* Left Column: Full-Height Scrollable Payments & Installments Table */}
-          <div className="lg:col-span-7 flex flex-col min-h-0 rounded-2xl bg-[#F4EAD5]/50 dark:bg-[#090A10]/60 aizome:bg-[#151E3A]/75 border border-slate-200/80 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 overflow-hidden">
+          <div className="lg:col-span-7 flex flex-col min-h-0 rounded-2xl bg-[var(--p-surface-low)] border border-[var(--p-border)] overflow-hidden">
             {/* List Toolbar */}
-            <div className="shrink-0 px-3.5 py-2.5 border-b border-slate-200/80 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15 flex flex-wrap items-center justify-between gap-2">
+            <div className="shrink-0 px-3.5 py-2.5 border-b border-[var(--p-border)] flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-xs font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                <h3 className="text-xs font-bold text-[var(--p-text)]">
                   فهرست پرداخت‌ها و اقساط ({toPersianDigits(payments.length)})
                 </h3>
                 {payments.length > 0 && (
@@ -1390,7 +1390,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                           ? clearSelection
                           : selectAll
                       }
-                      className="rounded-lg border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/20 px-2 py-1 text-[10px] font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-white dark:hover:bg-slate-800"
+                      className="rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2 py-1 text-[10px] font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] transition-colors"
                     >
                       {effectiveSelectedIds.size === payments.length
                         ? 'لغو انتخاب'
@@ -1400,7 +1400,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                       <button
                         type="button"
                         onClick={selectPendingOnly}
-                        className="rounded-lg border border-amber-300 dark:border-amber-700/60 px-2 py-1 text-[10px] font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/35"
+                        className="rounded-lg border border-[var(--p-warning)]/35 bg-[var(--p-warning-bg)] px-2 py-1 text-[10px] font-semibold text-[var(--p-warning-text)] hover:opacity-90 transition-opacity"
                       >
                         اقساط در انتظار
                       </button>
@@ -1414,7 +1414,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setMode('bulk')}
-                    className="rounded-lg bg-[#1E3B2F] dark:bg-[#2F6BFF] aizome:bg-[#FF5B14] text-[#FAF4E6] dark:text-white aizome:text-[#12192E] px-2.5 py-1 text-[10px] font-bold"
+                    className="rounded-lg bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-2.5 py-1 text-[10px] font-bold transition-colors"
                   >
                     ویرایش کلی ({toPersianDigits(effectiveSelectedIds.size)})
                   </button>
@@ -1422,7 +1422,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setConfirmBulkDelete(true)}
-                      className="rounded-lg border border-rose-300 dark:border-rose-700 px-2.5 py-1 text-[10px] font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/35"
+                      className="rounded-lg border border-[var(--p-error)]/35 bg-[var(--p-error-bg)] px-2.5 py-1 text-[10px] font-bold text-[var(--p-error-text)] hover:opacity-90 transition-opacity"
                     >
                       حذف گروهی
                     </button>
@@ -1431,14 +1431,14 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                       <button
                         type="button"
                         onClick={handleBulkDelete}
-                        className="rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 text-[10px] font-bold"
+                        className="rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 text-[10px] font-bold transition-colors"
                       >
                         تأیید حذف
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmBulkDelete(false)}
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1 text-[10px] font-semibold text-slate-600 dark:text-slate-300"
+                        className="rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2 py-1 text-[10px] font-semibold text-[var(--p-text-muted)] hover:bg-[var(--p-surface-container)] transition-colors"
                       >
                         انصراف
                       </button>
@@ -1451,7 +1451,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
             {/* List Body */}
             <div className="flex-1 min-h-[200px] overflow-y-auto p-3 space-y-2">
               {payments.length === 0 ? (
-                <div className="h-full min-h-[180px] flex items-center justify-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 text-center text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 px-4">
+                <div className="h-full min-h-[180px] flex items-center justify-center rounded-xl border border-dashed border-[var(--p-border)] bg-[var(--p-surface-card)]/60 text-center text-xs text-[var(--p-text-muted)] px-4">
                   هنوز پرداخت یا برنامه اقساطی برای این پرونده ثبت نشده است. از
                   پنل سمت راست ثبت پرداخت یا ساخت جدول اقساط را آغاز کنید.
                 </div>
@@ -1467,21 +1467,21 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                       key={p.id}
                       className={`rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 transition-colors ${
                         isEditingThis
-                          ? 'bg-amber-50/90 dark:bg-amber-950/30 border-amber-400 dark:border-amber-500'
+                          ? 'bg-[var(--p-warning-bg)] border-[var(--p-warning)]'
                           : isSelected
-                            ? 'bg-[#EDE0C6]/70 dark:bg-[#111B3D] aizome:bg-[#273661] border-[#1E3B2F]/40 dark:border-[#2F6BFF]/60 aizome:border-[#FF5B14]/60'
-                            : 'bg-white/85 dark:bg-[#0E1630] aizome:bg-[#222F55] border-slate-200 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15'
+                            ? 'bg-[var(--p-surface-container)] border-[var(--p-primary)]'
+                            : 'bg-[var(--p-surface-card)] border-[var(--p-border)] hover:border-[var(--p-primary)]/40'
                       }`}
                     >
                       <div className="flex items-start gap-2.5 min-w-0">
                         <button
                           type="button"
                           onClick={() => toggleSelect(p.id)}
-                          className="mt-0.5 text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 hover:text-[#1E3B2F] dark:hover:text-white shrink-0"
+                          className="mt-0.5 text-[var(--p-text-muted)] hover:text-[var(--p-primary-text)] shrink-0"
                           aria-label={isSelected ? 'لغو انتخاب' : 'انتخاب'}
                         >
                           {isSelected ? (
-                            <CheckSquare className="w-4 h-4 text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]" />
+                            <CheckSquare className="w-4 h-4 text-[var(--p-primary-text)]" />
                           ) : (
                             <Square className="w-4 h-4" />
                           )}
@@ -1489,33 +1489,33 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
 
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0] tabular-nums">
+                            <span className="text-xs sm:text-sm font-extrabold text-[var(--p-text)] tabular-nums">
                               {formatRials(p.amountRials)}
                             </span>
                             {p.status === 'paid' ? (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--p-tertiary-bg)] border border-[var(--p-tertiary)]/35 px-1.5 py-0.5 text-[10px] font-bold text-[var(--p-tertiary-text)]">
                                 <CheckCircle2 className="w-3 h-3" />
                                 تسویه‌شده
                               </span>
                             ) : isOverdue ? (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 px-1.5 py-0.5 text-[10px] font-bold text-rose-800 dark:text-rose-300">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--p-error-bg)] border border-[var(--p-error)]/35 px-1.5 py-0.5 text-[10px] font-bold text-[var(--p-error-text)]">
                                 <Clock className="w-3 h-3" />
                                 معوق
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--p-warning-bg)] border border-[var(--p-warning)]/35 px-1.5 py-0.5 text-[10px] font-bold text-[var(--p-warning-text)]">
                                 <Clock className="w-3 h-3" />
                                 در انتظار
                               </span>
                             )}
                             {p.installmentIndex && p.installmentTotal && (
-                              <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                              <span className="text-[10px] font-semibold text-[var(--p-text-muted)]">
                                 قسط {toPersianDigits(p.installmentIndex)} از{' '}
                                 {toPersianDigits(p.installmentTotal)}
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+                          <p className="text-[11px] text-[var(--p-text-muted)] font-mono-num">
                             {toPersianDigits(p.paymentDate)} · {p.method}
                             {p.receiptNumber
                               ? ` · رسید: ${toPersianDigits(p.receiptNumber)}`
@@ -1530,7 +1530,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                           <button
                             type="button"
                             onClick={() => onPreviewAttachment(p.attachment!)}
-                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/20 text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800"
+                            className="p-1.5 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] text-[var(--p-text)] hover:bg-[var(--p-surface-container)] transition-colors"
                             title={`مشاهده پیوست: ${p.attachment.fileName}`}
                             aria-label="مشاهده پیوست پرداخت"
                           >
@@ -1540,7 +1540,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                         <button
                           type="button"
                           onClick={() => startEditPayment(p)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/20 px-2 py-1 text-[10px] font-bold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2 py-1 text-[10px] font-bold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] transition-colors"
                           title="ویرایش این مورد"
                         >
                           <Edit3 className="w-3 h-3" />
@@ -1551,7 +1551,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                           onClick={() => handleTogglePaymentStatus(p.id)}
                           className={`rounded-lg px-2 py-1 text-[10px] font-bold transition-colors ${
                             p.status === 'paid'
-                              ? 'border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/20 text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800'
+                              ? 'border border-[var(--p-border)] bg-[var(--p-surface-low)] text-[var(--p-text-muted)] hover:bg-[var(--p-surface-container)]'
                               : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                           }`}
                         >
@@ -1560,7 +1560,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDeletePayment(p)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/35"
+                          className="p-1.5 rounded-lg text-[var(--p-text-muted)] hover:text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)] transition-colors"
                           title="حذف این رکورد"
                           aria-label="حذف پرداخت"
                         >

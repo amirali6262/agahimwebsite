@@ -70,11 +70,11 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
 
   if (cases.length === 0) {
     return (
-      <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 py-14 px-6 text-center">
-        <p className="text-sm font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+      <div className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] py-14 px-6 text-center">
+        <p className="text-sm font-bold text-[var(--p-text)]">
           هنوز داده‌ای برای ترسیم نمودارهای تحلیلی وجود ندارد
         </p>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+        <p className="mt-1 text-xs text-[var(--p-text-muted)]">
           با ثبت اولین پرونده مالیاتی، نمودار تعهدات بر اساس سال مالی و نوع مالیات به صورت خودکار ترسیم می‌شود.
         </p>
       </div>
@@ -82,43 +82,45 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
       {/* Chart 1: Amount by Tax Type */}
-      <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-6">
-        <h3 className="text-base font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
-          توزیع تعهدات بر اساس نوع مالیات
-        </h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 mt-0.5">
-          مقایسه مبالغ و تعداد پرونده‌ها در ۶ پایه مالیاتی
-        </p>
+      <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 flex flex-col gap-4">
+        <div>
+          <h3 className="text-lg leading-7 font-bold text-[var(--p-text)]">
+            توزیع تعهدات بر اساس نوع مالیات
+          </h3>
+          <p className="text-xs leading-5 text-[var(--p-text-muted)] mt-0.5">
+            مقایسه مبالغ و تعداد پرونده‌ها در ۶ پایه مالیاتی
+          </p>
+        </div>
 
-        <div className="mt-5 space-y-4">
+        <div className="flex flex-col gap-4 pt-2">
           {byTaxType.counts.map((row, idx) => {
             const pct = Math.round((row.total / byTaxType.maxAmount) * 100);
-            const isWarm = idx % 2 === 1;
-            const isPrimaryFocus = idx === 0;
+            const barColorClass =
+              row.total === 0
+                ? 'bg-[var(--p-border)]'
+                : idx % 3 === 0
+                  ? 'bg-[var(--p-primary)]'
+                  : idx % 3 === 1
+                    ? 'bg-[var(--p-primary-container)]'
+                    : 'bg-[var(--p-secondary)]';
             return (
-              <div key={row.label} className="space-y-1.5">
+              <div key={row.label} className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-medium text-slate-800 dark:text-slate-200 aizome:text-[#DCDFE0]">
+                  <span className="font-bold text-[var(--p-text)]">
                     {row.label}
                   </span>
-                  <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+                  <span className="text-[var(--p-text-muted)] font-semibold tabular-nums">
                     {toPersianDigits(row.count)} پرونده ·{' '}
-                    <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                    <strong className="text-[var(--p-text)]">
                       {formatRials(row.total)}
                     </strong>
                   </span>
                 </div>
-                <div className="h-2.5 w-full rounded-full bg-[#EDE0C6] dark:bg-[#090A10] aizome:bg-[#151E3A] overflow-hidden">
+                <div className="h-2.5 w-full rounded-full bg-[var(--p-surface-low)] overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      isWarm
-                        ? 'bg-[#355E4C] dark:bg-[#5E8DFF] aizome:bg-[#DCDFE0]/55'
-                        : isPrimaryFocus
-                          ? 'bg-[#1E3B2F] dark:bg-[#2F6BFF] aizome:bg-[#FF5B14]'
-                          : 'bg-[#1E3B2F] dark:bg-[#2F6BFF] aizome:bg-[#DCDFE0]/85'
-                    }`}
+                    className={`h-full rounded-full transition-all duration-300 ${barColorClass}`}
                     style={{width: `${row.total > 0 ? Math.max(4, pct) : 0}%`}}
                   />
                 </div>
@@ -126,19 +128,21 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
             );
           })}
         </div>
-      </div>
+      </section>
 
       {/* Chart 2: Fiscal Year Trend + Document Breakdown */}
-      <div className="space-y-6">
-        <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-6">
-          <h3 className="text-base font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
-            روند سالانه پرونده‌های مالیاتی
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 mt-0.5">
-            جمع مبالغ ثبت‌شده به تفکیک سال مالی
-          </p>
+      <div className="flex flex-col gap-6">
+        <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 flex flex-col gap-4">
+          <div>
+            <h3 className="text-lg leading-7 font-bold text-[var(--p-text)]">
+              روند سالانه پرونده‌های مالیاتی
+            </h3>
+            <p className="text-xs leading-5 text-[var(--p-text-muted)] mt-0.5">
+              جمع مبالغ ثبت‌شده به تفکیک سال مالی
+            </p>
+          </div>
 
-          <div className="mt-6 flex items-end gap-3 h-44 pt-4 border-b border-slate-200 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/25 overflow-x-auto pb-2 bg-[#F4EAD5]/75 dark:bg-[#090A10]/70 aizome:bg-[#151E3A] rounded-xl px-3">
+          <div className="flex items-end gap-4 h-48 pt-4 px-4 pb-2.5 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] overflow-x-auto">
             {byFiscalYear.sorted.map((item, idx) => {
               const heightPct = Math.max(
                 10,
@@ -149,56 +153,59 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
               return (
                 <div
                   key={item.year}
-                  className="flex-1 min-w-[56px] h-full flex flex-col items-center justify-end gap-2"
+                  className="flex-1 min-w-[56px] h-full flex flex-col items-center justify-end gap-1.5"
                 >
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+                  <span className="text-xs font-semibold text-[var(--p-text-muted)] tabular-nums whitespace-nowrap">
                     {toPersianDigits(item.count)} مورد
                   </span>
                   <div
-                    className={`w-full max-w-[40px] rounded-t-xl transition-all ${
+                    className={`w-full max-w-[44px] rounded-t-xl transition-all ${
                       isLatest
-                        ? 'bg-[#1E3B2F] dark:bg-[#2F6BFF] aizome:bg-[#FF5B14]'
+                        ? 'bg-[var(--p-primary)]'
                         : isMax
-                          ? 'bg-[#2C5242] dark:bg-[#5E8DFF] aizome:bg-[#DCDFE0]'
-                          : 'bg-[#487561] dark:bg-[#1E44A8] aizome:bg-[#DCDFE0]/45'
+                          ? 'bg-[var(--p-primary-container)]'
+                          : 'bg-[var(--p-secondary)]'
                     }`}
                     style={{height: `${heightPct}%`}}
                     title={formatRials(item.total)}
                   />
-                  <span className="text-xs font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] font-mono-num">
+                  <span
+                    className={`text-xs font-bold font-mono-num tabular-nums ${
+                      isLatest ? 'text-[var(--p-primary-text)]' : 'text-[var(--p-text)]'
+                    }`}
+                  >
                     {toPersianDigits(item.year)}
                   </span>
                 </div>
               );
             })}
           </div>
-        </div>
+        </section>
 
         {/* Document Type Breakdown */}
-        <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-6">
-          <h3 className="text-base font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+        <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 flex flex-col gap-2">
+          <h3 className="text-lg leading-7 font-bold text-[var(--p-text)]">
             تفکیک بر اساس نوع اوراق مالیاتی
           </h3>
-          <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800 aizome:divide-[#DCDFE0]/15">
+          <div className="divide-y divide-[var(--p-border)]">
             {byDocType.map((doc) => (
               <div
                 key={doc.label}
-                className="py-2.5 flex items-center justify-between text-xs"
+                className="py-2.5 flex items-center justify-between gap-2 text-xs"
               >
-                <span className="font-medium text-slate-800 dark:text-slate-200 aizome:text-[#DCDFE0]">
+                <span className="text-[14px] text-[var(--p-text)]">
                   {doc.label}
                 </span>
-                <div className="flex items-center gap-3 tabular-nums text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
-                  <span>کل: {toPersianDigits(doc.count)}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-semibold text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                <span className="font-semibold text-[var(--p-text-muted)] tabular-nums whitespace-nowrap">
+                  کل: {toPersianDigits(doc.count)} ·{' '}
+                  <strong className="text-[var(--p-text)]">
                     {formatRials(doc.totalAmount)}
-                  </span>
-                </div>
+                  </strong>
+                </span>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

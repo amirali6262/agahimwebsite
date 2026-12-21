@@ -1,0 +1,464 @@
+<!DOCTYPE html><html lang="fa" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>گزارش‌ها و نمودارها — آگاهیم</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'emerald-sidebar': '#19362A',
+        'emerald-primary': '#005C55',
+        'emerald-warning': '#AC4D01',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'sidebar-bg': '#111C2D',
+        'sidebar-surface': '#1E293B',
+        'sidebar-text': '#F8FAFC',
+        'sidebar-muted': '#94A3B8',
+        'light-primary': '#004AC6',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2563EB',
+        'light-on-primary-container': '#EEEFFF',
+        'light-secondary': '#545F73',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D5E0F8',
+        'light-on-secondary-container': '#1E293B',
+        'light-tertiary': '#006058',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#D1FAE5',
+        'light-on-tertiary-container': '#065F46',
+        'light-error': '#BF0715',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000B',
+        'light-background': '#F8F9FF',
+        'light-on-background': '#0B1C30',
+        'light-surface': '#F8F9FF',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF4FF',
+        'light-surface-container': '#E5EEFF',
+        'light-surface-container-high': '#DCE9FF',
+        'light-surface-container-highest': '#D3E4FE',
+        'light-on-surface': '#0B1C30',
+        'light-surface-variant': '#DFE1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737686',
+        'light-outline-variant': '#C3C6D7',
+        'light-inverse-surface': '#213145',
+        'light-inverse-on-surface': '#EAF1FF',
+        'light-inverse-primary': '#B4C5FF',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002A78',
+        'dark-primary-container': '#2563EB',
+        'dark-on-primary-container': '#EEEFFF',
+        'dark-secondary': '#BCC7DE',
+        'dark-on-secondary': '#263143',
+        'dark-secondary-container': '#3E495D',
+        'dark-on-secondary-container': '#AEB9D0',
+        'dark-tertiary': '#6BD8CB',
+        'dark-on-tertiary': '#003732',
+        'dark-tertiary-container': '#007B71',
+        'dark-on-tertiary-container': '#B3FFF3',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000B',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#031427',
+        'dark-on-background': '#D3E4FE',
+        'dark-surface': '#031427',
+        'dark-surface-dim': '#031427',
+        'dark-surface-bright': '#2A3A4F',
+        'dark-surface-container-lowest': '#000F21',
+        'dark-surface-container-low': '#0B1C30',
+        'dark-surface-container': '#102034',
+        'dark-surface-container-high': '#1B2B3F',
+        'dark-surface-container-highest': '#26364A',
+        'dark-on-surface': '#D3E4FE',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C3C6D7',
+        'dark-outline': '#8D90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#D3E4FE',
+        'dark-inverse-on-surface': '#213145',
+        'dark-inverse-primary': '#0053DB',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Vazirmatn"', 'sans-serif'],
+        'headline': ['"Vazirmatn"', 'sans-serif'],
+        'title': ['"Vazirmatn"', 'sans-serif'],
+        'body': ['"Vazirmatn"', 'sans-serif'],
+        'label': ['"Vazirmatn"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['30px', { lineHeight: '40px', letterSpacing: '0px', fontWeight: '800' }],
+        'headline-lg': ['22px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '800' }],
+        'headline-md': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600&amp;family=Vazirmatn:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="min-h-[1024px] flex flex-col bg-light-surface text-light-on-surface font-body antialiased" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Portal Top App Bar -->
+  <header class="sticky top-0 z-40 bg-light-surface-container-lowest border-b border-light-outline-variant">
+    <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg h-16 flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <div class="inline-flex items-center gap-gutter-sm rounded-md bg-sidebar-bg text-sidebar-text px-gutter-md py-gutter-xs shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_balance</span>
+          <span data-design-text-token="title-md" class="font-title text-title-md">آگاهیم</span>
+        </div>
+        <span class="text-light-outline-variant hidden sm:inline">/</span>
+        <span data-design-text-token="label-sm" class="hidden sm:inline-flex items-center px-gutter-sm py-gutter-xs rounded-DEFAULT bg-light-surface-container-low text-light-on-surface font-label text-label-sm truncate">
+          پرتال مشتریان · امیرعلی محمدی
+        </span>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <div class="hidden md:inline-flex items-center gap-gutter-xs p-gutter-xs rounded-md bg-light-surface-container-low border border-light-outline-variant" role="group" aria-label="انتخاب پوسته رنگی">
+          <button type="button" id="theme-fintech-btn" onclick="setPortalPalette(&#39;fintech&#39;)" class="px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container-lowest text-light-primary font-label text-label-sm shadow-sm transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-sm">فین‌تک مدرن</span>
+          </button>
+          <button type="button" id="theme-emerald-btn" onclick="setPortalPalette(&#39;emerald&#39;)" class="px-gutter-sm py-gutter-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-sm">اعتماد مالی</span>
+          </button>
+        </div>
+
+        <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-xs rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant px-gutter-md py-gutter-xs min-h-10 font-label text-label-sm hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">language</span>
+          <span data-design-text-token="label-sm" class="hidden sm:inline">وب‌سایت</span>
+        </button>
+
+        <button type="button" aria-label="صندوق پیامک، ۳ پیام خوانده‌نشده" class="relative inline-flex items-center gap-gutter-xs rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant px-gutter-md py-gutter-xs min-h-10 font-label text-label-sm hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">sms</span>
+          <span data-design-text-token="label-sm" class="hidden sm:inline">صندوق پیامک</span>
+          <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" aria-hidden="true" class="inline-flex items-center justify-center rounded-DEFAULT bg-light-surface-container text-light-primary px-gutter-sm py-gutter-xs font-label text-label-sm tabular-nums">
+            <span data-design-text-token="label-sm">۳</span>
+          </span>
+        </button>
+
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="تغییر حالت روز و شب" class="inline-flex items-center justify-center rounded-md bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant w-10 h-10 hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">dark_mode</span>
+        </button>
+
+        <button type="button" aria-label="خروج از حساب کاربری" class="inline-flex items-center gap-gutter-xs rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-error px-gutter-md py-gutter-xs min-h-10 font-label text-label-sm hover:bg-light-error-container transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+          <span data-design-text-token="label-sm" class="hidden sm:inline">خروج</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main RTL Two-Column Workspace -->
+  <div class="flex-1 max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-lg py-gutter-lg flex flex-col lg:flex-row gap-gutter-lg items-start">
+
+    <!-- Pinned Right-Aligned Sidebar -->
+    <aside id="portal-sidebar" aria-label="منوی عمودی پرتال مشتریان" class="w-full lg:w-[260px] shrink-0 lg:sticky lg:top-20 rounded-lg bg-sidebar-bg text-sidebar-text p-gutter-md flex flex-col gap-gutter-md">
+      <div class="flex items-start justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <div class="w-10 h-10 rounded-md bg-sidebar-surface flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px] text-sidebar-text" aria-hidden="true">domain</span>
+          </div>
+          <div class="min-w-0">
+            <p data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted">شخص حقوقی · تهران</p>
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-sidebar-text truncate">توسعه فناوری البرز</h2>
+          </div>
+        </div>
+        <button type="button" onclick="toggleSidebarPinned()" aria-label="جمع یا باز کردن منو" class="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-DEFAULT bg-sidebar-surface text-sidebar-muted hover:text-sidebar-text transition-colors duration-state-change ease-state-change shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_open</span>
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm">
+        <select aria-label="تغییر سریع کسب‌وکار" class="w-full rounded-md bg-sidebar-surface border border-light-outline text-sidebar-text px-gutter-sm py-gutter-sm font-label text-label-sm focus:outline-none focus:ring-2 focus:ring-light-primary-container">
+          <option value="alborz">توسعه فناوری البرز (حقوقی)</option>
+          <option value="mohammadi">بازرگانی محمدی (حقیقی)</option>
+        </select>
+        <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs rounded-md bg-sidebar-surface text-sidebar-text px-gutter-sm py-gutter-sm font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+          <span data-design-text-token="label-sm">بازگشت به لیست کسب‌وکارها</span>
+        </button>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav aria-label="بخش‌های کارپوشه" class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-sidebar-surface">
+        <a href="#dashboard" class="flex items-center justify-between gap-gutter-sm rounded-md text-sidebar-muted hover:bg-sidebar-surface hover:text-sidebar-text px-gutter-md py-gutter-sm font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg">داشبورد</span>
+          </span>
+          <span data-design-text-token="label-sm" class="px-gutter-sm py-gutter-xs rounded-sm bg-sidebar-surface text-sidebar-text font-label text-label-sm tabular-nums">۳ فوری</span>
+        </a>
+
+        <a href="#cases" class="flex items-center justify-between gap-gutter-sm rounded-md text-sidebar-muted hover:bg-sidebar-surface hover:text-sidebar-text px-gutter-md py-gutter-sm font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_copy</span>
+            <span data-design-text-token="label-lg">لیست پرونده‌ها و داده‌ها</span>
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">۱۲</span>
+        </a>
+
+        <a href="#calendar" class="flex items-center justify-between gap-gutter-sm rounded-md text-sidebar-muted hover:bg-sidebar-surface hover:text-sidebar-text px-gutter-md py-gutter-sm font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="label-lg">تقویم سررسید و هشدارها</span>
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">۳</span>
+        </a>
+
+        <a href="#reports" aria-current="page" class="flex items-center justify-between gap-gutter-sm rounded-md bg-light-primary-container text-light-on-primary-container px-gutter-md py-gutter-sm font-label text-label-lg">
+          <span class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bar_chart</span>
+            <span data-design-text-token="label-lg">گزارش‌ها و نمودارها</span>
+          </span>
+        </a>
+      </nav>
+
+      <div class="pt-gutter-sm border-t border-sidebar-surface">
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm rounded-md bg-light-primary text-light-on-primary px-gutter-md py-gutter-sm min-h-10 font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          <span data-design-text-token="label-lg">ثبت پرونده مالیاتی جدید</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Analytics Content Viewport -->
+    <main class="flex-1 min-w-0 w-full flex flex-col gap-gutter-lg">
+
+      <!-- Section Header Strip -->
+      <section class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant px-gutter-lg py-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+        <div class="min-w-0">
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface">
+            گزارش‌های تحلیلی و نمودارها
+          </h1>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+            تحلیل تعهدات بر اساس ۶ پایه مالیاتی، روند سالانه و تفکیک اوراق بدون شمارش تکراری زنجیره‌ها
+          </p>
+        </div>
+        <span data-design-text-token="label-sm" class="inline-flex items-center gap-gutter-xs rounded-DEFAULT bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface shrink-0">
+          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">verified</span>
+          <span>همگام با آخرین مرحله هر زنجیره</span>
+        </span>
+      </section>
+
+      <!-- Analytics 2-Column Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg items-start">
+
+        <!-- Chart 1: Tax Type Distribution -->
+        <section class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <div>
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">توزیع تعهدات بر اساس نوع مالیات</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">مقایسه مبالغ و تعداد پرونده‌ها در ۶ پایه مالیاتی</p>
+          </div>
+
+          <div class="flex flex-col gap-gutter-md pt-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">مالیات عملکرد</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">۳ پرونده · <strong class="text-light-on-surface">۲۴۵,۰۰۰,۰۰۰ ریال</strong></span>
+              </div>
+              <div class="h-2.5 w-full rounded-full bg-light-surface-container-low overflow-hidden">
+                <div class="h-full rounded-full bg-light-primary" style="width: 100%"></div>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">مالیات بر ارزش افزوده</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">۳ پرونده · <strong class="text-light-on-surface">۱۲۸,۵۰۰,۰۰۰ ریال</strong></span>
+              </div>
+              <div class="h-2.5 w-full rounded-full bg-light-surface-container-low overflow-hidden">
+                <div class="h-full rounded-full bg-light-primary-container" style="width: 52%"></div>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">مالیات حقوق</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">۲ پرونده · <strong class="text-light-on-surface">۵۱,۵۰۰,۰۰۰ ریال</strong></span>
+              </div>
+              <div class="h-2.5 w-full rounded-full bg-light-surface-container-low overflow-hidden">
+                <div class="h-full rounded-full bg-light-secondary" style="width: 21%"></div>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">مالیات تکلیفی</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">۰ پرونده · ۰ ریال</span>
+              </div>
+              <div class="h-2.5 w-full rounded-full bg-light-surface-container-low overflow-hidden">
+                <div class="h-full rounded-full bg-light-outline" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">مالیات اجاره</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">۰ پرونده · ۰ ریال</span>
+              </div>
+              <div class="h-2.5 w-full rounded-full bg-light-surface-container-low overflow-hidden">
+                <div class="h-full rounded-full bg-light-outline" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">سایر موارد مالیاتی</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">۰ پرونده · ۰ ریال</span>
+              </div>
+              <div class="h-2.5 w-full rounded-full bg-light-surface-container-low overflow-hidden">
+                <div class="h-full rounded-full bg-light-outline" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Column: Fiscal Year Trend + Document Breakdown -->
+        <div class="flex flex-col gap-gutter-lg">
+          <section class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+            <div>
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">روند سالانه پرونده‌های مالیاتی</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">جمع مبالغ ثبت‌شده به تفکیک سال مالی</p>
+            </div>
+
+            <div class="flex items-end gap-gutter-md h-48 pt-gutter-md px-gutter-md pb-gutter-sm rounded-md bg-light-surface-container-low border border-light-outline-variant">
+              <div class="flex-1 h-full flex flex-col items-center justify-end gap-gutter-xs">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">۱ مورد</span>
+                <div class="w-full max-w-[44px] rounded-t-md bg-light-secondary" style="height: 24%"></div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface tabular-nums">۱۴۰۰</span>
+              </div>
+              <div class="flex-1 h-full flex flex-col items-center justify-end gap-gutter-xs">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">۲ مورد</span>
+                <div class="w-full max-w-[44px] rounded-t-md bg-light-secondary" style="height: 45%"></div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface tabular-nums">۱۴۰۱</span>
+              </div>
+              <div class="flex-1 h-full flex flex-col items-center justify-end gap-gutter-xs">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">۴ مورد</span>
+                <div class="w-full max-w-[44px] rounded-t-md bg-light-primary-container" style="height: 85%"></div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface tabular-nums">۱۴۰۲</span>
+              </div>
+              <div class="flex-1 h-full flex flex-col items-center justify-end gap-gutter-xs">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">۳ مورد</span>
+                <div class="w-full max-w-[44px] rounded-t-md bg-light-primary" style="height: 62%"></div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary tabular-nums">۱۴۰۳</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">تفکیک بر اساس نوع اوراق مالیاتی</h2>
+            <div class="divide-y divide-light-outline-variant">
+              <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">برگ تشخیص</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">کل: ۵ · <strong class="text-light-on-surface">۲۴۵,۰۰۰,۰۰۰ ریال</strong></span>
+              </div>
+              <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">دعوت‌نامه هیئت حل اختلاف</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">کل: ۲ · <strong class="text-light-on-surface">۱۲۸,۵۰۰,۰۰۰ ریال</strong></span>
+              </div>
+              <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">برگ قطعی مالیات</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">کل: ۳ · <strong class="text-light-on-surface">۵۱,۵۰۰,۰۰۰ ریال</strong></span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function toggleSidebarPinned() {
+      var sidebar = document.getElementById('portal-sidebar');
+      if (!sidebar) return;
+      sidebar.classList.toggle('lg:w-[260px]');
+      sidebar.classList.toggle('lg:w-[180px]');
+    }
+
+    function setPortalPalette(mode) {
+      var fintechBtn = document.getElementById('theme-fintech-btn');
+      var emeraldBtn = document.getElementById('theme-emerald-btn');
+      var sidebar = document.getElementById('portal-sidebar');
+      if (!fintechBtn || !emeraldBtn || !sidebar) return;
+      if (mode === 'emerald') {
+        sidebar.classList.remove('bg-sidebar-bg');
+        sidebar.classList.add('bg-emerald-sidebar');
+        emeraldBtn.classList.add('bg-light-surface-container-lowest', 'text-emerald-primary', 'shadow-sm');
+        fintechBtn.classList.remove('bg-light-surface-container-lowest', 'text-light-primary', 'shadow-sm');
+      } else {
+        sidebar.classList.remove('bg-emerald-sidebar');
+        sidebar.classList.add('bg-sidebar-bg');
+        fintechBtn.classList.add('bg-light-surface-container-lowest', 'text-light-primary', 'shadow-sm');
+        emeraldBtn.classList.remove('bg-light-surface-container-lowest', 'text-emerald-primary', 'shadow-sm');
+      }
+    }
+  </script>
+
+
+</body></html>

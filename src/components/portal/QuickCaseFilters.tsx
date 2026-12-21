@@ -50,43 +50,43 @@ export const QuickCaseFilters: React.FC<QuickCaseFiltersProps> = ({
       id: 'urgent_or_overdue',
       label: 'سررسید نزدیک / معوق',
       icon: <AlertTriangle className="w-3.5 h-3.5" />,
-      accentClass: 'text-rose-600 dark:text-rose-400 aizome:text-rose-300',
+      accentClass: 'text-[var(--p-error)]',
     },
     {
       id: 'divan',
       label: 'دیوان عدالت اداری',
       icon: <Scale className="w-3.5 h-3.5" />,
-      accentClass: 'text-sky-700 dark:text-sky-400 aizome:text-sky-300',
+      accentClass: 'text-[var(--p-primary-text)]',
     },
     {
       id: 'art251',
       label: 'ماده ۲۵۱ مکرر',
       icon: <ShieldAlert className="w-3.5 h-3.5" />,
-      accentClass: 'text-amber-700 dark:text-amber-400 aizome:text-amber-300',
+      accentClass: 'text-[var(--p-warning)]',
     },
     {
       id: 'unpaid_balance',
       label: 'دارای مانده پرداخت',
       icon: <Wallet className="w-3.5 h-3.5" />,
-      accentClass: 'text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]',
+      accentClass: 'text-[var(--p-primary-text)]',
     },
     {
       id: 'pending_installments',
       label: 'اقساط در انتظار',
       icon: <CalendarClock className="w-3.5 h-3.5" />,
-      accentClass: 'text-orange-700 dark:text-orange-400 aizome:text-orange-300',
+      accentClass: 'text-[var(--p-warning)]',
     },
     {
       id: 'settled_or_closed',
       label: 'تسویه‌شده / مختومه',
       icon: <CheckCircle2 className="w-3.5 h-3.5" />,
-      accentClass: 'text-emerald-700 dark:text-emerald-400 aizome:text-emerald-300',
+      accentClass: 'text-[var(--p-tertiary)]',
     },
   ];
 
   return (
-    <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 aizome:border-[#DCDFE0]/15">
-      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 ml-1">
+    <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--p-border)]">
+      <span className="text-[11px] font-semibold text-[var(--p-text-muted)] ml-1">
         فیلترهای سریع:
       </span>
       {items.map((item) => {
@@ -97,10 +97,10 @@ export const QuickCaseFilters: React.FC<QuickCaseFiltersProps> = ({
             key={item.id}
             type="button"
             onClick={() => onChange(item.id)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
               isActive
-                ? 'bg-[#1E3B2F] border-[#1E3B2F] text-[#FAF4E6] dark:bg-[#2F6BFF] dark:border-[#2F6BFF] dark:text-white aizome:bg-[#FF5B14] aizome:border-[#FF5B14] aizome:text-[#12192E] shadow-sm'
-                : 'bg-[#F4EAD5]/75 border-slate-200 text-[#1E3B2F]/85 hover:bg-[#EDE0C6] dark:bg-[#090A10]/70 dark:border-[#2F6BFF]/30 dark:text-slate-200 dark:hover:bg-[#111B3D] aizome:bg-[#151E3A] aizome:border-[#DCDFE0]/20 aizome:text-[#DCDFE0]/85 aizome:hover:bg-[#273661]'
+                ? 'bg-[var(--p-primary)] border-[var(--p-primary)] text-[var(--p-on-primary)]'
+                : 'bg-[var(--p-surface-low)] border-[var(--p-border)] text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:bg-[var(--p-surface-container)]'
             }`}
           >
             {item.icon && (
@@ -110,10 +110,10 @@ export const QuickCaseFilters: React.FC<QuickCaseFiltersProps> = ({
             )}
             <span>{item.label}</span>
             <span
-              className={`font-mono-num text-[10px] px-1.5 py-0.5 rounded-md ${
+              className={`font-mono-num text-[10px] px-1.5 py-0.5 rounded-md tabular-nums ${
                 isActive
-                  ? 'bg-white/20 text-white aizome:bg-[#12192E]/20 aizome:text-[#12192E]'
-                  : 'bg-slate-900/5 dark:bg-white/10 aizome:bg-white/10 text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80'
+                  ? 'bg-white/20 text-[var(--p-on-primary)]'
+                  : 'bg-[var(--p-surface-card)] text-[var(--p-text-muted)] border border-[var(--p-border)]/60'
               }`}
             >
               {toPersianDigits(count)}

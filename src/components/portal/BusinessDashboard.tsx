@@ -1,26 +1,34 @@
 import React, {useMemo, useState} from 'react';
 import {
-  AlertTriangle,
   Archive,
-  ArrowLeftRight,
   ArrowRight,
+  Banknote,
   BarChart3,
   BellRing,
   Building2,
   CalendarDays,
   ChevronLeft,
+  Clock,
   Edit3,
+  FilePenLine,
   FileSpreadsheet,
   FileText,
-  FolderOpen,
   FolderPlus,
+  Gavel,
   History,
+  IdCard,
   LayoutDashboard,
   List,
+  ListTodo,
   MessageSquare,
+  PanelRightClose,
+  PanelRightOpen,
   Plus,
   Printer,
+  ReceiptText,
   Search,
+  ShieldCheck,
+  Store,
   Trash2,
   UserCheck,
   Wallet,
@@ -47,7 +55,6 @@ import {
   canOpenWorkflow,
   formatDocumentTitle,
   getCaseAlertEvaluation,
-  getDueBadgeText,
   getEffectiveWorkflowStage,
   getWorkflowBadgeInfo,
   TaxCaseChain,
@@ -66,7 +73,6 @@ import {
 import {
   daysUntilJalaliDate,
   formatRials,
-  getTodayJalaliString,
   toEnglishDigits,
   toPersianDigits,
 } from '../../utils/jalali';
@@ -156,9 +162,32 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   const [deleteConfirmChain, setDeleteConfirmChain] =
     useState<TaxCaseChain | null>(null);
   const [paymentsCaseId, setPaymentsCaseId] = useState<string | null>(null);
-  const [sidebarHovered, setSidebarHovered] = useState(false);
-  const [sidebarSelectActive, setSidebarSelectActive] = useState(false);
-  const isSidebarExpanded = sidebarHovered || sidebarSelectActive;
+  const [sidebarCompact, setSidebarCompact] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('agahim_sidebar_compact') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [expandedBreakdowns, setExpandedBreakdowns] = useState<
+    Record<string, boolean>
+  >({});
+
+  const toggleSidebarPinned = () => {
+    setSidebarCompact((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('agahim_sidebar_compact', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const toggleBreakdown = (caseId: string) => {
+    setExpandedBreakdowns((prev) => ({...prev, [caseId]: !prev[caseId]}));
+  };
 
   const workflowCase = useMemo(
     () => cases.find((c) => c.id === workflowCaseId) ?? null,
@@ -1212,20 +1241,38 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
     }
   };
 
+  const getTaxTypeIcon = (type: TaxType) => {
+    switch (type) {
+      case 'مالیات بر عملکرد':
+        return <Building2 className="w-5 h-5" aria-hidden="true" />;
+      case 'مالیات بر ارزش افزوده':
+        return <ReceiptText className="w-5 h-5" aria-hidden="true" />;
+      case 'مالیات بر حقوق':
+        return <IdCard className="w-5 h-5" aria-hidden="true" />;
+      case 'مالیات تکلیفی':
+        return <Banknote className="w-5 h-5" aria-hidden="true" />;
+      case 'قانون پایانه‌های فروشگاهی':
+        return <Store className="w-5 h-5" aria-hidden="true" />;
+      case 'ماده ۱۶۹ مکرر':
+      default:
+        return <FileText className="w-5 h-5" aria-hidden="true" />;
+    }
+  };
+
   const renderChainsTable = (items: TaxCaseChain[]) => (
-    <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 overflow-hidden">
+    <div className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-right border-collapse">
           <thead>
-            <tr className="border-b border-slate-200 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 bg-[#EDE0C6]/75 dark:bg-[#090A10]/80 aizome:bg-[#151E3A] text-[11px] font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
-              <th className="py-1 px-4">پرونده</th>
-              <th className="py-1 px-4">مبلغ کل بدهی</th>
-              <th className="py-1 px-4">وضعیت پرونده</th>
-              <th className="py-1 px-4">مهلت اقدام</th>
-              <th className="no-print py-1 px-4 text-left">اقدام بعدی و ابزارها</th>
+            <tr className="border-b border-[var(--p-border)] bg-[var(--p-surface-low)] text-[11px] font-semibold text-[var(--p-text-muted)]">
+              <th className="py-2.5 px-4">پرونده</th>
+              <th className="py-2.5 px-4">مبلغ کل بدهی</th>
+              <th className="py-2.5 px-4">وضعیت پرونده</th>
+              <th className="py-2.5 px-4">مهلت اقدام</th>
+              <th className="no-print py-2.5 px-4 text-left">اقدام بعدی و ابزارها</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200/70 dark:divide-[#2F6BFF]/20 aizome:divide-[#DCDFE0]/15 text-xs">
+          <tbody className="divide-y divide-[var(--p-border)] text-xs">
             {items.map((chain) => {
               const latest = chain.latestCase;
               const isEvents = resolveCaseEngine(latest) === 'events';
@@ -1237,10 +1284,6 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                     derived!.informationalDeadline?.date ??
                     '')
                 : latest.dueDate;
-              const dueInfo = getDueBadgeText(
-                effectiveDueDate,
-                alertSettings.leadDays,
-              );
               const statusInfo = getWorkflowBadgeInfo(latest);
               const finalIssued = isEvents
                 ? (derived?.isFinalized ?? false)
@@ -1293,26 +1336,26 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                       setTimelineChainId(chain.id);
                     }
                   }}
-                  className="hover:bg-[#F4EAD5]/70 dark:hover:bg-[#111B3D]/60 aizome:hover:bg-[#273661]/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3EA5] dark:focus-visible:ring-[#FF7A1A] transition-colors cursor-pointer"
+                  className="hover:bg-[var(--p-surface-low)]/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-primary)] transition-colors cursor-pointer"
                 >
                   {/* Col 1: Title + clean unboxed metadata */}
-                  <td className="py-1 px-4">
+                  <td className="py-2 px-4">
                     <div className="flex items-center gap-2">
-                      <p className="font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                      <p className="font-bold text-[var(--p-text)]">
                         {formatDocumentTitle(latest)}
                       </p>
                       {chain.nodes.length > 1 && (
-                        <span className="px-1.5 py-0.5 rounded bg-[#EDE0C6] dark:bg-[#2F6BFF]/25 aizome:bg-[#DCDFE0]/15 text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#DCDFE0] text-[10px] font-bold">
+                        <span className="px-1.5 py-0.5 rounded bg-[var(--p-surface-container)] text-[var(--p-primary-text)] text-[10px] font-semibold">
                           · {toPersianDigits(chain.nodes.length)} مرحله
                         </span>
                       )}
                       {totalAttachments > 0 && (
-                        <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                        <span className="text-[10px] font-semibold text-[var(--p-text-muted)]">
                           · {toPersianDigits(totalAttachments)} سند
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 mt-0">
+                    <p className="text-[11px] text-[var(--p-text-muted)] mt-0.5">
                       <span>{latest.taxType}</span>
                       {latest.season && (
                         <>
@@ -1328,8 +1371,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   </td>
 
                   {/* Col 2: Total Debt */}
-                  <td className="py-1 px-4 whitespace-nowrap">
-                    <p className="font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0] tabular-nums">
+                  <td className="py-2 px-4 whitespace-nowrap">
+                    <p className="font-bold text-[var(--p-text)] tabular-nums">
                       {formatRials(chain.currentDebtRials)}
                     </p>
                   </td>
@@ -1486,7 +1529,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                         <button
                           type="button"
                           onClick={() => setWorkflowCaseId(latest.id)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#1E3B2F] hover:bg-[#162C23] dark:bg-[#2F6BFF] dark:hover:bg-[#1F56E0] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-[#FAF4E6] dark:text-white aizome:text-[#12192E] px-3 py-1.5 text-[11px] font-bold shadow-sm transition-colors"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-3 py-1.5 text-[11px] font-bold transition-colors"
                         >
                           <span>{nextActionLabel}</span>
                           <ChevronLeft className="w-3.5 h-3.5 shrink-0" />
@@ -1500,24 +1543,24 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                       <button
                         type="button"
                         onClick={() => setPaymentsCaseId(latest.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#16203B] px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
                         title="مدیریت پرداخت‌های جزئی و اقساط"
                       >
-                        <Wallet className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 aizome:text-[#FF7A40]" />
+                        <Wallet className="w-3.5 h-3.5 text-[var(--p-primary-text)]" />
                         <span>پرداخت‌ها</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setTimelineChainId(chain.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#16203B] px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
                       >
-                        <History className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40]" />
+                        <History className="w-3.5 h-3.5 text-[var(--p-primary-text)]" />
                         <span>خط زمانی</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => handleOpenEditCase(latest, true)}
-                        className="p-1.5 rounded-lg text-slate-500 aizome:text-[#DCDFE0]/65 hover:text-slate-900 dark:hover:text-white aizome:hover:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69]"
+                        className="p-1.5 rounded-lg text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
                         aria-label="ویرایش آخرین برگه"
                         title="ویرایش مشخصات پایه"
                       >
@@ -1526,7 +1569,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                       <button
                         type="button"
                         onClick={() => setDeleteConfirmChain(chain)}
-                        className="p-1.5 rounded-lg text-slate-500 aizome:text-[#DCDFE0]/65 hover:text-rose-600 dark:hover:text-rose-400 aizome:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 aizome:hover:bg-rose-950/40"
+                        className="p-1.5 rounded-lg text-[var(--p-text-muted)] hover:text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)] transition-colors"
                         aria-label="حذف پرونده"
                         title="حذف کامل پرونده و سوابق"
                       >
@@ -1619,17 +1662,14 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
 
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 ml-1">
-          سال مالی:
-        </span>
-        <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#151E3A] border border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/25">
+        <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)]">
           <button
             type="button"
             onClick={() => setFilterYear(null)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
               filterYear === null
-                ? 'bg-[#FF3EA5] text-[#090A10] dark:bg-[#FF7A1A] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:text-[#12192E] shadow-sm'
-                : 'text-[#1E3B2F]/75 dark:text-[#F6F4EE]/75 aizome:text-[#DCDFE0]/75 hover:text-[#1E3B2F] dark:hover:text-white aizome:hover:text-[#DCDFE0]'
+                ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
             }`}
           >
             همه سال‌ها
@@ -1639,10 +1679,10 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
               key={yr}
               type="button"
               onClick={() => setFilterYear(yr)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold font-mono-num transition-colors whitespace-nowrap ${
+              className={`px-3 py-1 rounded-lg text-xs font-semibold font-mono-num transition-colors whitespace-nowrap ${
                 filterYear === yr
-                  ? 'bg-[#FF3EA5] text-[#090A10] dark:bg-[#FF7A1A] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:text-[#12192E] shadow-sm'
-                  : 'text-[#1E3B2F]/75 dark:text-[#F6F4EE]/75 aizome:text-[#DCDFE0]/75 hover:text-[#1E3B2F] dark:hover:text-white aizome:hover:text-[#DCDFE0]'
+                  ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                  : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
               }`}
             >
               {toPersianDigits(yr)}
@@ -1682,67 +1722,72 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         </p>
       </div>
 
-      {/* Main RTL Workspace: Right-Aligned Vertical Sidebar + Content Viewport */}
-      <div dir="rtl" className="flex flex-col md:flex-row gap-5 lg:gap-6 items-start">
-        {/* Right-Aligned Vertical Sidebar (auto-collapses to icons on desktop when mouse leaves) */}
+      {/* Main RTL Two-Column Workspace */}
+      <div
+        dir="rtl"
+        className="flex flex-col lg:flex-row gap-6 items-start"
+      >
+        {/* Pinned Right-Aligned Sidebar (Manual toggle — NO auto-collapse on hover) */}
         <aside
-          aria-label="منوی عمودی کارپوشه"
-          onMouseEnter={() => setSidebarHovered(true)}
-          onMouseLeave={() => setSidebarHovered(false)}
-          className={`no-print w-full shrink-0 md:sticky md:top-20 rounded-2xl bg-[#1E3B2F] border border-[#2C5242] text-[#F4EAD5] dark:bg-[#0E1630] dark:border-[#2F6BFF]/45 dark:text-[#F6F4EE] aizome:bg-[#16203B] aizome:border-[#DCDFE0]/25 aizome:text-[#DCDFE0] transition-all duration-200 shadow-sm ${
-            isSidebarExpanded
-              ? 'md:w-[248px] lg:w-[264px] p-4 space-y-4'
-              : 'p-4 space-y-4 md:w-[68px] md:p-2.5 md:space-y-3'
+          aria-label="منوی عمودی پرتال مشتریان"
+          className={`no-print w-full shrink-0 lg:sticky lg:top-20 rounded-2xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] p-4 flex flex-col gap-4 transition-[width] duration-150 ${
+            sidebarCompact ? 'lg:w-[180px]' : 'lg:w-[260px]'
           }`}
         >
-          {/* Active Business Identity & Quick Switcher */}
-          <div className="space-y-3">
-            <div
-              className={`flex items-start gap-3 min-w-0 ${
-                isSidebarExpanded ? '' : 'md:justify-center'
-              }`}
-              title={business.name}
-            >
-              <div className="w-10 h-10 rounded-xl bg-[#2C5242] border border-[#F4EAD5]/20 dark:bg-[#2F6BFF]/25 dark:border-[#2F6BFF]/45 aizome:bg-[#222F55] aizome:border-[#DCDFE0]/25 flex items-center justify-center shrink-0">
+          {/* Business Identity & Manual Collapse Toggle */}
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0" title={business.name}>
+              <div className="w-10 h-10 rounded-xl bg-[var(--p-sidebar-surface)] flex items-center justify-center shrink-0">
                 {business.entityType === 'حقوقی' ? (
-                  <Building2 className="w-5 h-5 text-[#F4EAD5] dark:text-[#90AEFF] aizome:text-[#DCDFE0]" />
+                  <Building2
+                    className="w-5 h-5 text-[var(--p-sidebar-text)]"
+                    aria-hidden="true"
+                  />
                 ) : (
-                  <UserCheck className="w-5 h-5 text-[#F4EAD5] dark:text-[#90AEFF] aizome:text-[#DCDFE0]" />
+                  <UserCheck
+                    className="w-5 h-5 text-[var(--p-sidebar-text)]"
+                    aria-hidden="true"
+                  />
                 )}
               </div>
-              <div
-                className={`min-w-0 flex-1 ${
-                  isSidebarExpanded ? '' : 'md:hidden'
-                }`}
-              >
-                <p className="text-[11px] font-semibold text-[#F4EAD5]/80 dark:text-[#90AEFF] aizome:text-[#DCDFE0]/75">
-                  شخص {business.entityType} · {business.city || 'تهران'}
-                </p>
-                <h2 className="text-sm font-extrabold text-[#FAF4E6] dark:text-white aizome:text-[#DCDFE0] truncate mt-0.5">
+              <div className="min-w-0">
+                {!sidebarCompact && (
+                  <p className="text-xs font-semibold text-[var(--p-sidebar-muted)] truncate">
+                    شخص {business.entityType} · {business.city || 'تهران'}
+                  </p>
+                )}
+                <h2 className="text-[15px] font-bold leading-6 text-[var(--p-sidebar-text)] truncate">
                   {business.name}
                 </h2>
-                <p className="text-[11px] text-[#F4EAD5]/70 dark:text-[#F6F4EE]/70 aizome:text-[#DCDFE0]/65 font-mono-num mt-0.5">
-                  {business.entityType === 'حقوقی' ? 'شناسه ملی' : 'کد ملی'}:{' '}
-                  {toPersianDigits(business.nationalId)}
-                </p>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={toggleSidebarPinned}
+              aria-label="جمع یا باز کردن منو"
+              title={sidebarCompact ? 'باز کردن منو' : 'جمع کردن منو'}
+              className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--p-sidebar-surface)] text-[var(--p-sidebar-muted)] hover:text-[var(--p-sidebar-text)] transition-colors shrink-0"
+            >
+              {sidebarCompact ? (
+                <PanelRightOpen className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <PanelRightClose className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
 
+          {/* Quick Business Switcher */}
+          <div className="flex flex-col gap-2">
             {allBusinesses.length > 1 && (
               <select
                 aria-label="تغییر سریع کسب‌وکار"
                 value={business.id}
-                onFocus={() => setSidebarSelectActive(true)}
-                onBlur={() => setSidebarSelectActive(false)}
                 onChange={(e) => {
-                  setSidebarSelectActive(false);
                   setFilterTaxType('all');
                   setFilterYear(null);
                   onSwitchBusiness(e.target.value);
                 }}
-                className={`w-full rounded-xl border border-[#355E4C] bg-[#162C23] dark:border-[#2F6BFF]/40 dark:bg-[#111B3D] aizome:border-[#DCDFE0]/25 aizome:bg-[#151E3A] px-3 py-2 text-xs font-semibold text-[#F4EAD5] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] focus:outline-none focus:ring-2 focus:ring-[#F4EAD5]/40 dark:focus:ring-[#2F6BFF] aizome:focus:ring-[#FF5B14] min-h-[38px] ${
-                  isSidebarExpanded ? '' : 'md:hidden'
-                }`}
+                className="w-full rounded-xl bg-[var(--p-sidebar-surface)] border border-[var(--p-sidebar-border)] text-[var(--p-sidebar-text)] px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--p-primary-container)] min-h-[38px]"
               >
                 {allBusinesses.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -1757,27 +1802,21 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
               onClick={onOpenBusinessList}
               title="بازگشت به لیست کسب‌وکارها"
               aria-label="بازگشت به لیست کسب‌وکارها"
-              className={`w-full rounded-xl border border-[#355E4C] bg-[#162C23]/80 text-xs font-semibold text-[#F4EAD5] hover:bg-[#2C5242] dark:border-[#2F6BFF]/40 dark:bg-[#111B3D] dark:text-[#F6F4EE] dark:hover:bg-[#1A2959] aizome:border-[#DCDFE0]/25 aizome:bg-[#1C2747] aizome:text-[#DCDFE0] aizome:hover:bg-[#273661] transition-colors min-h-[38px] flex items-center justify-center gap-2 whitespace-nowrap ${
-                isSidebarExpanded ? 'px-3 py-2' : 'px-3 py-2 md:px-0'
-              }`}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-sidebar-surface)] text-[var(--p-sidebar-text)] px-3 py-2 text-xs font-semibold hover:opacity-90 transition-opacity min-h-[38px]"
             >
-              <ArrowRight
-                className={`w-4 h-4 shrink-0 ${
-                  isSidebarExpanded ? 'md:hidden' : ''
-                }`}
-              />
-              <span className={isSidebarExpanded ? '' : 'md:hidden'}>
-                بازگشت به لیست کسب‌وکارها
+              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {sidebarCompact
+                  ? 'کسب‌وکارها'
+                  : 'بازگشت به لیست کسب‌وکارها'}
               </span>
             </button>
           </div>
 
-          <div className="border-t border-[#2C5242] dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/15" />
-
-          {/* Vertical Right-Aligned Navigation Items */}
+          {/* Navigation Links */}
           <nav
-            aria-label="منوی عمودی بخش‌های سامانه"
-            className="flex flex-col gap-1"
+            aria-label="بخش‌های کارپوشه"
+            className="flex flex-col gap-1 pt-3 border-t border-[var(--p-sidebar-surface)]"
           >
             {sidebarItems.map((item) => {
               const isActive = activeTab === item.id;
@@ -1786,89 +1825,60 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onChangeTab(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
                   title={item.label}
-                  aria-label={item.label}
-                  className={`relative w-full flex items-center rounded-xl text-xs transition-colors min-h-[42px] text-right ${
-                    isSidebarExpanded
-                      ? 'justify-between gap-2 px-3 py-2.5'
-                      : 'justify-between gap-2 px-3 py-2.5 md:justify-center md:px-0'
-                  } ${
+                  className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-[13px] transition-colors min-h-[40px] text-right ${
                     isActive
-                      ? 'bg-[#FF3EA5] text-[#090A10] border border-[#FF3EA5] dark:bg-[#FF7A1A] dark:text-[#090A10] dark:border-[#FF7A1A] aizome:bg-[#FF5B14] aizome:text-[#12192E] aizome:border-[#FF5B14] font-bold shadow-sm'
-                      : 'text-[#F4EAD5]/85 dark:text-[#F6F4EE]/85 aizome:text-[#DCDFE0]/80 border border-transparent hover:bg-white/10 aizome:hover:bg-[#222F55] hover:text-white aizome:hover:text-[#DCDFE0] font-medium'
+                      ? 'bg-[var(--p-primary-container)] text-white font-bold'
+                      : 'text-[var(--p-sidebar-muted)] hover:bg-[var(--p-sidebar-surface)] hover:text-[var(--p-sidebar-text)] font-semibold'
                   }`}
                 >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className={
-                        isActive
-                          ? 'text-[#090A10] aizome:text-[#12192E]'
-                          : 'text-[#F4EAD5]/65 dark:text-[#90AEFF]/80 aizome:text-[#DCDFE0]/70'
-                      }
-                    >
-                      {item.icon}
-                    </span>
-                    <span
-                      className={`truncate whitespace-nowrap ${
-                        isSidebarExpanded ? '' : 'md:hidden'
-                      }`}
-                    >
-                      {item.label}
-                    </span>
+                  <span className="flex items-center gap-2 min-w-0">
+                    {item.icon}
+                    <span className="truncate">{item.label}</span>
                   </span>
-                  {item.meta && (
+                  {item.meta && !sidebarCompact && (
                     <span
                       className={`text-[11px] tabular-nums shrink-0 ${
-                        isSidebarExpanded ? '' : 'md:hidden'
-                      } ${
                         isActive
-                          ? 'px-1.5 py-0.5 rounded-md bg-[#090A10]/15 aizome:bg-[#12192E]/15 text-[#090A10] aizome:text-[#12192E] font-bold'
-                          : item.metaUrgent
-                            ? 'px-1.5 py-0.5 rounded-md bg-[#FAF4E6] text-[#1E3B2F] dark:bg-[#2F6BFF] dark:text-white aizome:bg-[#DCDFE0] aizome:text-[#1C2747] font-bold'
-                            : 'text-[#F4EAD5]/65 dark:text-[#F6F4EE]/65 aizome:text-[#DCDFE0]/65'
+                          ? 'px-2 py-0.5 rounded-md bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] font-semibold'
+                          : 'text-[var(--p-sidebar-muted)] font-semibold'
                       }`}
                     >
                       {item.meta}
                     </span>
-                  )}
-                  {!isSidebarExpanded && item.metaUrgent && (
-                    <span
-                      aria-hidden="true"
-                      className="hidden md:block absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#FAF4E6] dark:bg-[#2F6BFF] aizome:bg-[#FF5B14]"
-                    />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          <div className="border-t border-[#2C5242] dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/15 pt-3">
+          {/* Single Primary Sidebar CTA */}
+          <div className="pt-3 border-t border-[var(--p-sidebar-surface)]">
             <button
               type="button"
               onClick={() => handleOpenNewCase()}
               title="ثبت پرونده مالیاتی جدید"
               aria-label="ثبت پرونده مالیاتی جدید"
-              className={`w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] text-xs font-bold transition-colors min-h-[42px] whitespace-nowrap shadow-sm ${
-                isSidebarExpanded ? 'px-4 py-2.5' : 'px-4 py-2.5 md:px-0'
-              }`}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-3 py-2.5 min-h-[40px] text-[13px] font-bold transition-colors"
             >
-              <Plus className="w-4 h-4 shrink-0" />
-              <span className={isSidebarExpanded ? '' : 'md:hidden'}>
-                ثبت پرونده مالیاتی جدید
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {sidebarCompact ? 'ثبت جدید' : 'ثبت پرونده مالیاتی جدید'}
               </span>
             </button>
           </div>
         </aside>
 
         {/* Main Content Viewport */}
-        <div className="flex-1 min-w-0 w-full space-y-5">
+        <div className="flex-1 min-w-0 w-full flex flex-col gap-6">
           {/* Active Section Header Strip */}
-          <div className="no-print rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <section className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] truncate">
+              <h1 className="text-xl sm:text-[22px] font-extrabold leading-8 text-[var(--p-text)] truncate">
                 {sectionHeaderInfo[activeTab].title}
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 mt-0.5 truncate">
+              <p className="text-xs leading-5 text-[var(--p-text-muted)] mt-0.5">
                 {sectionHeaderInfo[activeTab].subtitle}
               </p>
             </div>
@@ -1878,9 +1888,12 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeTab('cases')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#16203B] px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] transition-colors whitespace-nowrap min-h-[38px]"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-surface-card)] text-[var(--p-text)] border border-[var(--p-border)] px-4 py-2 min-h-[40px] text-[13px] font-bold hover:bg-[var(--p-surface-low)] transition-colors whitespace-nowrap"
                 >
-                  <List className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40]" />
+                  <List
+                    className="w-4 h-4 text-[var(--p-primary-text)] shrink-0"
+                    aria-hidden="true"
+                  />
                   <span>مشاهده لیست کامل داده‌ها</span>
                 </button>
               )}
@@ -1888,112 +1901,176 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => exportCasesToExcelCsv(business, filteredCases)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#16203B] px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] transition-colors whitespace-nowrap min-h-[38px]"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-surface-card)] text-[var(--p-text)] border border-[var(--p-border)] px-4 py-2 min-h-[40px] text-[13px] font-bold hover:bg-[var(--p-surface-low)] transition-colors whitespace-nowrap"
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40]" />
+                  <FileSpreadsheet
+                    className="w-4 h-4 text-[var(--p-primary-text)] shrink-0"
+                    aria-hidden="true"
+                  />
                   <span>خروجی اکسل</span>
                 </button>
               )}
+              {activeTab === 'calendar' && (
+                <div className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3.5 py-2 shrink-0">
+                  <BellRing
+                    className="w-[18px] h-[18px] text-[var(--p-primary-text)] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="text-xs font-semibold text-[var(--p-text)] tabular-nums whitespace-nowrap">
+                    {alertSettings.leadDays === 0
+                      ? 'هشدار خودکار: روز سررسید'
+                      : `هشدار خودکار: ${toPersianDigits(alertSettings.leadDays)} روز قبل از سررسید`}
+                  </span>
+                </div>
+              )}
+              {activeTab === 'reports' && (
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3.5 py-2 text-xs font-semibold text-[var(--p-text)] shrink-0 whitespace-nowrap">
+                  <ShieldCheck
+                    className="w-[18px] h-[18px] text-[var(--p-primary-text)] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>همگام با آخرین مرحله هر زنجیره</span>
+                </span>
+              )}
             </div>
-          </div>
+          </section>
 
           {/* VIEW 1: Executive Dashboard Overview (Separated from Data Table) */}
           {activeTab === 'dashboard' && (
-            <div className="space-y-5">
-              {/* Executive Summary Strip (4 clean metrics, deduplicated across chains) */}
-              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
-                <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-4">
-                  <p className="text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
-                    پرونده‌های جاری (نیازمند پیگیری)
-                  </p>
-                  <p className="mt-1.5 text-2xl font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] tabular-nums">
+            <div className="flex flex-col gap-6">
+              {/* 4 Executive KPI Cards */}
+              <section
+                aria-label="شاخص‌های کلیدی مالیاتی"
+                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch"
+              >
+                {/* KPI 1 */}
+                <article className="h-full rounded-2xl bg-[var(--p-surface-card)] text-[var(--p-text)] border border-[var(--p-border)] p-4 flex flex-col justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs text-[var(--p-text-muted)]">
+                      پرونده‌های جاری
+                    </h3>
+                    <ListTodo
+                      className="w-[18px] h-[18px] text-[var(--p-primary-text)] shrink-0"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <p className="text-[30px] leading-10 font-extrabold text-[var(--p-text)] tabular-nums">
                     {toPersianDigits(kpis.activeCount)}
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
-                    از مجموع {toPersianDigits(kpis.totalChainsCount)} پرونده ·{' '}
-                    <span
-                      className={
-                        kpis.urgentCount > 0
-                          ? 'inline-block px-1.5 py-0.5 rounded-md bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#2F6BFF] dark:text-white aizome:bg-[#DCDFE0] aizome:text-[#1C2747] font-bold'
-                          : ''
-                      }
-                    >
-                      {toPersianDigits(kpis.urgentCount)} مورد فوری
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--p-text-muted)] tabular-nums">
+                      از مجموع {toPersianDigits(kpis.totalChainsCount)} پرونده
                     </span>
-                  </p>
-                </div>
+                    {kpis.urgentCount > 0 && (
+                      <span className="rounded-lg bg-[var(--p-warning-bg)] text-[var(--p-warning-text)] px-2 py-0.5 text-xs font-semibold tabular-nums whitespace-nowrap">
+                        {toPersianDigits(kpis.urgentCount)} مورد فوری
+                      </span>
+                    )}
+                  </div>
+                </article>
 
-                <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-4">
-                  <p className="text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
-                    کل بدهی مالیاتی جاری و قطعی
-                  </p>
-                  <p className="mt-1.5 text-base sm:text-lg font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] tabular-nums truncate">
+                {/* KPI 2 */}
+                <article className="h-full rounded-2xl bg-[var(--p-surface-card)] text-[var(--p-text)] border border-[var(--p-border)] p-4 flex flex-col justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs text-[var(--p-text-muted)]">
+                      کل بدهی مالیاتی جاری
+                    </h3>
+                    <Wallet
+                      className="w-[18px] h-[18px] text-[var(--p-primary-text)] shrink-0"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <p className="text-lg font-extrabold leading-7 text-[var(--p-text)] tabular-nums truncate">
                     {formatRials(kpis.totalLiabilityDebt)}
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                  <p className="text-xs font-semibold text-[var(--p-text-muted)]">
                     بر اساس آخرین مرحله هر پرونده
                   </p>
-                </div>
+                </article>
 
-                <div className="rounded-2xl border border-[#1E3B2F]/25 bg-[#EDE0C6] dark:border-[#2F6BFF]/55 dark:bg-[#111B3D] aizome:border-[#DCDFE0]/30 aizome:bg-[#273661] p-4">
-                  <p className="text-xs text-[#1E3B2F] dark:text-[#F6F4EE]/85 aizome:text-[#DCDFE0]/85 font-medium">
-                    مبالغ در حال اعتراض (۲۳۸ / هیأت)
-                  </p>
-                  <p className="mt-1.5 text-base sm:text-lg font-extrabold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] tabular-nums truncate">
+                {/* KPI 3 */}
+                <article className="h-full rounded-2xl bg-[var(--p-surface-low)] text-[var(--p-text)] border border-[var(--p-border)] p-4 flex flex-col justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs text-[var(--p-text-muted)]">
+                      در حال اعتراض (۲۳۸ / هیأت)
+                    </h3>
+                    <Gavel
+                      className="w-[18px] h-[18px] text-[var(--p-primary-text)] shrink-0"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <p className="text-lg font-extrabold leading-7 text-[var(--p-primary-text)] tabular-nums truncate">
                     {formatRials(kpis.disputeDebt)}
                   </p>
-                  <p className="mt-1 text-[11px] text-[#1E3B2F]/75 dark:text-slate-300 aizome:text-[#DCDFE0]/75 tabular-nums">
+                  <p className="text-xs font-semibold text-[var(--p-text-muted)] tabular-nums">
                     {toPersianDigits(kpis.disputeCount)} پرونده در جریان رسیدگی
                   </p>
-                </div>
+                </article>
 
-                <div
-                  className={`rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border p-4 ${
+                {/* KPI 4 */}
+                <article
+                  className={`h-full rounded-2xl bg-[var(--p-surface-card)] text-[var(--p-text)] border p-4 flex flex-col justify-between gap-2 ${
                     kpis.nearest
-                      ? 'border-[#1E3B2F]/45 dark:border-[#2F6BFF]/70 aizome:border-[#FF5B14]/65'
-                      : 'border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20'
+                      ? 'border-[var(--p-warning)]'
+                      : 'border-[var(--p-border)]'
                   }`}
                 >
-                  <p className="text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
-                    نزدیک‌ترین سررسید اقدام
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs text-[var(--p-text-muted)]">
+                      نزدیک‌ترین سررسید اقدام
+                    </h3>
+                    <Clock
+                      className={`w-[18px] h-[18px] shrink-0 ${
+                        kpis.nearest
+                          ? 'text-[var(--p-warning)]'
+                          : 'text-[var(--p-primary-text)]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </div>
                   {kpis.nearest ? (
                     <>
-                      <p className="mt-1.5 text-base sm:text-lg font-extrabold text-rose-700 dark:text-rose-400 aizome:text-rose-300 tabular-nums truncate">
+                      <p className="text-lg font-extrabold leading-7 text-[var(--p-error)] tabular-nums truncate">
                         {kpis.nearest.daysLeft < 0
                           ? `${toPersianDigits(Math.abs(kpis.nearest.daysLeft))} روز تاخیر`
                           : kpis.nearest.daysLeft === 0
                             ? 'امروز آخرین مهلت'
                             : `${toPersianDigits(kpis.nearest.daysLeft)} روز مانده`}
                       </p>
-                      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 truncate">
+                      <p className="text-xs font-semibold text-[var(--p-text-muted)] truncate">
                         {formatDocumentTitle(kpis.nearest.taxCase)} ·{' '}
                         {kpis.nearest.taxCase.taxType}
                         {kpis.nearest.taxCase.season
-                          ? ` (فصل ${kpis.nearest.taxCase.season})`
+                          ? ` (${kpis.nearest.taxCase.season})`
                           : ''}
                       </p>
                     </>
                   ) : (
                     <>
-                      <p className="mt-1.5 text-base font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#DCDFE0]">
+                      <p className="text-lg font-extrabold leading-7 text-[var(--p-primary-text)]">
                         بدون سررسید فوری
                       </p>
-                      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                      <p className="text-xs font-semibold text-[var(--p-text-muted)]">
                         همه مهلت‌ها در وضعیت عادی هستند
                       </p>
                     </>
                   )}
-                </div>
-              </div>
+                </article>
+              </section>
 
-              {/* Action-First Urgent Queue Strip (نیازمند اقدام فوری) */}
+              {/* Action-First Urgent Queue (Clean 2-Line Scannable Rows) */}
               {upcomingAlerts.length > 0 && (
-                <section className="no-print rounded-2xl border border-[#1E3B2F]/25 bg-[#EDE0C6] dark:border-[#2F6BFF]/50 dark:bg-[#111B3D] aizome:border-[#DCDFE0]/25 aizome:bg-[#273661] p-4 space-y-2.5">
+                <section
+                  aria-label="کارتابل اقدام فوری"
+                  className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-5 sm:p-6 flex flex-col gap-4"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <AlertTriangle className="w-4 h-4 text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] shrink-0" />
-                      <h2 className="text-xs sm:text-sm font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                      <BellRing
+                        className="w-5 h-5 text-[var(--p-warning)] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <h2 className="text-[15px] font-bold text-[var(--p-text)]">
                         کارتابل اقدام فوری (
                         {toPersianDigits(upcomingAlerts.length)} پرونده)
                       </h2>
@@ -2002,13 +2079,13 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => onChangeTab('calendar')}
-                      className="text-xs font-semibold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] hover:underline whitespace-nowrap"
+                      className="text-xs font-semibold text-[var(--p-primary-text)] hover:underline whitespace-nowrap"
                     >
                       مشاهده تقویم و همه هشدارها ←
                     </button>
                   </div>
 
-                  <div className="divide-y divide-slate-200/80 dark:divide-[#2F6BFF]/25 aizome:divide-[#DCDFE0]/15 rounded-xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-[#1E3B2F]/15 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20">
+                  <div className="divide-y divide-[var(--p-border)] border border-[var(--p-border)] rounded-xl overflow-hidden">
                     {upcomingAlerts
                       .slice(0, 4)
                       .map(({chain, taxCase, daysLeft}) => {
@@ -2017,48 +2094,100 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                           ? getCaseAlertEvaluation(taxCase, alertSettings.leadDays)
                           : null;
                         const displayDue = isEvents
-                          ? (alertEval!.dueDate || taxCase.dueDate)
+                          ? alertEval!.dueDate || taxCase.dueDate
                           : taxCase.dueDate;
                         const stageLabel =
                           getNextCaseActionLabel(
                             taxCase,
                             chain.derivedState ?? null,
                           ) ?? 'تعیین وضعیت';
+                        const isExpanded = Boolean(expandedBreakdowns[taxCase.id]);
+                        const netPrincipalDebt = Math.max(
+                          0,
+                          (taxCase.assessedTaxRials ?? 0) -
+                            (taxCase.article105IncentiveRials ?? 0) -
+                            (taxCase.paidTaxRials ?? 0),
+                        );
+                        const penaltiesTotal = taxCase.taxPenaltiesRials ?? 0;
+                        const hasBreakdown =
+                          (taxCase.assessedTaxRials ?? 0) > 0 ||
+                          penaltiesTotal > 0 ||
+                          Boolean(isEvents && alertEval?.deadlineNote);
+
                         return (
                           <div
                             key={taxCase.id}
-                            className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+                            className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[var(--p-surface-card)]"
                           >
-                            <div className="min-w-0">
-                              <p className="font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] truncate">
-                                {formatDocumentTitle(taxCase)} · {taxCase.taxType}
-                                {taxCase.season ? ` (${taxCase.season})` : ''} ·
-                                سال{' '}
-                                <span className="font-mono-num">
-                                  {toPersianDigits(taxCase.fiscalYear)}
+                            <div className="flex flex-col gap-1 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[13px] font-bold text-[var(--p-text)]">
+                                  {formatDocumentTitle(taxCase)} ·{' '}
+                                  {taxCase.taxType}
+                                  {taxCase.season ? ` (${taxCase.season})` : ''} ·
+                                  سال{' '}
+                                  <span className="font-mono-num">
+                                    {toPersianDigits(taxCase.fiscalYear)}
+                                  </span>
                                 </span>
-                              </p>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 mt-0.5 tabular-nums">
-                                سررسید: {toPersianDigits(displayDue)} ·{' '}
                                 <span
-                                  className={
+                                  role="status"
+                                  className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-semibold tabular-nums ${
                                     daysLeft <= 0
-                                      ? 'text-rose-600 dark:text-rose-400 aizome:text-rose-300 font-bold'
-                                      : 'text-[#6B4210] dark:text-[#FF9240] aizome:text-[#FF7A40] font-bold'
-                                  }
+                                      ? 'bg-[var(--p-error-bg)] text-[var(--p-error-text)]'
+                                      : 'bg-[var(--p-warning-bg)] text-[var(--p-warning-text)]'
+                                  }`}
                                 >
                                   {daysLeft < 0
                                     ? `${toPersianDigits(Math.abs(daysLeft))} روز تاخیر`
                                     : daysLeft === 0
-                                      ? 'امروز'
+                                      ? 'امروز آخرین مهلت'
                                       : `${toPersianDigits(daysLeft)} روز مانده`}
-                                </span>{' '}
-                                · بدهی: {formatRials(chain.currentDebtRials)} · اصل: {formatRials(taxCase.assessedTaxRials ?? 0)} · اصل بدهی مالیاتی: {formatRials(Math.max(0, (taxCase.assessedTaxRials ?? 0) - (taxCase.article105IncentiveRials ?? 0) - (taxCase.paidTaxRials ?? 0)))} · جمع کل جرایم: {formatRials(taxCase.taxPenaltiesRials ?? 0)} · جمع کل بدهی اصل و جرایم: {formatRials(Math.max(0, (taxCase.assessedTaxRials ?? 0) - (taxCase.article105IncentiveRials ?? 0) - (taxCase.paidTaxRials ?? 0)) + (taxCase.taxPenaltiesRials ?? 0))}
-                              </p>
-                              {isEvents && alertEval?.deadlineNote && (
-                                <p className="text-[10px] text-amber-700 dark:text-amber-400 aizome:text-amber-300 mt-0.5">
-                                  {alertEval.deadlineNote}
-                                </p>
+                                </span>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--p-text-muted)] tabular-nums">
+                                <span>
+                                  سررسید:{' '}
+                                  {displayDue ? toPersianDigits(displayDue) : '—'}
+                                </span>
+                                <span>
+                                  بدهی قابل پرداخت:{' '}
+                                  <strong className="text-[var(--p-text)] font-bold">
+                                    {formatRials(chain.currentDebtRials)}
+                                  </strong>
+                                </span>
+                                {hasBreakdown && (
+                                  <button
+                                    type="button"
+                                    aria-expanded={isExpanded}
+                                    onClick={() => toggleBreakdown(taxCase.id)}
+                                    className="text-[var(--p-primary-text)] font-semibold hover:underline"
+                                  >
+                                    {isExpanded
+                                      ? 'بستن جزئیات'
+                                      : 'جزئیات اصل و جرایم'}
+                                  </button>
+                                )}
+                              </div>
+
+                              {isExpanded && (
+                                <div className="pt-1 text-xs text-[var(--p-text-muted)] tabular-nums space-y-0.5">
+                                  <p>
+                                    اصل مالیات:{' '}
+                                    {formatRials(taxCase.assessedTaxRials ?? 0)} ·
+                                    اصل بدهی مالیاتی:{' '}
+                                    {formatRials(netPrincipalDebt)} · جمع کل
+                                    جرایم: {formatRials(penaltiesTotal)} · جمع کل
+                                    بدهی اصل و جرایم:{' '}
+                                    {formatRials(netPrincipalDebt + penaltiesTotal)}
+                                  </p>
+                                  {isEvents && alertEval?.deadlineNote && (
+                                    <p className="text-[var(--p-warning)] font-medium">
+                                      {alertEval.deadlineNote}
+                                    </p>
+                                  )}
+                                </div>
                               )}
                             </div>
 
@@ -2067,51 +2196,59 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setWorkflowCaseId(taxCase.id)}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] px-2.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap"
+                                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-3.5 py-2 min-h-[36px] text-xs font-semibold transition-colors whitespace-nowrap"
                                 >
-                                  <ArrowLeftRight className="w-3 h-3" />
+                                  <FilePenLine
+                                    className="w-4 h-4 shrink-0"
+                                    aria-hidden="true"
+                                  />
                                   <span>{stageLabel}</span>
                                 </button>
                               )}
-                            <SpecialistReferralButton
-                              compact
-                              count={taxCase.specialistReferrals?.length ?? 0}
-                              onClick={() => setReferralCaseId(taxCase.id)}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setTimelineChainId(chain.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/25 bg-[#F4EAD5]/70 dark:bg-[#090A10] aizome:bg-[#16203B] px-2.5 py-1.5 text-[11px] font-semibold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] hover:bg-[#EDE0C6] dark:hover:bg-[#111B3D] aizome:hover:bg-[#2C3C69] whitespace-nowrap"
-                            >
-                              <History className="w-3 h-3" />
-                              <span>خط زمانی</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onSendDeadlineSms(taxCase, daysLeft)
-                              }
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#1E3B2F]/30 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0] bg-[#1E3B2F] dark:bg-[#2F6BFF] aizome:bg-[#DCDFE0] text-[#F4EAD5] dark:text-white aizome:text-[#1C2747] px-2.5 py-1.5 text-[11px] font-bold hover:opacity-90 transition-opacity whitespace-nowrap"
-                            >
-                              <MessageSquare className="w-3 h-3" />
-                              <span>پیامک</span>
-                            </button>
+                              <SpecialistReferralButton
+                                compact
+                                count={taxCase.specialistReferrals?.length ?? 0}
+                                onClick={() => setReferralCaseId(taxCase.id)}
+                              />
+                              <button
+                                type="button"
+                                aria-label="مشاهده خط زمانی"
+                                title="مشاهده خط زمانی"
+                                onClick={() => setTimelineChainId(chain.id)}
+                                className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text-muted)] w-9 h-9 hover:bg-[var(--p-surface-low)] hover:text-[var(--p-text)] transition-colors"
+                              >
+                                <History className="w-[18px] h-[18px]" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="ارسال پیامک یادآور"
+                                title="ارسال پیامک یادآور"
+                                onClick={() =>
+                                  onSendDeadlineSms(taxCase, daysLeft)
+                                }
+                                className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text-muted)] w-9 h-9 hover:bg-[var(--p-surface-low)] hover:text-[var(--p-text)] transition-colors"
+                              >
+                                <MessageSquare
+                                  className="w-[18px] h-[18px]"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            </div>
                           </div>
-                        </div>
                         );
                       })}
                   </div>
                 </section>
               )}
 
-              {/* Tax Types Summary Grid OR Empty State */}
+              {/* Tax Types Summary Section OR Empty State */}
               {cases.length === 0 ? (
-                <div className="rounded-3xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-dashed border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 py-14 px-6 text-center">
-                  <FolderPlus className="w-12 h-12 mx-auto text-[#1E3B2F]/40 dark:text-[#2F6BFF]/60 aizome:text-[#DCDFE0]/50" />
-                  <h2 className="mt-4 text-lg font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                <div className="rounded-2xl bg-[var(--p-surface-card)] border border-dashed border-[var(--p-border)] py-14 px-6 text-center">
+                  <FolderPlus className="w-12 h-12 mx-auto text-[var(--p-text-muted)] opacity-60" />
+                  <h2 className="mt-4 text-lg font-bold text-[var(--p-text)]">
                     داشبورد مالیاتی این کسب‌وکار خالی است
                   </h2>
-                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 max-w-md mx-auto leading-relaxed">
+                  <p className="mt-2 text-sm text-[var(--p-text-muted)] max-w-md mx-auto leading-relaxed">
                     اولین پرونده یا برگ مالیاتی ({business.name}) را ثبت کنید تا
                     وضعیت بدهی، مهلت‌ها و کارپوشه‌های مالیاتی به‌صورت خودکار
                     نمایش داده شوند.
@@ -2119,31 +2256,42 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   <button
                     type="button"
                     onClick={() => handleOpenNewCase()}
-                    className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] px-5 py-3 text-sm font-bold min-h-[46px] shadow-sm"
+                    className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-5 py-3 text-sm font-bold min-h-[44px] transition-colors"
                   >
                     <Plus className="w-4 h-4" />
                     <span>ثبت اولین پرونده مالیاتی</span>
                   </button>
                 </div>
               ) : (
-                <div className="space-y-4">
-                  <div className="no-print rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <section
+                  aria-label="خلاصه وضعیت به تفکیک نوع مالیات"
+                  className="flex flex-col gap-4"
+                >
+                  <div className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 flex flex-wrap items-center justify-between gap-4">
                     <div>
-                      <h2 className="text-sm font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                      <h2 className="text-[15px] font-bold text-[var(--p-text)]">
                         خلاصه وضعیت به تفکیک نوع مالیات
                       </h2>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 mt-0.5">
+                      <p className="text-xs text-[var(--p-text-muted)] mt-0.5">
                         برای مشاهده لیست ردیف‌های هر بخش، روی کارت مربوطه کلیک کنید
                       </p>
                     </div>
                     {renderYearFilterControls()}
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {/* 6 Tax Type Cards */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
                     {taxTypeSummaries.map((item) => {
                       const hasItems = item.totalCount > 0;
+                      const displayedAmount =
+                        item.totalDebt > 0
+                          ? formatRials(item.totalDebt)
+                          : item.refundTotal > 0
+                            ? formatRials(item.refundTotal)
+                            : '۰ ریال';
+
                       return (
-                        <div
+                        <article
                           key={item.taxType}
                           role="button"
                           tabIndex={0}
@@ -2164,103 +2312,86 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                               );
                             }
                           }}
-                          className={`group rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border p-5 flex flex-col justify-between gap-4 transition-colors cursor-pointer ${
-                            hasItems
-                              ? 'border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 hover:border-[#1E3B2F]/60 dark:hover:border-[#2F6BFF] aizome:hover:border-[#FF5B14]/70'
-                              : 'border-slate-200/70 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15 opacity-85 hover:opacity-100 hover:border-slate-300 dark:hover:border-[#2F6BFF]/50 aizome:hover:border-[#DCDFE0]/35'
-                          }`}
+                          className="h-full rounded-2xl bg-[var(--p-surface-card)] text-[var(--p-text)] border border-[var(--p-border)] p-4 flex flex-col justify-between gap-4 hover:border-[var(--p-primary)] transition-colors cursor-pointer"
                         >
-                          <div className="space-y-2">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <div
-                                  className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
-                                    hasItems
-                                      ? 'bg-[#1E3B2F] dark:bg-[#2F6BFF]/20 aizome:bg-[#16203B] border-[#1E3B2F] dark:border-[#2F6BFF]/50 aizome:border-[#DCDFE0]/25 text-[#F4EAD5] dark:text-[#90AEFF] aizome:text-[#DCDFE0]'
-                                      : 'bg-[#EDE0C6]/70 dark:bg-[#090A10] aizome:bg-[#151E3A] border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/15 text-slate-400 aizome:text-[#DCDFE0]/45'
-                                  }`}
-                                >
-                                  <FolderOpen className="w-4 h-4" />
-                                </div>
-                                <div className="min-w-0">
-                                  <h3 className="text-sm sm:text-base font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] truncate">
-                                    {item.taxType}
-                                  </h3>
-                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 mt-0.5 tabular-nums">
-                                    {hasItems ? (
-                                      <>
-                                        <span className="font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/90">
-                                          {toPersianDigits(item.activeCount)}{' '}
-                                          جاری
-                                        </span>
-                                        {' · '}
-                                        <span>
-                                          {toPersianDigits(item.archivedCount)}{' '}
-                                          قطعی/بایگانی
-                                        </span>
-                                        {item.urgentCount > 0 && (
-                                          <>
-                                            {' · '}
-                                            <span className="px-1.5 py-0.5 rounded bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#2F6BFF] dark:text-white aizome:bg-[#DCDFE0] aizome:text-[#1C2747] font-bold">
-                                              {toPersianDigits(
-                                                item.urgentCount,
-                                              )}{' '}
-                                              فوری
-                                            </span>
-                                          </>
-                                        )}
-                                      </>
-                                    ) : (
-                                      'بدون پرونده ثبت‌شده'
-                                    )}
-                                  </p>
-                                </div>
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleOpenNewCase(item.taxType);
-                                }}
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] px-2.5 py-1 text-[11px] font-bold transition-colors shrink-0 shadow-sm"
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div
+                                className={`w-9 h-9 rounded-xl bg-[var(--p-surface-low)] flex items-center justify-center shrink-0 ${
+                                  hasItems
+                                    ? 'text-[var(--p-primary-text)]'
+                                    : 'text-[var(--p-text-muted)]'
+                                }`}
                               >
-                                <Plus className="w-3 h-3" />
-                                <span>ثبت</span>
-                              </button>
+                                {getTaxTypeIcon(item.taxType)}
+                              </div>
+                              <div className="min-w-0">
+                                <h3 className="text-[15px] font-bold leading-6 text-[var(--p-text)] truncate">
+                                  {item.taxType}
+                                </h3>
+                                <p className="text-xs font-semibold text-[var(--p-text-muted)] tabular-nums">
+                                  {hasItems ? (
+                                    <>
+                                      {toPersianDigits(item.activeCount)} جاری ·{' '}
+                                      {toPersianDigits(item.archivedCount)}{' '}
+                                      قطعی/بایگانی
+                                      {item.urgentCount > 0 && (
+                                        <>
+                                          {' · '}
+                                          <span className="text-[var(--p-warning)] font-bold">
+                                            {toPersianDigits(item.urgentCount)}{' '}
+                                            فوری
+                                          </span>
+                                        </>
+                                      )}
+                                    </>
+                                  ) : (
+                                    'بدون پرونده ثبت‌شده'
+                                  )}
+                                </p>
+                              </div>
                             </div>
+
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenNewCase(item.taxType);
+                              }}
+                              className="rounded-lg border border-[var(--p-border)] px-2.5 py-1 text-xs font-semibold text-[var(--p-primary-text)] hover:bg-[var(--p-surface-low)] transition-colors shrink-0 whitespace-nowrap"
+                            >
+                              + ثبت
+                            </button>
                           </div>
 
-                          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 aizome:border-[#DCDFE0]/15 flex items-center justify-between gap-2 text-xs">
+                          <div className="pt-3 border-t border-[var(--p-border)] flex items-center justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                              <span className="block text-xs font-semibold text-[var(--p-text-muted)]">
                                 {item.taxType === 'مالیات بر ارزش افزوده' &&
                                 item.refundTotal > 0 &&
                                 item.totalDebt === 0
                                   ? 'جمع مطالبات استرداد'
                                   : 'جمع بدهی فعلی'}
-                              </p>
-                              <p className="mt-0.5 font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0] tabular-nums truncate">
-                                {item.totalDebt > 0
-                                  ? formatRials(item.totalDebt)
-                                  : item.refundTotal > 0
-                                    ? formatRials(item.refundTotal)
-                                    : '۰ ریال'}
-                              </p>
-                            </div>
-
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] group-hover:translate-x-[-2px] transition-transform shrink-0">
-                              <span>
-                                {hasItems ? 'مشاهده داده‌ها' : 'شروع ثبت'}
                               </span>
-                              <ChevronLeft className="w-3.5 h-3.5" />
+                              <span
+                                className={`text-[13px] font-bold tabular-nums truncate block ${
+                                  hasItems
+                                    ? 'text-[var(--p-text)]'
+                                    : 'text-[var(--p-text-muted)]'
+                                }`}
+                              >
+                                {displayedAmount}
+                              </span>
+                            </div>
+                            <span className="text-xs font-semibold text-[var(--p-primary-text)] whitespace-nowrap shrink-0">
+                              {hasItems ? 'مشاهده داده‌ها ←' : 'شروع ثبت ←'}
                             </span>
                           </div>
-                        </div>
+                        </article>
                       );
                     })}
                   </div>
-                </div>
+                </section>
               )}
             </div>
           )}
@@ -2269,19 +2400,19 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           {activeTab === 'cases' && (
             <div className="space-y-4">
               {cases.length === 0 ? (
-                <div className="rounded-3xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-dashed border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 py-16 px-6 text-center">
-                  <FolderPlus className="w-12 h-12 mx-auto text-[#1E3B2F]/40 dark:text-[#2F6BFF]/60 aizome:text-[#DCDFE0]/50" />
-                  <h2 className="mt-4 text-lg font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                <div className="rounded-2xl bg-[var(--p-surface-card)] border border-dashed border-[var(--p-border)] py-16 px-6 text-center">
+                  <FolderPlus className="w-12 h-12 mx-auto text-[var(--p-text-muted)] opacity-60" />
+                  <h2 className="mt-4 text-lg font-bold text-[var(--p-text)]">
                     هنوز پرونده یا برگه مالیاتی ثبت نشده است
                   </h2>
-                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 max-w-md mx-auto leading-relaxed">
+                  <p className="mt-2 text-sm text-[var(--p-text-muted)] max-w-md mx-auto leading-relaxed">
                     برای مشاهده فهرست داده‌ها و پیگیری مراحل قانونی، اولین پرونده
                     مالیاتی خود را ثبت کنید.
                   </p>
                   <button
                     type="button"
                     onClick={() => handleOpenNewCase()}
-                    className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] px-5 py-3 text-sm font-bold min-h-[46px] shadow-sm"
+                    className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-5 py-3 text-sm font-bold min-h-[44px] transition-colors"
                   >
                     <Plus className="w-4 h-4" />
                     <span>ثبت اولین پرونده مالیاتی</span>
@@ -2290,20 +2421,20 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
               ) : (
                 <>
                   {/* Dedicated Data Filter Toolbar */}
-                  <div className="no-print rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-4 space-y-3.5">
+                  <div className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 space-y-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       {renderYearFilterControls()}
 
                       {/* Bucket Segmented Control: جاری vs بایگانی vs همه */}
                       <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#151E3A] border border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/25">
+                        <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)]">
                           <button
                             type="button"
                             onClick={() => setCaseBucket('active')}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                               caseBucket === 'active'
-                                ? 'bg-[#FF3EA5] text-[#090A10] dark:bg-[#FF7A1A] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:text-[#12192E] shadow-sm'
-                                : 'text-[#1E3B2F]/75 dark:text-[#F6F4EE]/75 aizome:text-[#DCDFE0]/75 hover:text-[#1E3B2F] dark:hover:text-white aizome:hover:text-[#DCDFE0]'
+                                ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                                : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
                             }`}
                           >
                             جاری ({toPersianDigits(bucketCounts.active)})
@@ -2311,10 +2442,10 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => setCaseBucket('archived')}
-                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                            className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                               caseBucket === 'archived'
-                                ? 'bg-[#FF3EA5] text-[#090A10] dark:bg-[#FF7A1A] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:text-[#12192E] shadow-sm'
-                                : 'text-[#1E3B2F]/75 dark:text-[#F6F4EE]/75 aizome:text-[#DCDFE0]/75 hover:text-[#1E3B2F] dark:hover:text-white aizome:hover:text-[#DCDFE0]'
+                                ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                                : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
                             }`}
                           >
                             <Archive className="w-3 h-3" />
@@ -2326,10 +2457,10 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => setCaseBucket('all')}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                               caseBucket === 'all'
-                                ? 'bg-[#FF3EA5] text-[#090A10] dark:bg-[#FF7A1A] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:text-[#12192E] shadow-sm'
-                                : 'text-[#1E3B2F]/75 dark:text-[#F6F4EE]/75 aizome:text-[#DCDFE0]/75 hover:text-[#1E3B2F] dark:hover:text-white aizome:hover:text-[#DCDFE0]'
+                                ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                                : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
                             }`}
                           >
                             همه ({toPersianDigits(bucketCounts.all)})
@@ -2339,7 +2470,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                         <button
                           type="button"
                           onClick={() => handleOpenNewCase()}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap min-h-[38px] shadow-sm"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap min-h-[38px]"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>ثبت جدید</span>
@@ -2348,15 +2479,15 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                     </div>
 
                     {/* Search + TaxType + DocType Filter Row */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800 aizome:border-[#DCDFE0]/15">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-[var(--p-border)]">
                       <div className="relative">
-                        <Search className="w-4 h-4 text-slate-400 aizome:text-[#DCDFE0]/55 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <Search className="w-[18px] h-[18px] text-[var(--p-text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                           placeholder="جستجو در شماره برگه، کارشناس یا توضیحات..."
-                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] pr-9 pl-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] aizome:placeholder:text-[#DCDFE0]/45 focus:outline-none focus:ring-2 focus:ring-teal-600 aizome:focus:ring-[#FF5B14] min-h-[38px]"
+                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] pr-10 pl-3 py-2 text-xs text-[var(--p-text)] placeholder:text-[var(--p-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)] min-h-[40px]"
                         />
                       </div>
 
@@ -2365,7 +2496,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                         onChange={(e) =>
                           setFilterTaxType(e.target.value as TaxType | 'all')
                         }
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] min-h-[38px]"
+                        className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-2 text-xs font-semibold text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)] min-h-[40px]"
                       >
                         <option value="all">همه انواع مالیات</option>
                         {TAX_TYPES.map((t) => (
@@ -2383,7 +2514,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                               e.target.value as TaxDocumentType | 'all',
                             )
                           }
-                          className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] min-h-[38px]"
+                          className="flex-1 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-2 text-xs font-semibold text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)] min-h-[40px]"
                         >
                           <option value="all">همه انواع اوراق</option>
                           {TAX_DOCUMENT_TYPES.map((d) => (
@@ -2401,7 +2532,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                           <button
                             type="button"
                             onClick={resetFilters}
-                            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#16203B] text-xs text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] min-h-[38px] whitespace-nowrap"
+                            className="px-3 py-2 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] text-xs font-semibold text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:bg-[var(--p-surface-container)] min-h-[40px] whitespace-nowrap transition-colors"
                           >
                             پاک‌کردن
                           </button>
@@ -2409,22 +2540,28 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                       </div>
                     </div>
 
-                    <QuickCaseFilters
-                      activeFilter={quickFilter}
-                      counts={quickFilterCounts}
-                      onChange={(next) => {
-                        setQuickFilter(next);
-                        if (next !== 'all') {
-                          setCaseBucket('all');
-                        }
-                      }}
-                    />
+                    <div className="flex flex-col gap-2">
+                      <QuickCaseFilters
+                        activeFilter={quickFilter}
+                        counts={quickFilterCounts}
+                        onChange={(next) => {
+                          setQuickFilter(next);
+                          if (next !== 'all') {
+                            setCaseBucket('all');
+                          }
+                        }}
+                      />
+                      <p className="text-xs font-semibold text-[var(--p-text-muted)] tabular-nums">
+                        نمایش {toPersianDigits(visibleChains.length)} زنجیره پرونده از مجموع{' '}
+                        {toPersianDigits(cases.length)} برگ ثبت‌شده
+                      </p>
+                    </div>
                   </div>
 
                   {/* Chains Table or Empty State */}
                   {visibleChains.length === 0 ? (
-                    <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 py-12 px-6 text-center space-y-3">
-                      <p className="text-sm font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                    <div className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] py-12 px-6 text-center space-y-3">
+                      <p className="text-sm font-bold text-[var(--p-text)]">
                         {caseBucket === 'active' && bucketCounts.archived > 0
                           ? 'پرونده جاری در این بخش وجود ندارد؛ موارد قطعی‌شده در بخش «قطعی و بایگانی» قرار دارند.'
                           : 'پرونده‌ای مطابق با این فیلترها یافت نشد.'}
@@ -2435,7 +2572,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => setCaseBucket('archived')}
-                              className="rounded-xl border border-[#1E3B2F]/30 dark:border-[#2F6BFF]/50 aizome:border-[#DCDFE0]/30 bg-[#EDE0C6] dark:bg-[#111B3D] aizome:bg-[#273661] px-4 py-2 text-xs font-semibold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]"
+                              className="rounded-xl border border-[var(--p-primary)]/40 bg-[var(--p-surface-container)] px-4 py-2 text-xs font-semibold text-[var(--p-primary-text)] hover:opacity-90 transition-opacity"
                             >
                               مشاهده قطعی و بایگانی (
                               {toPersianDigits(bucketCounts.archived)})
@@ -2444,7 +2581,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                         <button
                           type="button"
                           onClick={resetFilters}
-                          className="text-xs font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/75 hover:underline px-3 py-2"
+                          className="text-xs font-semibold text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:underline px-3 py-2"
                         >
                           بازنشانی فیلترها
                         </button>
@@ -2461,7 +2598,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           {/* TAB 3: Calendar & SMS Alerts */}
           {activeTab === 'calendar' && (
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-              <div className="xl:col-span-7">
+              <div className="xl:col-span-8">
                 <JalaliDeadlineCalendar
                   cases={cases}
                   leadDays={alertSettings.leadDays}
@@ -2469,18 +2606,18 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 />
               </div>
 
-              <div className="xl:col-span-5 space-y-5">
+              <div className="xl:col-span-4 space-y-5">
             {/* Alert Settings Card */}
-            <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-5 space-y-4">
+            <div className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-5 space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                <h3 className="text-[15px] font-bold text-[var(--p-text)]">
                   تنظیمات هشدار پیامکی
                 </h3>
-                <BellRing className="w-5 h-5 text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]" />
+                <BellRing className="w-5 h-5 text-[var(--p-primary-text)]" />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85 mb-1.5">
+                <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1.5">
                   آستانه هشدار پیش از موعد سررسید
                 </label>
                 <select
@@ -2491,7 +2628,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                       leadDays: Number(e.target.value),
                     })
                   }
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14]"
+                  className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-sm text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
                 >
                   <option value={14}>۱۴ روز قبل از سررسید</option>
                   <option value={7}>۷ روز قبل از سررسید</option>
@@ -2502,18 +2639,23 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
             </div>
 
             {/* Approaching Deadlines List */}
-            <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-5">
-              <h3 className="text-base font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
-                لیست امور نزدیک به موعد مقرر
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 mt-0.5">
+            <div className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-5">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--p-border)]">
+                <h3 className="text-[15px] font-bold text-[var(--p-text)]">
+                  هشدارهای پیش‌رو
+                </h3>
+                <span className="text-xs font-semibold text-[var(--p-text-muted)] tabular-nums">
+                  {toPersianDigits(upcomingCalendarAlerts.length)} مورد
+                </span>
+              </div>
+              <p className="text-xs text-[var(--p-text-muted)] mt-2">
                 {alertSettings.leadDays === 0
                   ? 'پرونده‌های دارای سررسید امروز (روز آخر) یا معوق'
                   : `پرونده‌های ثبت‌شده در بازه ${toPersianDigits(alertSettings.leadDays)} روز آینده`}
               </p>
 
               {upcomingCalendarAlerts.length === 0 ? (
-                <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                <div className="py-10 text-center text-xs text-[var(--p-text-muted)]">
                   در حال حاضر پرونده نزدیک به موعد یا معوقی برای این کسب‌وکار ثبت نشده است.
                 </div>
               ) : (
@@ -2526,32 +2668,39 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                     const displayAmount = isEvents
                       ? evalInfo.debtRials
                       : taxCase.amountRials;
+                    const isUrgentAlert = daysLeft <= 7;
                     return (
                       <div
                         key={taxCase.id}
-                        className="rounded-xl border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 aizome:bg-[#16203B] p-3.5 space-y-2.5"
+                        className={`rounded-xl border p-3.5 space-y-2.5 ${
+                          daysLeft <= 0
+                            ? 'border-[var(--p-error)]/60 bg-[var(--p-error-bg)]/35'
+                            : isUrgentAlert
+                              ? 'border-[var(--p-warning)] bg-[var(--p-warning-bg)]/40'
+                              : 'border-[var(--p-border)] bg-[var(--p-surface-low)]'
+                        }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <p className="text-xs font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-bold text-[var(--p-text)] truncate">
                               {formatDocumentTitle(taxCase)} · {taxCase.taxType}
                               {taxCase.season ? ` (فصل ${taxCase.season})` : ''}
                             </p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 font-mono-num mt-0.5">
+                            <p className="text-xs text-[var(--p-text-muted)] font-mono-num tabular-nums mt-0.5">
                               سال {toPersianDigits(taxCase.fiscalYear)} · سررسید{' '}
                               {toPersianDigits(displayDue)}
                             </p>
                             {isEvents && evalInfo.deadlineNote && (
-                              <p className="text-[10px] text-amber-700 dark:text-amber-400 aizome:text-amber-300 mt-0.5">
+                              <p className="text-[11px] text-[var(--p-warning)] mt-0.5">
                                 {evalInfo.deadlineNote}
                               </p>
                             )}
                           </div>
                           <span
-                            className={`text-xs font-bold tabular-nums ${
+                            className={`px-2 py-0.5 rounded-md text-xs font-semibold tabular-nums shrink-0 whitespace-nowrap ${
                               daysLeft <= 0
-                                ? 'text-rose-600 dark:text-rose-400 aizome:text-rose-300'
-                                : 'text-amber-600 dark:text-amber-400 aizome:text-amber-300'
+                                ? 'bg-[var(--p-error-bg)] text-[var(--p-error-text)]'
+                                : 'bg-[var(--p-warning-bg)] text-[var(--p-warning-text)]'
                             }`}
                           >
                             {daysLeft < 0
@@ -2562,14 +2711,14 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                           </span>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 aizome:border-[#DCDFE0]/15">
-                          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] tabular-nums">
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--p-border)]/70">
+                          <span className="text-xs font-semibold text-[var(--p-text)] tabular-nums">
                             {formatRials(displayAmount)}
                           </span>
                           <button
                             type="button"
                             onClick={() => onSendDeadlineSms(taxCase, daysLeft)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] px-3 py-1.5 text-[11px] font-bold transition-colors shadow-sm"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-3 py-1.5 text-xs font-bold transition-colors"
                           >
                             <MessageSquare className="w-3.5 h-3.5" />
                             <span>ارسال پیامک هشدار</span>
@@ -2589,12 +2738,12 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
       {activeTab === 'reports' && (
         <div className="space-y-6">
           {/* Report Toolbar */}
-          <div className="no-print rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <h2 className="text-base font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+              <h2 className="text-base font-bold text-[var(--p-text)]">
                 گزارش‌ساز و خروجی‌های رسمی
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 mt-0.5">
+              <p className="text-xs text-[var(--p-text-muted)] mt-0.5 tabular-nums">
                 فیلترهای زیر روی جدول گزارش، فایل اکسل و نسخه چاپی اعمال می‌شوند ({toPersianDigits(filteredCases.length)} رکورد).
               </p>
             </div>
@@ -2604,7 +2753,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 type="button"
                 disabled={filteredCases.length === 0}
                 onClick={() => exportCasesToExcelCsv(business, filteredCases)}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] text-[#090A10] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E] disabled:opacity-50 px-4 py-2.5 text-xs font-bold transition-colors min-h-[42px] shadow-sm"
+                className="inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] disabled:opacity-50 px-4 py-2.5 text-xs font-bold transition-colors min-h-[40px]"
               >
                 <FileSpreadsheet className="w-4 h-4" />
                 <span>خروجی اکسل (CSV)</span>
@@ -2613,7 +2762,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 type="button"
                 disabled={filteredCases.length === 0}
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/25 bg-[#F4EAD5]/80 dark:bg-[#090A10] aizome:bg-[#16203B] hover:bg-[#EDE0C6] dark:hover:bg-[#111B3D] aizome:hover:bg-[#2C3C69] disabled:opacity-50 text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] px-4 py-2.5 text-xs font-semibold transition-colors min-h-[42px]"
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] hover:bg-[var(--p-surface-low)] disabled:opacity-50 text-[var(--p-text)] px-4 py-2.5 text-xs font-semibold transition-colors min-h-[40px]"
               >
                 <Printer className="w-4 h-4" />
                 <span>چاپ گزارش رسمی</span>
@@ -2622,9 +2771,9 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           </div>
 
           {/* Filters inside Reports */}
-          <div className="no-print rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/75 mb-1">
+              <label className="block text-[11px] font-semibold text-[var(--p-text-muted)] mb-1">
                 سال مالی گزارش
               </label>
               <FiscalYearCombobox
@@ -2637,7 +2786,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/75 mb-1">
+              <label className="block text-[11px] font-semibold text-[var(--p-text-muted)] mb-1">
                 نوع مالیات
               </label>
               <select
@@ -2645,7 +2794,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 onChange={(e) =>
                   setFilterTaxType(e.target.value as TaxType | 'all')
                 }
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] min-h-[44px]"
+                className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-semibold text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)] min-h-[44px]"
               >
                 <option value="all">همه انواع مالیات</option>
                 {TAX_TYPES.map((t) => (
@@ -2657,7 +2806,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/75 mb-1">
+              <label className="block text-[11px] font-semibold text-[var(--p-text-muted)] mb-1">
                 نوع اوراق
               </label>
               <select
@@ -2665,7 +2814,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 onChange={(e) =>
                   setFilterDocType(e.target.value as TaxDocumentType | 'all')
                 }
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] focus:outline-none aizome:focus:ring-2 aizome:focus:ring-[#FF5B14] min-h-[44px]"
+                className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-semibold text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)] min-h-[44px]"
               >
                 <option value="all">همه اوراق</option>
                 {TAX_DOCUMENT_TYPES.map((d) => (
@@ -2681,33 +2830,35 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
 
           {/* Printable Summary Table */}
           {filteredCases.length > 0 && (
-            <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 overflow-hidden print-break-inside-avoid">
-              <div className="px-5 py-4 border-b border-slate-200/80 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15 flex items-center justify-between">
+            <div className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] overflow-hidden print-break-inside-avoid">
+              <div className="px-5 py-4 border-b border-[var(--p-border)] flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-[#1E3B2F] dark:text-[#2F6BFF] aizome:text-[#FF7A40]" />
-                  <h3 className="text-sm font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                  <FileText className="w-4 h-4 text-[var(--p-primary-text)]" />
+                  <h3 className="text-sm font-bold text-[var(--p-text)]">
                     جدول تفصیلی گزارش مالیاتی
                   </h3>
                 </div>
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/80 tabular-nums">
+                <span className="text-xs font-bold text-[var(--p-text-muted)] tabular-nums">
                   جمع کل:{' '}
-                  {formatRials(
-                    filteredCases.reduce(
-                      (acc, cur) =>
-                        acc +
-                        (resolveCaseEngine(cur) === 'events'
-                          ? deriveTaxCaseState(cur).effectiveDebtRials
-                          : cur.amountRials || 0),
-                      0,
-                    ),
-                  )}
+                  <strong className="text-[var(--p-text)]">
+                    {formatRials(
+                      filteredCases.reduce(
+                        (acc, cur) =>
+                          acc +
+                          (resolveCaseEngine(cur) === 'events'
+                            ? deriveTaxCaseState(cur).effectiveDebtRials
+                            : cur.amountRials || 0),
+                        0,
+                      ),
+                    )}
+                  </strong>
                 </span>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-right border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 bg-slate-50 dark:bg-slate-950/60 aizome:bg-[#151E3A] text-[11px] font-semibold text-slate-500 aizome:text-[#DCDFE0]/70">
+                    <tr className="border-b border-[var(--p-border)] bg-[var(--p-surface-low)] text-[11px] font-semibold text-[var(--p-text-muted)]">
                       <th className="py-3 px-4">سال مالی</th>
                       <th className="py-3 px-4">نوع مالیات و فصل</th>
                       <th className="py-3 px-4">نوع اوراق</th>
@@ -2718,7 +2869,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                       <th className="py-3 px-4">وضعیت</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 aizome:divide-[#DCDFE0]/15 aizome:text-[#DCDFE0]">
+                  <tbody className="divide-y divide-[var(--p-border)] text-[var(--p-text)]">
                     {filteredCases.map((item) => {
                       const isEvents = resolveCaseEngine(item) === 'events';
                       const derived = isEvents
@@ -2765,8 +2916,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                             )
                         : undefined;
                       return (
-                        <tr key={item.id}>
-                          <td className="py-3 px-4 font-mono-num font-bold">
+                        <tr key={item.id} className="hover:bg-[var(--p-surface-low)]/60 transition-colors">
+                          <td className="py-3 px-4 font-mono-num font-bold tabular-nums">
                             {toPersianDigits(item.fiscalYear)}
                           </td>
                           <td className="py-3 px-4">
@@ -2776,20 +2927,20 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                           <td className="py-3 px-4 font-medium">
                             {formatDocumentTitle(item)}
                           </td>
-                          <td className="py-3 px-4 font-mono-num">
+                          <td className="py-3 px-4 font-mono-num tabular-nums">
                             {toPersianDigits(item.issueDate)}
                           </td>
-                          <td className="py-3 px-4 font-mono-num">
+                          <td className="py-3 px-4 font-mono-num tabular-nums">
                             {toPersianDigits(
                               item.notificationDate || item.issueDate,
                             )}
                           </td>
-                          <td className="py-3 px-4 font-mono-num">
+                          <td className="py-3 px-4 font-mono-num tabular-nums">
                             {displayDue
                               ? toPersianDigits(displayDue)
                               : derived?.nextDeadline.label || '—'}
                             {isEvents && derived?.nextDeadline.note && (
-                              <p className="text-[10px] text-amber-700 dark:text-amber-400 aizome:text-amber-300 font-sans mt-0.5">
+                              <p className="text-[10px] text-[var(--p-warning)] font-sans mt-0.5">
                                 {derived.nextDeadline.note}
                               </p>
                             )}
@@ -2798,18 +2949,18 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                             {formatRials(primaryDebt)}
                           </td>
                           <td className="py-3 px-4">
-                            <p className="font-semibold text-slate-800 dark:text-slate-200 aizome:text-[#DCDFE0]">
+                            <p className="font-semibold text-[var(--p-text)]">
                               {statusInfo.label}
                             </p>
                             {isEvents ? (
                               <>
                                 {evObj238 && (
-                                  <p className="text-[10px] text-slate-500 aizome:text-[#DCDFE0]/65 font-mono-num mt-0.5">
+                                  <p className="text-[10px] text-[var(--p-text-muted)] font-mono-num tabular-nums mt-0.5">
                                     اعتراض ۲۳۸: {toPersianDigits(evObj238.eventDate)}
                                   </p>
                                 )}
                                 {evBoardInvite?.hearingDate && (
-                                  <p className="text-[10px] text-amber-700 dark:text-amber-400 aizome:text-amber-300 font-mono-num mt-0.5">
+                                  <p className="text-[10px] text-[var(--p-warning)] font-mono-num tabular-nums mt-0.5">
                                     رسیدگی هیأت: {toPersianDigits(evBoardInvite.hearingDate)}
                                     {evBoardInvite.hearingTime
                                       ? ` (${toPersianDigits(evBoardInvite.hearingTime)})`
@@ -2817,12 +2968,12 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                                   </p>
                                 )}
                                 {evExpert?.expertName && (
-                                  <p className="text-[10px] text-amber-700 dark:text-amber-400 aizome:text-amber-300 mt-0.5">
+                                  <p className="text-[10px] text-[var(--p-warning)] mt-0.5">
                                     کارشناس: {evExpert.expertName}
                                   </p>
                                 )}
                                 {evVerdict?.documentNumber && (
-                                  <p className="text-[10px] text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] font-mono-num mt-0.5">
+                                  <p className="text-[10px] text-[var(--p-primary-text)] font-mono-num tabular-nums mt-0.5">
                                     رای: {toPersianDigits(evVerdict.documentNumber)}
                                   </p>
                                 )}
@@ -2830,19 +2981,19 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                             ) : (
                               <>
                                 {item.article238ObjectionDate && (
-                                  <p className="text-[10px] text-slate-500 aizome:text-[#DCDFE0]/65 font-mono-num mt-0.5">
+                                  <p className="text-[10px] text-[var(--p-text-muted)] font-mono-num tabular-nums mt-0.5">
                                     اعتراض ۲۳۸:{' '}
                                     {toPersianDigits(item.article238ObjectionDate)}
                                   </p>
                                 )}
                                 {item.boardObjectionDate && (
-                                  <p className="text-[10px] text-rose-600 dark:text-rose-400 aizome:text-rose-300 font-mono-num mt-0.5">
+                                  <p className="text-[10px] text-[var(--p-error)] font-mono-num tabular-nums mt-0.5">
                                     ثبت هیأت:{' '}
                                     {toPersianDigits(item.boardObjectionDate)}
                                   </p>
                                 )}
                                 {item.boardHearingDate && (
-                                  <p className="text-[10px] text-amber-700 dark:text-amber-400 aizome:text-amber-300 font-mono-num mt-0.5">
+                                  <p className="text-[10px] text-[var(--p-warning)] font-mono-num tabular-nums mt-0.5">
                                     رسیدگی هیأت:{' '}
                                     {toPersianDigits(item.boardHearingDate)}
                                     {item.boardHearingTime
@@ -2851,12 +3002,12 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                                   </p>
                                 )}
                                 {item.expertName && (
-                                  <p className="text-[10px] text-amber-700 dark:text-amber-400 aizome:text-amber-300 mt-0.5">
+                                  <p className="text-[10px] text-[var(--p-warning)] mt-0.5">
                                     کارشناس: {item.expertName}
                                   </p>
                                 )}
                                 {item.boardVerdictNumber && (
-                                  <p className="text-[10px] text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] font-mono-num mt-0.5">
+                                  <p className="text-[10px] text-[var(--p-primary-text)] font-mono-num tabular-nums mt-0.5">
                                     رای هیأت:{' '}
                                     {toPersianDigits(item.boardVerdictNumber)}
                                   </p>
@@ -2882,15 +3033,15 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="ناوبری داشبورد موبایل"
-        className="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#1E3B2F]/95 dark:bg-[#0E1630]/95 aizome:bg-[#16203B]/95 backdrop-blur-md border-t border-[#2C5242] dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 grid grid-cols-4 h-14"
+        className="no-print lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--p-sidebar-bg)] border-t border-[var(--p-sidebar-border)] grid grid-cols-4 h-14"
       >
         <button
           type="button"
           onClick={() => onChangeTab('dashboard')}
           className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
             activeTab === 'dashboard'
-              ? 'text-[#FF3EA5] dark:text-[#FF7A1A] aizome:text-[#FF5B14] font-bold'
-              : 'text-[#F4EAD5]/75 dark:text-[#F6F4EE]/70 aizome:text-[#DCDFE0]/75'
+              ? 'text-white font-bold'
+              : 'text-[var(--p-sidebar-muted)]'
           }`}
         >
           <LayoutDashboard className="w-4 h-4" />
@@ -2902,8 +3053,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           onClick={() => onChangeTab('cases')}
           className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
             activeTab === 'cases'
-              ? 'text-[#FF3EA5] dark:text-[#FF7A1A] aizome:text-[#FF5B14] font-bold'
-              : 'text-[#F4EAD5]/75 dark:text-[#F6F4EE]/70 aizome:text-[#DCDFE0]/75'
+              ? 'text-white font-bold'
+              : 'text-[var(--p-sidebar-muted)]'
           }`}
         >
           <List className="w-4 h-4" />
@@ -2915,8 +3066,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           onClick={() => onChangeTab('calendar')}
           className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
             activeTab === 'calendar'
-              ? 'text-[#FF3EA5] dark:text-[#FF7A1A] aizome:text-[#FF5B14] font-bold'
-              : 'text-[#F4EAD5]/75 dark:text-[#F6F4EE]/70 aizome:text-[#DCDFE0]/75'
+              ? 'text-white font-bold'
+              : 'text-[var(--p-sidebar-muted)]'
           }`}
         >
           <CalendarDays className="w-4 h-4" />
@@ -2928,8 +3079,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           onClick={() => onChangeTab('reports')}
           className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
             activeTab === 'reports'
-              ? 'text-[#FF3EA5] dark:text-[#FF7A1A] aizome:text-[#FF5B14] font-bold'
-              : 'text-[#F4EAD5]/75 dark:text-[#F6F4EE]/70 aizome:text-[#DCDFE0]/75'
+              ? 'text-white font-bold'
+              : 'text-[var(--p-sidebar-muted)]'
           }`}
         >
           <BarChart3 className="w-4 h-4" />

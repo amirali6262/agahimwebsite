@@ -130,17 +130,17 @@ function renderToneIcon(node: TimelineDotNode) {
 export const TimelineSectionHeader: React.FC<{
   stepCount: number;
 }> = ({stepCount}) => (
-  <div className="pb-3.5 border-b border-slate-200/80 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+  <div className="pb-3.5 border-b border-[var(--p-border)]/70 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
     <div className="space-y-1">
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <h3 className="text-sm sm:text-[15px] font-extrabold tracking-tight text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+        <h3 className="text-sm sm:text-[15px] font-extrabold tracking-tight text-[var(--p-text)]">
           مسیر تعاملی مراحل پرونده
         </h3>
-        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 tabular-nums">
+        <span className="text-xs font-semibold text-[var(--p-text-muted)] tabular-nums">
           · {toPersianDigits(stepCount)} مرحله
         </span>
       </div>
-      <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+      <p className="text-[11px] leading-relaxed text-[var(--p-text-muted)]">
         برای مشاهدهٔ جزئیات روی نام مرحله کلیک کنید؛ برای ورود مستقیم به فرم،
         دایرهٔ هر مرحله را بزنید.
       </p>
@@ -148,7 +148,7 @@ export const TimelineSectionHeader: React.FC<{
 
     <div
       aria-label="راهنمای رنگ و وضعیت مراحل"
-      className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[var(--p-text-muted)]"
     >
       {LEGEND_ITEMS.map((item) => (
         <span key={item.tone} className="inline-flex items-center gap-1.5">
@@ -219,7 +219,7 @@ export const SerpentineDottedTimeline: React.FC<
       <div className="relative pr-6 space-y-3 py-1" dir="rtl">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute right-[20px] top-5 bottom-5 w-0 border-r-[2.5px] border-dashed border-slate-300 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/30"
+          className="pointer-events-none absolute right-[20px] top-5 bottom-5 w-0 border-r-[2.5px] border-dashed border-[var(--p-border)]"
         />
         {cells.map((cell) => {
           if (cell.kind === 'next') {
@@ -232,16 +232,16 @@ export const SerpentineDottedTimeline: React.FC<
                   type="button"
                   onClick={cell.next.onClick}
                   aria-label={cell.next.label}
-                  className="relative z-10 -mr-6 w-9 h-9 rounded-full border-2 border-slate-300 dark:border-slate-500 aizome:border-[#DCDFE0]/45 ring-[4px] ring-slate-200/70 dark:ring-slate-700/40 aizome:ring-[#DCDFE0]/12 bg-white dark:bg-[#0E1630] aizome:bg-[#1C2747] text-slate-400 dark:text-slate-300 aizome:text-[#FF7A40] flex items-center justify-center shrink-0 transition-transform duration-150 hover:scale-105"
+                  className="relative z-10 -mr-6 w-9 h-9 rounded-full border-2 border-[var(--p-border)] ring-[4px] ring-[var(--p-surface-low)] bg-[var(--p-surface-card)] text-[var(--p-text-muted)] flex items-center justify-center shrink-0 transition-transform duration-150 hover:scale-105 hover:border-[var(--p-primary)] hover:text-[var(--p-primary-text)]"
                 >
                   <Plus className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
                   onClick={cell.next.onClick}
-                  className="flex-1 text-right rounded-xl border border-dashed border-slate-300 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/30 bg-white/80 dark:bg-[#111B3A]/85 aizome:bg-[#16203B]/90 px-3 py-2 shadow-xs transition-colors hover:bg-white dark:hover:bg-[#152147] aizome:hover:bg-[#1E2B4F]"
+                  className="flex-1 text-right rounded-xl border border-dashed border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 shadow-xs transition-colors hover:border-[var(--p-primary)] hover:bg-[var(--p-surface-container)]"
                 >
-                  <p className="text-xs font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/85 leading-relaxed">
+                  <p className="text-xs font-bold text-[var(--p-text-muted)] leading-relaxed">
                     {cell.next.label}
                   </p>
                 </button>
@@ -289,24 +289,24 @@ export const SerpentineDottedTimeline: React.FC<
                   node.isVoided ? 'opacity-75' : ''
                 } ${
                   isSelected
-                    ? 'bg-white dark:bg-[#16234B] aizome:bg-[#273661] border-[#1E3B2F] dark:border-[#5D89FF] aizome:border-[#FF5B14] ring-2 ring-[#1E3B2F]/15 dark:ring-[#2F6BFF]/30 aizome:ring-[#FF5B14]/25'
-                    : `bg-white dark:bg-[#111B3A]/95 aizome:bg-[#16203B]/95 ${LABEL_CARD_TONES[node.tone]}`
+                    ? 'bg-[var(--p-surface-container)] border-[var(--p-primary)] ring-2 ring-[var(--p-primary)]/20'
+                    : `bg-[var(--p-surface-card)] ${LABEL_CARD_TONES[node.tone]}`
                 }`}
               >
                 <p
                   className={`text-xs font-bold leading-relaxed ${
                     node.isVoided
-                      ? 'line-through text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/55'
+                      ? 'line-through text-[var(--p-text-muted)]'
                       : isSelected
-                        ? 'text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]'
+                        ? 'text-[var(--p-primary-text)]'
                         : node.tone === 'red'
-                          ? 'text-rose-700 dark:text-rose-300 aizome:text-rose-300'
-                          : 'text-slate-800 dark:text-[#F6F4EE] aizome:text-[#DCDFE0]'
+                          ? 'text-[var(--p-error-text)]'
+                          : 'text-[var(--p-text)]'
                   }`}
                 >
                   {node.title}
                   {node.shortDate && (
-                    <span className="block text-[9px] font-normal leading-tight mt-0.5 text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60 tabular-nums">
+                    <span className="block text-[9px] font-normal leading-tight mt-0.5 text-[var(--p-text-muted)] tabular-nums">
                       {toPersianDigits(node.shortDate)}
                     </span>
                   )}
@@ -374,9 +374,9 @@ export const SerpentineDottedTimeline: React.FC<
                     <button
                       type="button"
                       onClick={cell.next.onClick}
-                      className="w-full max-w-[190px] rounded-xl border border-dashed border-slate-300 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/30 bg-white/85 dark:bg-[#111B3A]/85 aizome:bg-[#16203B]/90 px-2.5 py-1.5 shadow-xs text-center transition-all duration-150 hover:bg-white dark:hover:bg-[#152147] aizome:hover:bg-[#1F2D54] hover:border-[#1E3B2F]/60 dark:hover:border-[#5D89FF] aizome:hover:border-[#FF5B14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3B2F]/30 dark:focus-visible:ring-[#2F6BFF]/45 aizome:focus-visible:ring-[#FF5B14]"
+                      className="w-full max-w-[190px] rounded-xl border border-dashed border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 shadow-xs text-center transition-all duration-150 hover:bg-[var(--p-surface-container)] hover:border-[var(--p-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-primary)]/40"
                     >
-                      <span className="block text-[11px] font-bold leading-[1.35] text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/85 line-clamp-2">
+                      <span className="block text-[11px] font-bold leading-[1.35] text-[var(--p-text-muted)] line-clamp-2">
                         {cell.next.label}
                       </span>
                     </button>
@@ -391,28 +391,28 @@ export const SerpentineDottedTimeline: React.FC<
                     type="button"
                     onClick={() => onSelect(isSelected ? null : node.id)}
                     aria-expanded={isSelected}
-                    className={`w-full max-w-[210px] rounded-xl border px-2.5 py-1.5 shadow-xs text-center transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3B2F]/40 dark:focus-visible:ring-[#2F6BFF]/50 aizome:focus-visible:ring-[#FF5B14] ${
+                    className={`w-full max-w-[210px] rounded-xl border px-2.5 py-1.5 shadow-xs text-center transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-primary)]/40 ${
                       node.isVoided ? 'opacity-75' : ''
                     } ${
                       isSelected
-                        ? 'bg-white dark:bg-[#16234B] aizome:bg-[#273661] border-[#1E3B2F] dark:border-[#5D89FF] aizome:border-[#FF5B14] ring-2 ring-[#1E3B2F]/15 dark:ring-[#2F6BFF]/30 aizome:ring-[#FF5B14]/25 shadow-sm'
-                        : `bg-white dark:bg-[#111B3A]/95 aizome:bg-[#16203B]/95 hover:shadow-sm ${LABEL_CARD_TONES[node.tone]}`
+                        ? 'bg-[var(--p-surface-container)] border-[var(--p-primary)] ring-2 ring-[var(--p-primary)]/20 shadow-sm'
+                        : `bg-[var(--p-surface-card)] hover:shadow-sm ${LABEL_CARD_TONES[node.tone]}`
                     }`}
                   >
                     <span
                       className={`block text-[11px] font-bold leading-[1.35] line-clamp-2 ${
                         node.isVoided
-                          ? 'line-through text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/55'
+                          ? 'line-through text-[var(--p-text-muted)]'
                           : isSelected
-                            ? 'text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]'
+                            ? 'text-[var(--p-primary-text)]'
                             : node.tone === 'red'
-                              ? 'text-rose-700 dark:text-rose-300 aizome:text-rose-300'
-                              : 'text-slate-800 dark:text-[#F6F4EE] aizome:text-[#DCDFE0]'
+                              ? 'text-[var(--p-error-text)]'
+                              : 'text-[var(--p-text)]'
                       }`}
                     >
                       {node.title}
                       {node.shortDate && (
-                        <span className="block text-[9px] font-normal leading-tight mt-0.5 text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60 tabular-nums">
+                        <span className="block text-[9px] font-normal leading-tight mt-0.5 text-[var(--p-text-muted)] tabular-nums">
                           {toPersianDigits(node.shortDate)}
                         </span>
                       )}
@@ -426,7 +426,7 @@ export const SerpentineDottedTimeline: React.FC<
                   return (
                     <span
                       aria-hidden="true"
-                      className="w-[1.5px] h-1.5 bg-slate-300/80 dark:bg-slate-600/70 aizome:bg-[#DCDFE0]/25 shrink-0"
+                      className="w-[1.5px] h-1.5 bg-[var(--p-border)] shrink-0"
                     />
                   );
                 }
@@ -469,7 +469,7 @@ export const SerpentineDottedTimeline: React.FC<
                       (connectsToNextPending ? (
                         <div
                           aria-hidden="true"
-                          className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-0 border-t-[3px] border-dashed border-slate-300 dark:border-slate-600 aizome:border-[#DCDFE0]/30 z-0"
+                          className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-0 border-t-[3px] border-dashed border-[var(--p-border)] z-0"
                           style={
                             isEvenRow
                               ? {right: '50%', width: '100%'}
@@ -500,7 +500,7 @@ export const SerpentineDottedTimeline: React.FC<
                           setHoveredId((cur) => (cur === cellId ? null : cur))
                         }
                         aria-label={cell.next.label}
-                        className="relative z-10 w-9 h-9 rounded-full border-2 border-slate-300 dark:border-slate-500 aizome:border-[#DCDFE0]/45 ring-[5px] ring-slate-200/70 dark:ring-slate-700/40 aizome:ring-[#DCDFE0]/12 bg-white dark:bg-[#0E1630] aizome:bg-[#1C2747] text-slate-400 dark:text-slate-300 aizome:text-[#FF7A40] flex items-center justify-center shadow-xs transition-transform duration-150 hover:scale-105 hover:border-[#1E3B2F] dark:hover:border-[#5D89FF] aizome:hover:border-[#FF5B14] focus-visible:outline-none"
+                        className="relative z-10 w-9 h-9 rounded-full border-2 border-[var(--p-border)] ring-[5px] ring-[var(--p-surface-low)] bg-[var(--p-surface-card)] text-[var(--p-text-muted)] flex items-center justify-center shadow-xs transition-transform duration-150 hover:scale-105 hover:border-[var(--p-primary)] hover:text-[var(--p-primary-text)] focus-visible:outline-none"
                       >
                         <Plus className="w-4 h-4" />
                       </button>
@@ -543,7 +543,7 @@ export const SerpentineDottedTimeline: React.FC<
                               NODE_CIRCLE_TONES[node.tone]
                             } ${
                               isSelected
-                                ? 'scale-110 ring-offset-2 ring-offset-[#FAF4E6] dark:ring-offset-[#0E1630] aizome:ring-offset-[#222F55]'
+                                ? 'scale-110 ring-offset-2 ring-offset-[var(--p-surface-card)]'
                                 : isLatestActive
                                   ? 'scale-105 hover:scale-110'
                                   : 'hover:scale-110'
@@ -562,7 +562,7 @@ export const SerpentineDottedTimeline: React.FC<
                       aria-hidden="true"
                       className={`pointer-events-none absolute z-0 ${
                         uTurnToNextPending
-                          ? 'border-dashed border-slate-300 dark:border-slate-600 aizome:border-[#DCDFE0]/30'
+                          ? 'border-dashed border-[var(--p-border)]'
                           : `border-solid ${TRACK_BORDER_TONE[fromTone]}`
                       } ${
                         isEvenRow
@@ -593,23 +593,23 @@ export const SerpentineDottedTimeline: React.FC<
                     selectedId !== cell.node.id && (
                       <div
                         role="tooltip"
-                        className={`pointer-events-none absolute z-40 w-64 rounded-xl border border-slate-200 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/30 bg-white dark:bg-[#0E1630] aizome:bg-[#16203B] p-3 shadow-xl text-right space-y-1.5 ${popoverAlignClass} ${
+                        className={`pointer-events-none absolute z-40 w-64 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] p-3 shadow-xl text-right space-y-1.5 ${popoverAlignClass} ${
                           rows.length > 1 && rowIndex === rows.length - 1
                             ? 'bottom-[110px]'
                             : 'top-[106px]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-extrabold text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0] truncate">
+                          <span className="font-extrabold text-[var(--p-text)] truncate">
                             {cell.node.title}
                           </span>
-                          <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 shrink-0 tabular-nums">
+                          <span className="font-mono-num text-[11px] text-[var(--p-text-muted)] shrink-0 tabular-nums">
                             {toPersianDigits(cell.node.shortDate)}
                           </span>
                         </div>
 
                         {cell.node.summaryLines.length > 0 && (
-                          <div className="text-[11px] text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 space-y-0.5 leading-relaxed">
+                          <div className="text-[11px] text-[var(--p-text-muted)] space-y-0.5 leading-relaxed">
                             {cell.node.summaryLines.map((line, i) => (
                               <p key={i}>{line}</p>
                             ))}
@@ -617,12 +617,12 @@ export const SerpentineDottedTimeline: React.FC<
                         )}
 
                         {cell.node.summaryAmount && (
-                          <p className="text-[11px] font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] tabular-nums pt-1.5 border-t border-slate-100 dark:border-slate-800 aizome:border-[#DCDFE0]/15">
+                          <p className="text-[11px] font-bold text-[var(--p-primary-text)] tabular-nums pt-1.5 border-t border-[var(--p-border)]/60">
                             {cell.node.summaryAmount}
                           </p>
                         )}
 
-                        <p className="text-[10px] text-slate-400 dark:text-slate-500 aizome:text-[#DCDFE0]/55 pt-0.5">
+                        <p className="text-[10px] text-[var(--p-text-muted)]/80 pt-0.5">
                           {cell.node.onOpenForm
                             ? 'کلیک روی نام: جزئیات · کلیک روی دایره: ورود به فرم'
                             : 'برای مشاهدهٔ جزئیات روی نام مرحله کلیک کنید'}
@@ -633,16 +633,16 @@ export const SerpentineDottedTimeline: React.FC<
                   {cell.kind === 'next' && isHovered && (
                     <div
                       role="tooltip"
-                      className={`pointer-events-none absolute z-40 w-60 rounded-xl border border-slate-200 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/30 bg-white dark:bg-[#0E1630] aizome:bg-[#16203B] p-3 shadow-xl text-right space-y-1 ${popoverAlignClass} ${
+                      className={`pointer-events-none absolute z-40 w-60 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] p-3 shadow-xl text-right space-y-1 ${popoverAlignClass} ${
                         rows.length > 1 && rowIndex === rows.length - 1
                           ? 'bottom-[110px]'
                           : 'top-[106px]'
                       }`}
                     >
-                      <p className="text-xs font-extrabold text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                      <p className="text-xs font-extrabold text-[var(--p-text)]">
                         {cell.next.label}
                       </p>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 leading-relaxed">
+                      <p className="text-[11px] text-[var(--p-text-muted)] leading-relaxed">
                         {cell.next.summary}
                       </p>
                     </div>

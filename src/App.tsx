@@ -6,47 +6,68 @@
 import React, {Suspense, lazy, useCallback, useEffect, useMemo, useState} from 'react';
 import {
   Globe,
+  Landmark,
   LogOut,
   MessageSquare,
 } from 'lucide-react';
+import {ErrorBoundary} from './components/common/ErrorBoundary';
 import {LanguageSwitcher} from './components/common/LanguageSwitcher';
 import {OfflineIndicator} from './components/common/OfflineIndicator';
 import {PWAInstallButton} from './components/common/PWAInstallButton';
 import {SmsSimulatorOverlay} from './components/common/SmsSimulatorOverlay';
 import {ThemeSwitcher} from './components/common/ThemeSwitcher';
+import {BusinessDashboard} from './components/portal/BusinessDashboard';
+import {BusinessSelector} from './components/portal/BusinessSelector';
+import {PortalAuth} from './components/portal/PortalAuth';
 import {HomeSliderPage} from './components/public/HomeSliderPage';
 import {PublicNavbar, PublicPage} from './components/public/PublicNavbar';
+
+const CHUNK_RELOAD_KEY = 'agahim_chunk_reload_attempted';
+
+function isModuleFetchError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return /Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk/i.test(
+    msg,
+  );
+}
 
 function lazyWithRetry<T extends React.ComponentType<any>>(
   factory: () => Promise<{default: T}>,
 ) {
   return lazy(() =>
-    factory().catch(async (err) => {
-      await new Promise((r) => setTimeout(r, 350));
-      try {
-        return await factory();
-      } catch {
-        throw err;
-      }
-    }),
+    factory()
+      .then((mod) => {
+        try {
+          window.sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+        } catch {
+          // Ignore storage restrictions
+        }
+        return mod;
+      })
+      .catch(async (err) => {
+        await new Promise((r) => setTimeout(r, 350));
+        try {
+          return await factory();
+        } catch (retryErr) {
+          if (isModuleFetchError(retryErr)) {
+            try {
+              const alreadyReloaded =
+                window.sessionStorage.getItem(CHUNK_RELOAD_KEY) === '1';
+              if (!alreadyReloaded) {
+                window.sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
+                window.location.reload();
+                return new Promise<{default: T}>(() => {});
+              }
+            } catch {
+              // Fall through to throw error to ErrorBoundary
+            }
+          }
+          throw err;
+        }
+      }),
   );
 }
 
-const BusinessDashboard = lazyWithRetry(() =>
-  import('./components/portal/BusinessDashboard').then((m) => ({
-    default: m.BusinessDashboard,
-  })),
-);
-const BusinessSelector = lazyWithRetry(() =>
-  import('./components/portal/BusinessSelector').then((m) => ({
-    default: m.BusinessSelector,
-  })),
-);
-const PortalAuth = lazyWithRetry(() =>
-  import('./components/portal/PortalAuth').then((m) => ({
-    default: m.PortalAuth,
-  })),
-);
 const ContactPage = lazyWithRetry(() =>
   import('./components/public/ContactPage').then((m) => ({
     default: m.ContactPage,
@@ -96,6 +117,16 @@ import {
 
 export default function App() {
   const [theme, setTheme] = useState<AppTheme>(() => loadTheme());
+  const [portalPalette, setPortalPalette] = useState<'fintech' | 'emerald'>(
+    () => {
+      try {
+        const saved = window.localStorage.getItem('agahim_portal_palette');
+        return saved === 'emerald' ? 'emerald' : 'fintech';
+      } catch {
+        return 'fintech';
+      }
+    },
+  );
   const [appMode, setAppMode] = useState<'public' | 'portal'>('public');
   const [publicPage, setPublicPage] = useState<PublicPage>('home');
   const [dashboardTab, setDashboardTab] = useState<
@@ -174,6 +205,14 @@ export default function App() {
     }
     saveTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('agahim_portal_palette', portalPalette);
+    } catch {
+      // ignore storage quota errors for UI preference
+    }
+  }, [portalPalette]);
 
   useEffect(() => {
     saveCustomers(customers);
@@ -520,18 +559,20 @@ export default function App() {
                 }}
               />
             )}
-            <Suspense
-              fallback={
-                <div className="min-h-[50vh] flex items-center justify-center text-sm font-medium text-[#1E3B2F]/70 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
-                  در حال بارگذاری...
-                </div>
-              }
-            >
-              {publicPage === 'rules' && (
-                <RulesPage onOpenPortal={() => setAppMode('portal')} />
-              )}
-              {publicPage === 'contact' && <ContactPage />}
-            </Suspense>
+            <ErrorBoundary>
+              <Suspense
+                fallback={
+                  <div className="min-h-[50vh] flex items-center justify-center text-sm font-medium text-[#1E3B2F]/70 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                    در حال بارگذاری...
+                  </div>
+                }
+              >
+                {publicPage === 'rules' && (
+                  <RulesPage onOpenPortal={() => setAppMode('portal')} />
+                )}
+                {publicPage === 'contact' && <ContactPage />}
+              </Suspense>
+            </ErrorBoundary>
           </main>
 
           <footer className="border-t border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] pt-8 pb-28 sm:pb-8">
@@ -577,15 +618,14 @@ export default function App() {
           </footer>
         </>
       ) : !activeCustomer ? (
-        <Suspense
-          fallback={
-            <div className="min-h-screen flex items-center justify-center text-sm font-medium text-[#1E3B2F]/70 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
-              در حال بارگذاری پرتال...
-            </div>
-          }
+        <div
+          data-portal-palette={portalPalette}
+          className="min-h-screen flex flex-col bg-[var(--p-bg)] text-[var(--p-text)] transition-colors duration-150"
         >
           <PortalAuth
             customers={customers}
+            portalPalette={portalPalette}
+            onChangePortalPalette={setPortalPalette}
             onBackToWebsite={() => setAppMode('public')}
             onSendOtpSms={handleSendOtpSms}
             onCompleteRegister={handleCompleteRegister}
@@ -593,13 +633,17 @@ export default function App() {
             autoFillOtp={autoFillOtp}
             onClearAutoFillOtp={() => setAutoFillOtp(null)}
           />
-        </Suspense>
+        </div>
       ) : (
-        <div className="min-h-screen flex flex-col">
+        <div
+          data-portal-palette={portalPalette}
+          className="min-h-screen flex flex-col bg-[var(--p-bg)] text-[var(--p-text)] transition-colors duration-150"
+        >
           {/* Portal Top App Bar */}
-          <header className="no-print sticky top-0 z-40 bg-[#F4EAD5]/95 dark:bg-[#090A10]/95 aizome:bg-[#1C2747]/95 backdrop-blur-md border-b border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20">
+          <header className="no-print sticky top-0 z-40 bg-[var(--p-surface-card)] border-b border-[var(--p-border)]">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
+              {/* Brand & Portal Identity */}
+              <div className="flex items-center gap-2.5 min-w-0">
                 <button
                   type="button"
                   onClick={() =>
@@ -608,43 +652,85 @@ export default function App() {
                     )
                   }
                   aria-label="لیست کسب‌وکارهای آگاهیم"
-                  className="inline-flex items-center rounded-xl bg-[#1E3B2F] dark:bg-[#0E1630] aizome:bg-[#16203B] px-2.5 py-1 border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/25 shrink-0"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] px-3.5 py-1.5 shrink-0 hover:opacity-95 transition-opacity"
                 >
-                  <img
-                    src="/assets/aistudio/download_4bf2ed15.png"
-                    alt="آگاهیم"
-                    className="h-8 w-auto object-contain"
-                  />
+                  <Landmark className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span className="text-[15px] font-bold leading-6">آگاهیم</span>
                 </button>
-                <span className="hidden sm:inline text-[#1E3B2F]/35 dark:text-[#2F6BFF]/50 aizome:text-[#DCDFE0]/40">
+                <span
+                  aria-hidden="true"
+                  className="hidden sm:inline text-[var(--p-border)]"
+                >
                   /
                 </span>
-                <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-[#1E3B2F]/10 dark:bg-[#2F6BFF]/20 aizome:bg-[#222F55] border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/25 text-xs font-semibold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] truncate">
+                <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-[var(--p-surface-low)] text-[var(--p-text)] text-xs font-semibold truncate">
                   پرتال مشتریان · {activeCustomer.fullName}
                 </span>
               </div>
 
+              {/* Global Actions + Separated Palette Selector */}
               <div className="flex items-center gap-2 shrink-0">
+                <div
+                  role="group"
+                  aria-label="انتخاب پوسته رنگی"
+                  className="hidden md:inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)]"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={portalPalette === 'fintech'}
+                    onClick={() => setPortalPalette('fintech')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                      portalPalette === 'fintech'
+                        ? 'bg-[var(--p-surface-card)] text-[var(--p-primary-text)] shadow-sm'
+                        : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
+                    }`}
+                  >
+                    فین‌تک مدرن
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={portalPalette === 'emerald'}
+                    onClick={() => setPortalPalette('emerald')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                      portalPalette === 'emerald'
+                        ? 'bg-[var(--p-surface-card)] text-[var(--p-primary-text)] shadow-sm'
+                        : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
+                    }`}
+                  >
+                    اعتماد مالی
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => setAppMode('public')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/30 px-3 py-2 text-xs font-medium text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] hover:bg-[#1E3B2F]/10 dark:hover:bg-[#2F6BFF]/20 aizome:hover:bg-[#222F55] min-h-[40px]"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-surface-card)] text-[var(--p-text)] border border-[var(--p-border)] px-3 py-2 text-xs font-semibold hover:bg-[var(--p-surface-low)] min-h-[40px] transition-colors whitespace-nowrap"
                   title="مشاهده وب‌سایت عمومی"
                 >
-                  <Globe className="w-4 h-4" />
+                  <Globe className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="hidden sm:inline">وب‌سایت</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setSmsInboxOpen(true)}
-                  className="relative inline-flex items-center gap-1.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] px-3 py-2 text-xs font-bold text-[#090A10] aizome:text-[#12192E] min-h-[40px] transition-colors"
-                  aria-label="صندوق پیامک‌های شبیه‌سازی‌شده"
+                  className="relative inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-surface-card)] text-[var(--p-text)] border border-[var(--p-border)] px-3 py-2 text-xs font-semibold hover:bg-[var(--p-surface-low)] min-h-[40px] transition-colors whitespace-nowrap"
+                  aria-label={
+                    unreadSmsCount > 0
+                      ? `صندوق پیامک، ${toPersianDigits(unreadSmsCount)} پیام خوانده‌نشده`
+                      : 'صندوق پیامک‌های شبیه‌سازی‌شده'
+                  }
                 >
-                  <MessageSquare className="w-4 h-4 text-[#090A10] aizome:text-[#12192E]" />
+                  <MessageSquare
+                    className="w-4 h-4 text-[var(--p-primary-text)] shrink-0"
+                    aria-hidden="true"
+                  />
                   <span className="hidden sm:inline">صندوق پیامک</span>
                   {unreadSmsCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-[#1E3B2F] text-[#F4EAD5] dark:bg-[#090A10] dark:text-[#FF7A1A] aizome:bg-[#1C2747] aizome:text-[#DCDFE0] text-[10px] font-bold tabular-nums">
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex items-center justify-center rounded-lg bg-[var(--p-surface-container)] text-[var(--p-primary-text)] px-2 py-0.5 text-xs font-semibold tabular-nums"
+                    >
                       {toPersianDigits(unreadSmsCount)}
                     </span>
                   )}
@@ -654,29 +740,24 @@ export default function App() {
                   theme={theme}
                   onChange={setTheme}
                   direction="down"
-                  buttonClassName="p-2 rounded-xl border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/25 text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0] hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#222F55] min-w-[40px] min-h-[40px] flex items-center justify-center transition-colors"
+                  buttonClassName="inline-flex items-center justify-center rounded-xl bg-[var(--p-surface-card)] text-[var(--p-text-muted)] border border-[var(--p-border)] w-10 h-10 hover:bg-[var(--p-surface-low)] transition-colors"
                 />
 
                 <button
                   type="button"
                   onClick={() => setSession(null)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 aizome:border-rose-500/40 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-400 aizome:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 aizome:hover:bg-rose-950/40 min-h-[40px]"
+                  aria-label="خروج از حساب کاربری"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-error)] px-3 py-2 text-xs font-semibold hover:bg-[var(--p-error-bg)] hover:text-[var(--p-error-text)] min-h-[40px] transition-colors whitespace-nowrap"
                 >
-                  <LogOut className="w-4 h-4" />
+                  <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="hidden sm:inline">خروج</span>
                 </button>
               </div>
             </div>
           </header>
 
-          <main className="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
-            <Suspense
-              fallback={
-                <div className="min-h-[50vh] flex items-center justify-center text-sm font-medium text-[#1E3B2F]/70 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
-                  در حال بارگذاری داشبورد...
-                </div>
-              }
-            >
+          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+            <ErrorBoundary>
               {!activeBusiness ? (
                 <BusinessSelector
                   customer={activeCustomer}
@@ -723,26 +804,28 @@ export default function App() {
                   onChangeTab={setDashboardTab}
                 />
               )}
-            </Suspense>
+            </ErrorBoundary>
           </main>
         </div>
       )}
 
-      <SmsSimulatorOverlay
-        messages={smsMessages}
-        activeToast={activeSmsToast}
-        onDismissToast={() => setActiveSmsToast(null)}
-        isOpen={smsInboxOpen}
-        onClose={() => setSmsInboxOpen(false)}
-        onMarkAllRead={() =>
-          setSmsMessages((prev) => prev.map((m) => ({...m, read: true})))
-        }
-        onClearAll={() => setSmsMessages([])}
-        onUseOtp={(code) => {
-          setAutoFillOtp(code);
-          setActiveSmsToast(null);
-        }}
-      />
+      <div data-portal-palette={portalPalette}>
+        <SmsSimulatorOverlay
+          messages={smsMessages}
+          activeToast={activeSmsToast}
+          onDismissToast={() => setActiveSmsToast(null)}
+          isOpen={smsInboxOpen}
+          onClose={() => setSmsInboxOpen(false)}
+          onMarkAllRead={() =>
+            setSmsMessages((prev) => prev.map((m) => ({...m, read: true})))
+          }
+          onClearAll={() => setSmsMessages([])}
+          onUseOtp={(code) => {
+            setAutoFillOtp(code);
+            setActiveSmsToast(null);
+          }}
+        />
+      </div>
 
       <OfflineIndicator />
 

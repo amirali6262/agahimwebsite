@@ -99,18 +99,18 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
     : [];
 
   return (
-    <div className="ag-calendar rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/20">
+    <div className="ag-calendar rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-5 sm:p-6 flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--p-border)]">
         <div>
-          <h3 className="text-base font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+          <h3 className="text-lg leading-7 font-bold text-[var(--p-text)]">
             تقویم سررسیدهای شمسی
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 mt-0.5">
-            امکان جابجایی بین ماه و سال (۱۳۸۰ تا ۱۵۰۰) و مشاهده پرونده‌های هر روز.
+          <p className="text-xs leading-5 text-[var(--p-text-muted)] mt-0.5">
+            جابجایی بین ماه و سال (۱۳۸۰ تا ۱۵۰۰) و مشاهده پرونده‌های هر روز
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -118,7 +118,7 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
               setViewMonth(today.jm);
               setSelectedDay(today.jd);
             }}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#151E3A] text-xs font-medium text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#273661]"
+            className="px-3.5 py-1.5 min-h-[40px] rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
           >
             امروز
           </button>
@@ -126,10 +126,10 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
           <button
             type="button"
             onClick={goPrevMonth}
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#151E3A] text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0] hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#273661]"
+            className="w-10 h-10 inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
             aria-label="ماه قبل"
           >
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="w-[18px] h-[18px]" />
           </button>
 
           <select
@@ -139,7 +139,7 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
               setViewMonth(Number(e.target.value));
               setSelectedDay(null);
             }}
-            className="rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+            className="min-h-[40px] rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-1.5 text-xs font-semibold text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
           >
             {JALALI_MONTH_NAMES.map((name, idx) => (
               <option key={name} value={idx + 1}>
@@ -155,7 +155,7 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
               setViewYear(Number(e.target.value));
               setSelectedDay(null);
             }}
-            className="rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950 aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0] font-mono-num"
+            className="min-h-[40px] rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-1.5 text-xs font-semibold text-[var(--p-text)] font-mono-num tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
           >
             {FISCAL_YEARS.map((y) => (
               <option key={y} value={y}>
@@ -167,27 +167,32 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
           <button
             type="button"
             onClick={goNextMonth}
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#151E3A] text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0] hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#273661]"
+            className="w-10 h-10 inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
             aria-label="ماه بعد"
           >
-            <ChevronLeft className="w-4 h-4" />
+            <ChevronLeft className="w-[18px] h-[18px]" />
           </button>
         </div>
       </div>
 
       {/* Weekday headers */}
-      <div className="mt-4 grid grid-cols-7 gap-1 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
-        {PERSIAN_WEEKDAYS_SHORT.map((d) => (
-          <div key={d} className="py-1.5">
+      <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold">
+        {PERSIAN_WEEKDAYS_SHORT.map((d, idx) => (
+          <div
+            key={d}
+            className={`py-1.5 ${
+              idx === 6 ? 'text-[var(--p-error)]' : 'text-[var(--p-text-muted)]'
+            }`}
+          >
             {d}
           </div>
         ))}
       </div>
 
       {/* Days Grid */}
-      <div className="mt-1 grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-1.5">
         {Array.from({length: firstWeekday}).map((_, idx) => (
-          <div key={`empty-${idx}`} className="h-12" />
+          <div key={`empty-${idx}`} className="h-14" />
         ))}
 
         {Array.from({length: daysInMonth}, (_, i) => i + 1).map((day) => {
@@ -199,36 +204,51 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
             viewMonth === today.jm &&
             day === today.jd;
           const isSelected = selectedDay === day;
+          const isFriday = (firstWeekday + day - 1) % 7 === 6;
 
           return (
             <button
               key={day}
               type="button"
               onClick={() => setSelectedDay(day)}
-              className={`h-12 rounded-xl flex flex-col items-center justify-center text-xs font-mono-num transition-colors relative ${
+              className={`h-14 rounded-xl flex flex-col items-center justify-center gap-0.5 text-xs font-mono-num tabular-nums transition-colors relative border ${
                 isSelected
-                  ? 'bg-[#FF3EA5] text-[#090A10] dark:bg-[#FF7A1A] dark:text-[#090A10] aizome:bg-[#FF5B14] aizome:text-[#12192E] font-bold shadow-sm'
-                  : dayCases.length > 0
-                    ? 'bg-[#1E3B2F] dark:bg-[#2F6BFF]/25 aizome:bg-[#273661] border border-[#1E3B2F] dark:border-[#2F6BFF] aizome:border-[#DCDFE0]/45 text-[#F4EAD5] dark:text-white aizome:text-[#DCDFE0] font-bold hover:opacity-90 aizome:hover:bg-[#2E3F70]'
-                    : isToday
-                      ? 'bg-[#EDE0C6] dark:bg-[#111B3D] aizome:bg-[#151E3A] text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#DCDFE0] font-bold border border-[#1E3B2F]/50 dark:border-[#2F6BFF]/60 aizome:border-[#DCDFE0]/55'
-                      : 'hover:bg-[#EDE0C6]/70 dark:hover:bg-[#111B3D] aizome:hover:bg-[#273661] text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]'
+                  ? 'bg-[var(--p-primary)] border-[var(--p-primary)] text-[var(--p-on-primary)] font-bold shadow-sm'
+                  : dayCases.length > 0 && hasUrgent
+                    ? 'bg-[var(--p-warning-bg)] border-[var(--p-warning)] text-[var(--p-warning-text)] font-bold hover:opacity-90'
+                    : dayCases.length > 0
+                      ? 'bg-[var(--p-surface-container)] border-[var(--p-primary)]/40 text-[var(--p-primary-text)] font-bold hover:opacity-90'
+                      : isToday
+                        ? 'bg-[var(--p-surface-low)] border-[var(--p-primary)]/50 text-[var(--p-text)] font-bold'
+                        : `border-transparent hover:bg-[var(--p-surface-low)] ${
+                            isFriday
+                              ? 'text-[var(--p-error)]'
+                              : 'text-[var(--p-text)]'
+                          }`
               }`}
             >
               <span>{toPersianDigits(day)}</span>
-              {dayCases.length > 0 && (
+              {dayCases.length > 0 ? (
                 <span
-                  className={`mt-0.5 text-[10px] leading-none font-semibold ${
+                  className={`text-[11px] leading-none font-semibold ${
                     isSelected
-                      ? 'text-[#090A10] aizome:text-[#12192E]'
+                      ? 'text-[var(--p-on-primary)]'
                       : hasUrgent
-                        ? 'text-[#FAF4E6] dark:text-[#FF9240] aizome:text-[#FF7A40]'
-                        : 'text-[#F4EAD5]/85 dark:text-[#90AEFF] aizome:text-[#DCDFE0]/80'
+                        ? 'text-[var(--p-warning-text)]'
+                        : 'text-[var(--p-primary-text)]'
                   }`}
                 >
-                  {toPersianDigits(dayCases.length)} مورد
+                  {isToday ? `امروز · ${toPersianDigits(dayCases.length)}` : `${toPersianDigits(dayCases.length)} مورد`}
                 </span>
-              )}
+              ) : isToday ? (
+                <span
+                  className={`text-[10px] leading-none font-semibold ${
+                    isSelected ? 'text-[var(--p-on-primary)]' : 'text-[var(--p-primary-text)]'
+                  }`}
+                >
+                  امروز
+                </span>
+              ) : null}
             </button>
           );
         })}
@@ -236,16 +256,23 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
 
       {/* Selected Day Details */}
       {selectedDateKey && (
-        <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 aizome:border-[#DCDFE0]/15">
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
-            سررسیدهای تاریخ {toPersianDigits(selectedDateKey)}:
-          </p>
+        <div className="pt-4 border-t border-[var(--p-border)]">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[15px] font-bold text-[var(--p-text)] font-mono-num tabular-nums">
+              سررسیدهای تاریخ {toPersianDigits(selectedDateKey)}
+            </p>
+            {selectedDateKey === formatJalaliDate(today.jy, today.jm, today.jd) && (
+              <span className="px-2 py-0.5 rounded-md bg-[var(--p-error-bg)] text-[var(--p-error-text)] text-xs font-semibold">
+                امروز
+              </span>
+            )}
+          </div>
           {selectedDayCases.length === 0 ? (
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+            <p className="mt-2 text-xs text-[var(--p-text-muted)]">
               پرونده‌ای با سررسید در این روز ثبت نشده است.
             </p>
           ) : (
-            <div className="mt-3 space-y-2">
+            <div className="mt-3 space-y-2.5">
               {selectedDayCases.map(({taxCase: c, evalInfo}) => {
                 const isEvents = resolveCaseEngine(c) === 'events';
                 const displayDebt = evalInfo?.debtRials ?? c.taxDebtRials ?? c.amountRials;
@@ -254,14 +281,14 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
                     key={c.id}
                     type="button"
                     onClick={() => onSelectCase(c)}
-                    className="w-full text-right rounded-xl border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 aizome:bg-[#16203B] p-3 hover:border-teal-500 aizome:hover:border-[#FF5B14] transition-colors flex items-center justify-between gap-3"
+                    className="w-full text-right rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] p-3.5 hover:border-[var(--p-primary)] transition-colors flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0] truncate">
+                      <p className="text-[13px] font-bold text-[var(--p-text)] truncate">
                         {formatDocumentTitle(c)} · {c.taxType}
                         {c.season ? ` (فصل ${c.season})` : ''}
                       </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num mt-0.5">
+                      <p className="text-xs text-[var(--p-text-muted)] font-mono-num tabular-nums mt-0.5">
                         سال مالی {toPersianDigits(c.fiscalYear)} · ابلاغ{' '}
                         {toPersianDigits(c.notificationDate || c.issueDate)}
                         {isEvents && evalInfo?.statusLabel
@@ -269,12 +296,12 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
                           : ''}
                       </p>
                       {isEvents && evalInfo?.deadlineNote && (
-                        <p className="text-[10px] text-amber-700 dark:text-amber-400 aizome:text-[#FF7A40] mt-0.5">
+                        <p className="text-[11px] text-[var(--p-warning)] mt-0.5">
                           {evalInfo.deadlineNote}
                         </p>
                       )}
                     </div>
-                    <span className="text-xs font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0] tabular-nums shrink-0">
+                    <span className="text-[13px] font-bold text-[var(--p-text)] tabular-nums shrink-0">
                       {formatRials(displayDebt)}
                     </span>
                   </button>

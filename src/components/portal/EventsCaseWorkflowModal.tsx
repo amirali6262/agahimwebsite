@@ -1848,24 +1848,24 @@ export const EventsCaseWorkflowModal: React.FC<
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-[55] w-screen h-dvh bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#1C2747] flex flex-col overflow-hidden focus:outline-none"
+      className="fixed inset-0 z-[55] w-screen h-dvh bg-[var(--p-bg)] text-[var(--p-text)] flex flex-col overflow-hidden focus:outline-none"
       role="dialog"
       aria-modal="true"
       aria-label="روند پیگیری پرونده مالیاتی"
     >
       {/* Full-Width Compact Header */}
-      <header className="shrink-0 bg-[#F4EAD5]/75 dark:bg-[#090A10]/80 aizome:bg-[#16203B] border-b border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 px-4 sm:px-8 py-3">
+      <header className="shrink-0 bg-[var(--p-surface-card)] border-b border-[var(--p-border)] px-4 sm:px-8 py-3">
         <div className="w-full flex flex-wrap items-center justify-between gap-3">
           {/* Right: Case Identity */}
           <div className="min-w-0">
-            <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 truncate">
+            <p className="text-[11px] sm:text-xs text-[var(--p-text-muted)] truncate">
               {businessName} · {taxCase.taxType}
               {taxCase.season ? ` (${taxCase.season})` : ''} ·{' '}
               <span className="font-mono-num">
                 {toPersianDigits(taxCase.fiscalYear)}
               </span>
             </p>
-            <h2 className="text-sm sm:text-base font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] truncate">
+            <h2 className="text-sm sm:text-base font-extrabold text-[var(--p-text)] truncate">
               {formatDocumentTitle(taxCase)} شماره{' '}
               <span className="font-mono-num">
                 {taxCase.documentNumber
@@ -1877,13 +1877,13 @@ export const EventsCaseWorkflowModal: React.FC<
 
           {/* Center/Left: 3 Status Chips + "..." Overflow Menu + Close */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <span className="inline-flex items-center rounded-full bg-[#EDE0C6] dark:bg-[#111B3D] aizome:bg-[#273661] border border-[#D7C7A8] dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/25 px-3 py-1 text-[11px] font-semibold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+            <span className="inline-flex items-center rounded-lg bg-[var(--p-surface-container)] border border-[var(--p-primary)]/25 px-3 py-1 text-[11px] font-bold text-[var(--p-primary-text)]">
               {stageChipText}
             </span>
-            <span className="inline-flex items-center rounded-full bg-white/80 dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 px-3 py-1 text-[11px] font-mono-num text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+            <span className="inline-flex items-center rounded-lg bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3 py-1 text-[11px] font-mono-num text-[var(--p-text-muted)]">
               {timingChipText}
             </span>
-            <span className="inline-flex items-center rounded-full bg-white/80 dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 px-3 py-1 text-[11px] font-bold tabular-nums text-slate-800 dark:text-white aizome:text-[#DCDFE0]">
+            <span className="inline-flex items-center rounded-lg bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3 py-1 text-[11px] font-bold tabular-nums text-[var(--p-text)]">
               {debtChipText}
             </span>
 
@@ -1893,7 +1893,7 @@ export const EventsCaseWorkflowModal: React.FC<
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-label="گزینه‌های بیشتر پرونده"
-                className="w-9 h-8 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white/80 dark:bg-[#090A10] aizome:bg-[#222F55] flex items-center justify-center text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] transition-colors"
+                className="w-9 h-8 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] flex items-center justify-center text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
               >
                 <MoreHorizontal className="w-4 h-4" />
               </button>
@@ -1904,7 +1904,7 @@ export const EventsCaseWorkflowModal: React.FC<
                     className="fixed inset-0 z-10"
                     onClick={() => setMenuOpen(false)}
                   />
-                  <div className="absolute left-0 mt-1.5 w-52 z-20 rounded-xl border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#0E1630] aizome:bg-[#222F55] shadow-lg py-1.5 text-xs">
+                  <div className="absolute left-0 mt-1.5 w-52 z-20 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] shadow-lg py-1.5 text-xs">
                     {lastActiveEvent && onVoidLastEvent && (
                       <button
                         type="button"
@@ -1913,7 +1913,7 @@ export const EventsCaseWorkflowModal: React.FC<
                           setVoidError('');
                           setVoidPanelOpen((v) => !v);
                         }}
-                        className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-300 aizome:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 aizome:hover:bg-amber-950/45"
+                        className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-[var(--p-warning-text)] hover:bg-[var(--p-warning-bg)]"
                       >
                         <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                         <span>برگشت آخرین اقدام</span>
@@ -1926,7 +1926,7 @@ export const EventsCaseWorkflowModal: React.FC<
                           setMenuOpen(false);
                           setHistoryOpen((v) => !v);
                         }}
-                        className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69]"
+                        className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)]"
                       >
                         <History className="w-3.5 h-3.5 shrink-0" />
                         <span>
@@ -1943,20 +1943,20 @@ export const EventsCaseWorkflowModal: React.FC<
                           setMenuOpen(false);
                           onRequestDeleteCase(taxCase);
                         }}
-                        className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-rose-600 dark:text-rose-400 aizome:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 aizome:hover:bg-rose-950/45"
+                        className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)]"
                       >
                         <Trash2 className="w-3.5 h-3.5 shrink-0" />
                         <span>حذف پرونده</span>
                       </button>
                     )}
-                    <div className="my-1 border-t border-slate-100 dark:border-slate-800 aizome:border-[#DCDFE0]/15" />
+                    <div className="my-1 border-t border-[var(--p-border)]" />
                     <button
                       type="button"
                       onClick={() => {
                         setMenuOpen(false);
                         onClose();
                       }}
-                      className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69]"
+                      className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-[var(--p-text-muted)] hover:bg-[var(--p-surface-low)]"
                     >
                       <X className="w-3.5 h-3.5 shrink-0" />
                       <span>بستن پنجره</span>
@@ -1978,7 +1978,7 @@ export const EventsCaseWorkflowModal: React.FC<
               type="button"
               onClick={onClose}
               aria-label="بستن"
-              className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white/80 dark:bg-[#090A10] aizome:bg-[#222F55] inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] transition-colors"
+              className="h-8 px-2.5 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] inline-flex items-center gap-1 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
             >
               <X className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">بستن</span>
@@ -1988,7 +1988,7 @@ export const EventsCaseWorkflowModal: React.FC<
       </header>
 
       {/* Step Navigation Bar: Previous / Current Step Indicator / Next */}
-      <div className="shrink-0 bg-[#EDE0C6]/65 dark:bg-[#111B3D]/75 aizome:bg-[#273661] border-b border-[#D7C7A8] dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 px-4 sm:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="shrink-0 bg-[var(--p-surface-low)] border-b border-[var(--p-border)] px-4 sm:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
           onClick={() =>
@@ -1997,7 +1997,7 @@ export const EventsCaseWorkflowModal: React.FC<
             )
           }
           disabled={clampedCursor <= 0}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#C9B794] dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/25 bg-white/90 dark:bg-[#090A10] aizome:bg-[#16203B] px-3 py-1.5 text-xs font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] hover:bg-white dark:hover:bg-[#162247] aizome:hover:bg-[#2C3C69] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs font-bold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           <ChevronRight className="w-4 h-4 shrink-0" />
           <span>مرحلهٔ قبلی</span>
@@ -2006,7 +2006,7 @@ export const EventsCaseWorkflowModal: React.FC<
         <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
           {isInsertBeforeMode && targetAfterEvent ? (
             <>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 dark:bg-teal-950/60 aizome:bg-[#16203B] border border-teal-300 dark:border-teal-700 aizome:border-[#FF5B14]/45 px-3 py-1 font-bold text-teal-900 dark:text-teal-200 aizome:text-[#FF7A40]">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--p-tertiary-bg)] border border-[var(--p-tertiary)]/35 px-3 py-1 font-bold text-[var(--p-tertiary-text)]">
                 <span>
                   درج مرحلهٔ فراموش‌شده پیش از «
                   {getCaseEventDisplayTitle(
@@ -2019,14 +2019,14 @@ export const EventsCaseWorkflowModal: React.FC<
               <button
                 type="button"
                 onClick={() => goToCursor(clampedCursor)}
-                className="text-[11px] font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] underline underline-offset-4 hover:opacity-80"
+                className="text-[11px] font-bold text-[var(--p-primary-text)] underline underline-offset-4 hover:opacity-80"
               >
                 انصراف از درج و ویرایش همین مرحله
               </button>
             </>
           ) : isEditingPastEvent && editingEvent ? (
             <>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 dark:bg-amber-950/60 aizome:bg-amber-950/45 border border-amber-300 dark:border-amber-700 aizome:border-amber-500/50 px-3 py-1 font-bold text-amber-900 dark:text-amber-200 aizome:text-amber-200">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--p-warning-bg)] border border-[var(--p-warning)]/35 px-3 py-1 font-bold text-[var(--p-warning-text)]">
                 <span>
                   ویرایش مرحلهٔ {toPersianDigits(clampedCursor + 1)} از{' '}
                   {toPersianDigits(tipActiveEvents.length)}:{' '}
@@ -2040,14 +2040,14 @@ export const EventsCaseWorkflowModal: React.FC<
                 <button
                   type="button"
                   onClick={() => goToCursor(tipActiveEvents.length)}
-                  className="text-[11px] font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] underline underline-offset-4 hover:opacity-80"
+                  className="text-[11px] font-bold text-[var(--p-primary-text)] underline underline-offset-4 hover:opacity-80"
                 >
                   رفتن به مرحلهٔ فعلی
                 </button>
               )}
             </>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 dark:bg-[#090A10]/80 aizome:bg-[#16203B] border border-[#D7C7A8] dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/25 px-3 py-1 font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--p-surface-card)] border border-[var(--p-border)] px-3 py-1 font-bold text-[var(--p-text)]">
               {tipActiveEvents.length === 0
                 ? 'ثبت رویداد · مرحلهٔ ۱ (نخستین اقدام روی برگ)'
                 : derived.stageId === 'closed' &&
@@ -2064,7 +2064,7 @@ export const EventsCaseWorkflowModal: React.FC<
             goToCursor(isInsertBeforeMode ? clampedCursor : clampedCursor + 1)
           }
           disabled={!isInsertBeforeMode && clampedCursor >= tipActiveEvents.length}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#C9B794] dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/25 bg-white/90 dark:bg-[#090A10] aizome:bg-[#16203B] px-3 py-1.5 text-xs font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] hover:bg-white dark:hover:bg-[#162247] aizome:hover:bg-[#2C3C69] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs font-bold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           <span>
             {isInsertBeforeMode
@@ -2088,8 +2088,8 @@ export const EventsCaseWorkflowModal: React.FC<
           {(voidPanelOpen || historyOpen) && (
             <div className="shrink-0 space-y-2">
               {voidPanelOpen && lastActiveEvent && (
-                <div className="rounded-2xl border border-amber-300 dark:border-amber-700 aizome:border-amber-500/50 bg-amber-50 dark:bg-amber-950/40 aizome:bg-amber-950/45 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs font-bold text-amber-900 dark:text-amber-200 aizome:text-amber-200">
+                <div className="rounded-2xl border border-[var(--p-warning)]/40 bg-[var(--p-warning-bg)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs font-bold text-[var(--p-warning-text)]">
                     برگشت آخرین اقدام:{' '}
                     {EVENT_ACTION_CATALOG[lastActiveEvent.type]?.title} (بدون
                     حذف فیزیکی)
@@ -2103,25 +2103,25 @@ export const EventsCaseWorkflowModal: React.FC<
                         setVoidError('');
                       }}
                       placeholder="دلیل برگشت آخرین اقدام..."
-                      className="flex-1 rounded-xl border border-amber-300 dark:border-amber-700 aizome:border-amber-500/50 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                      className="flex-1 rounded-xl border border-[var(--p-warning)]/40 bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-warning)]/40"
                     />
                     <button
                       type="button"
                       onClick={handleConfirmVoid}
-                      className="rounded-xl bg-amber-600 hover:bg-amber-700 aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-white aizome:text-[#12192E] px-3 py-1.5 text-xs font-bold shrink-0"
+                      className="rounded-xl bg-[var(--p-warning)] hover:opacity-90 text-white px-3 py-1.5 text-xs font-bold shrink-0"
                     >
                       تأیید برگشت
                     </button>
                     <button
                       type="button"
                       onClick={() => setVoidPanelOpen(false)}
-                      className="rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-900 aizome:bg-[#16203B] aizome:text-[#DCDFE0] px-3 py-1.5 text-xs shrink-0"
+                      className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text)] px-3 py-1.5 text-xs shrink-0 hover:bg-[var(--p-surface-low)]"
                     >
                       انصراف
                     </button>
                   </div>
                   {voidError && (
-                    <p className="w-full text-xs font-bold text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                    <p className="w-full text-xs font-bold text-[var(--p-error-text)]">
                       {voidError}
                     </p>
                   )}
@@ -2129,13 +2129,13 @@ export const EventsCaseWorkflowModal: React.FC<
               )}
 
               {historyOpen && tipDerived.allEventsNewestFirst.length > 0 && (
-                <div className="rounded-2xl bg-white/85 dark:bg-[#090A10]/85 aizome:bg-[#16203B] border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 px-4 py-2.5 max-h-32 overflow-y-auto space-y-1">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 aizome:text-[#DCDFE0]/65 pb-1">
+                <div className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-4 py-2.5 max-h-32 overflow-y-auto space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-[var(--p-text-muted)] pb-1">
                     <span>سوابق رویدادهای پرونده (برای ویرایش روی مرحله کلیک کنید)</span>
                     <button
                       type="button"
                       onClick={() => setHistoryOpen(false)}
-                      className="text-slate-400 aizome:text-[#DCDFE0]/60 hover:text-slate-700 aizome:hover:text-[#DCDFE0]"
+                      className="text-[var(--p-text-muted)] hover:text-[var(--p-text)]"
                     >
                       بستن
                     </button>
@@ -2147,25 +2147,25 @@ export const EventsCaseWorkflowModal: React.FC<
                     return (
                       <div
                         key={evt.id}
-                        className={`flex flex-wrap items-center justify-between gap-2 text-[11px] pb-1 last:pb-0 border-b last:border-b-0 border-slate-200/70 dark:border-slate-800 aizome:border-[#DCDFE0]/15 ${
+                        className={`flex flex-wrap items-center justify-between gap-2 text-[11px] pb-1 last:pb-0 border-b last:border-b-0 border-[var(--p-border)]/60 ${
                           evt.voided ? 'opacity-60 line-through' : ''
                         }`}
                       >
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-bold text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] tabular-nums">
+                          <span className="font-bold text-[var(--p-primary-text)] tabular-nums">
                             {toPersianDigits(
                               tipDerived.allEventsNewestFirst.length - idx,
                             )}
                             .
                           </span>
-                          <span className="font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                          <span className="font-bold text-[var(--p-text)]">
                             {EVENT_ACTION_CATALOG[evt.type]?.title ?? evt.type}
                           </span>
-                          <span className="font-mono-num text-slate-500 aizome:text-[#DCDFE0]/65">
+                          <span className="font-mono-num text-[var(--p-text-muted)]">
                             · {toPersianDigits(evt.eventDate)}
                           </span>
                           {evt.voided && (
-                            <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 aizome:text-amber-300 no-underline">
+                            <span className="text-[10px] font-bold text-[var(--p-warning-text)] no-underline">
                               (برگشت‌خورده: {evt.voidReason})
                             </span>
                           )}
@@ -2178,7 +2178,7 @@ export const EventsCaseWorkflowModal: React.FC<
                                 goToCursor(activeIdx);
                                 setHistoryOpen(false);
                               }}
-                              className="text-[10px] font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] hover:underline"
+                              className="text-[10px] font-bold text-[var(--p-primary-text)] hover:underline"
                             >
                               {activeIdx === clampedCursor
                                 ? 'در حال ویرایش'
@@ -2189,7 +2189,7 @@ export const EventsCaseWorkflowModal: React.FC<
                             <button
                               type="button"
                               onClick={() => onPreviewAttachment(evt.attachment!)}
-                              className="inline-flex items-center gap-1 text-[10px] font-bold text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] hover:underline"
+                              className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--p-tertiary-text)] hover:underline"
                             >
                               <Eye className="w-3 h-3" />
                               <span>مشاهده سند</span>
@@ -2207,13 +2207,13 @@ export const EventsCaseWorkflowModal: React.FC<
           {/* Closed Stage or Active Two-Column / Full-Width Stage Body */}
           {derived.stageId === 'closed' && derived.allowedActions.length === 0 ? (
             <div className="my-auto flex items-center justify-center py-2">
-              <div className="w-full max-w-2xl rounded-3xl border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 bg-white/80 dark:bg-[#090A10]/75 aizome:bg-[#222F55] p-8 text-center space-y-4">
-                <h3 className="text-lg font-extrabold text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+              <div className="w-full max-w-2xl rounded-2xl border border-[var(--p-border)] bg-[var(--p-surface-card)] p-8 text-center space-y-4 shadow-sm">
+                <h3 className="text-lg font-extrabold text-[var(--p-text)]">
                   {displayQuestion}
                 </h3>
-                <p className="text-sm text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                <p className="text-sm text-[var(--p-text-muted)]">
                   دلیل ختم پرونده:{' '}
-                  <strong>{derived.closingReason || 'قطعی شد'}</strong>.
+                  <strong className="text-[var(--p-text)]">{derived.closingReason || 'قطعی شد'}</strong>.
                   می‌توانید با دکمهٔ «مرحلهٔ قبلی» به مراحل ثبت‌شدهٔ قبلی بروید
                   و آن‌ها را همان‌جا ویرایش کنید.
                 </p>
@@ -2221,7 +2221,7 @@ export const EventsCaseWorkflowModal: React.FC<
                   <button
                     type="button"
                     onClick={() => goToCursor(tipActiveEvents.length - 1)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E3B2F] dark:bg-[#2F6BFF] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-white aizome:text-[#12192E] px-4 py-2 text-xs font-bold hover:opacity-90"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-4 py-2 text-xs font-bold transition-colors"
                   >
                     <ChevronRight className="w-4 h-4" />
                     <span>بازگشت و ویرایش آخرین مرحله</span>
@@ -2246,15 +2246,15 @@ export const EventsCaseWorkflowModal: React.FC<
                 }
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-base sm:text-xl font-extrabold text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                  <h3 className="text-base sm:text-xl font-extrabold text-[var(--p-text)]">
                     {displayQuestion}
                   </h3>
                 </div>
 
                 {(derived.pendingNoActionProposal || derived.notes.length > 0) && (
-                  <div className="rounded-xl bg-[#EDE0C6]/75 dark:bg-[#111B3D]/70 aizome:bg-[#273661] border border-[#D7C7A8] dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/25 px-3 py-2 space-y-1 text-[11px] text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                  <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3 py-2 space-y-1 text-[11px] text-[var(--p-text)]">
                     {derived.pendingNoActionProposal && (
-                      <p className="flex items-center gap-1.5 font-bold text-amber-900 dark:text-amber-200 aizome:text-amber-200">
+                      <p className="flex items-center gap-1.5 font-bold text-[var(--p-warning-text)]">
                         <BellRing className="w-3.5 h-3.5 shrink-0" />
                         <span>
                           مهلت اعتراض سپری شده است؛ در صورت عدم اعتراض، گزینهٔ
@@ -2263,8 +2263,8 @@ export const EventsCaseWorkflowModal: React.FC<
                       </p>
                     )}
                     {derived.notes.map((n) => (
-                      <p key={n} className="flex items-start gap-1.5">
-                        <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 aizome:text-[#FF7A40]" />
+                      <p key={n} className="flex items-start gap-1.5 text-[var(--p-text-muted)]">
+                        <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--p-primary-text)]" />
                         <span>{n}</span>
                       </p>
                     ))}
@@ -2288,22 +2288,22 @@ export const EventsCaseWorkflowModal: React.FC<
                           onClick={() => handleSelectOption(opt)}
                           className={`w-full text-right rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 transition-all ${
                             selected
-                              ? 'border-[#1E3B2F] bg-[#EDE0C6]/85 ring-1 ring-[#1E3B2F] dark:border-[#2F6BFF] dark:bg-[#111B3D] dark:ring-[#2F6BFF] aizome:border-[#FF5B14] aizome:bg-[#273661] aizome:ring-[#FF5B14]'
-                              : 'border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 bg-white/85 dark:bg-[#090A10]/65 aizome:bg-[#222F55] hover:border-slate-300 dark:hover:border-slate-700 aizome:hover:border-[#DCDFE0]/40'
+                              ? 'border-[var(--p-primary)] bg-[var(--p-surface-container)] ring-1 ring-[var(--p-primary)]'
+                              : 'border-[var(--p-border)] bg-[var(--p-surface-card)] hover:border-[var(--p-primary)]/60 hover:bg-[var(--p-surface-low)]'
                           }`}
                         >
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                              <span className={`text-sm font-extrabold ${selected ? 'text-[var(--p-primary-text)]' : 'text-[var(--p-text)]'}`}>
                                 {opt.title}
                               </span>
                               {opt.badgeText && (
-                                <span className="rounded-md bg-[#1E3B2F] dark:bg-[#2F6BFF] aizome:bg-[#DCDFE0] text-[#F4EAD5] dark:text-white aizome:text-[#1C2747] px-1.5 py-0.5 text-[10px] font-bold">
+                                <span className="rounded-md bg-[var(--p-primary)] text-[var(--p-on-primary)] px-1.5 py-0.5 text-[10px] font-bold">
                                   {opt.badgeText}
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                            <p className="text-xs text-[var(--p-text-muted)]">
                               {opt.subtitle}
                             </p>
                           </div>
@@ -2312,12 +2312,12 @@ export const EventsCaseWorkflowModal: React.FC<
                             aria-hidden="true"
                             className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
                               selected
-                                ? 'border-[#1E3B2F] bg-[#1E3B2F] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] aizome:border-[#FF5B14] aizome:bg-[#FF5B14]'
-                                : 'border-slate-300 dark:border-slate-600 aizome:border-[#DCDFE0]/40 bg-white dark:bg-transparent aizome:bg-transparent'
+                                ? 'border-[var(--p-primary)] bg-[var(--p-primary)]'
+                                : 'border-[var(--p-border)] bg-transparent'
                             }`}
                           >
                             {selected && (
-                              <span className="w-2 h-2 rounded-full bg-white aizome:bg-[#12192E]" />
+                              <span className="w-2 h-2 rounded-full bg-[var(--p-on-primary)]" />
                             )}
                           </span>
                         </button>
@@ -2332,17 +2332,17 @@ export const EventsCaseWorkflowModal: React.FC<
                 <div
                   className={`${
                     showMultipleChoiceCards ? 'lg:col-span-7' : 'w-full'
-                  } rounded-2xl border border-slate-200/90 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 bg-white/70 dark:bg-[#090A10]/60 aizome:bg-[#222F55] p-4 sm:p-5 space-y-3.5`}
+                  } rounded-2xl border border-[var(--p-border)] bg-[var(--p-surface-card)] p-4 sm:p-5 space-y-3.5 shadow-sm`}
                 >
                   {/* Out-of-deadline warning */}
                   {validationResult.warnings.length > 0 && (
-                    <div className="rounded-xl border border-amber-300 dark:border-amber-700/70 aizome:border-amber-500/50 bg-amber-50 dark:bg-amber-950/40 aizome:bg-amber-950/45 p-2.5 flex flex-wrap items-center gap-2.5">
+                    <div className="rounded-xl border border-[var(--p-warning)]/40 bg-[var(--p-warning-bg)] p-2.5 flex flex-wrap items-center gap-2.5">
                       {validationResult.warnings.map((w) => (
                         <div
                           key={w}
-                          className="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200 aizome:text-amber-200"
+                          className="flex items-center gap-1.5 text-xs font-bold text-[var(--p-warning-text)]"
                         >
-                          <AlertTriangle className="w-4 h-4 text-amber-600 aizome:text-amber-300 shrink-0" />
+                          <AlertTriangle className="w-4 h-4 text-[var(--p-warning)] shrink-0" />
                           <span>{w} — ثبت بلامانع است.</span>
                         </div>
                       ))}
@@ -2352,7 +2352,7 @@ export const EventsCaseWorkflowModal: React.FC<
                           value={outOfDeadlineNote}
                           onChange={(e) => setOutOfDeadlineNote(e.target.value)}
                           placeholder="توضیح علت اقدام خارج از مهلت (اختیاری)..."
-                          className="flex-1 min-w-[200px] rounded-xl border border-amber-300 dark:border-amber-700 aizome:border-amber-500/50 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                          className="flex-1 min-w-[200px] rounded-xl border border-[var(--p-warning)]/40 bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-warning)]/40"
                         />
                       )}
                     </div>
@@ -2362,7 +2362,7 @@ export const EventsCaseWorkflowModal: React.FC<
                   {selectedType === 'board_primary_post_verdict' &&
                     primaryPostVerdictChoice === 'objection' && (
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1.5">
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1.5">
                           طرف معترض *
                         </label>
                         <div className="grid grid-cols-2 gap-2.5">
@@ -2371,10 +2371,10 @@ export const EventsCaseWorkflowModal: React.FC<
                               key={party}
                               type="button"
                               onClick={() => setObjector(party)}
-                              className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                              className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                                 objector === party
-                                  ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white aizome:border-[#FF5B14] aizome:bg-[#FF5B14] aizome:text-[#12192E]'
-                                  : 'border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]'
+                                  ? 'border-[var(--p-primary)] bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                                  : 'border-[var(--p-border)] bg-[var(--p-surface-low)] text-[var(--p-text)] hover:border-[var(--p-primary)]/60'
                               }`}
                             >
                               {party}
@@ -2388,17 +2388,17 @@ export const EventsCaseWorkflowModal: React.FC<
                     selectedType === 'divan_recomplaint') && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1.5">
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1.5">
                           وضعیت اقامت شاکی *
                         </label>
                         <div className="grid grid-cols-2 gap-2">
                           <button
                             type="button"
                             onClick={() => setResidency('inside')}
-                            className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                            className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                               residency === 'inside'
-                                ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white aizome:border-[#FF5B14] aizome:bg-[#FF5B14] aizome:text-[#12192E]'
-                                : 'border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]'
+                                ? 'border-[var(--p-primary)] bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                                : 'border-[var(--p-border)] bg-[var(--p-surface-low)] text-[var(--p-text)] hover:border-[var(--p-primary)]/60'
                             }`}
                           >
                             مقیم داخل (۳ ماه)
@@ -2406,10 +2406,10 @@ export const EventsCaseWorkflowModal: React.FC<
                           <button
                             type="button"
                             onClick={() => setResidency('outside')}
-                            className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                            className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                               residency === 'outside'
-                                ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#2F6BFF] dark:bg-[#2F6BFF] dark:text-white aizome:border-[#FF5B14] aizome:bg-[#FF5B14] aizome:text-[#12192E]'
-                                : 'border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]'
+                                ? 'border-[var(--p-primary)] bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                                : 'border-[var(--p-border)] bg-[var(--p-surface-low)] text-[var(--p-text)] hover:border-[var(--p-primary)]/60'
                             }`}
                           >
                             مقیم خارج (۶ ماه)
@@ -2417,13 +2417,14 @@ export const EventsCaseWorkflowModal: React.FC<
                         </div>
                       </div>
                       {selectedType === 'divan_recomplaint' && (
-                        <label className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-200 aizome:text-[#DCDFE0] cursor-pointer min-h-[38px]">
+                        <label className="flex items-center gap-2 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-bold text-[var(--p-text)] cursor-pointer min-h-[38px]">
                           <input
                             type="checkbox"
                             checked={directVerdictRequested}
                             onChange={(e) =>
                               setDirectVerdictRequested(e.target.checked)
                             }
+                            className="rounded border-[var(--p-border)] accent-[var(--p-primary)]"
                           />
                           <span>درخواست صدور رأی مستقیم از دیوان</span>
                         </label>
@@ -2434,7 +2435,7 @@ export const EventsCaseWorkflowModal: React.FC<
                   {selectedType === 'case_closed' && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                           دلیل مختومه شدن پرونده *
                         </label>
                         <select
@@ -2442,7 +2443,7 @@ export const EventsCaseWorkflowModal: React.FC<
                           onChange={(e) =>
                             setClosingReason(e.target.value as CaseClosingReason)
                           }
-                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                         >
                           {CASE_CLOSING_REASONS.map((reason) => (
                             <option key={reason} value={reason}>
@@ -2452,14 +2453,14 @@ export const EventsCaseWorkflowModal: React.FC<
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                           توضیح تکمیلی (اختیاری)
                         </label>
                         <input
                           type="text"
                           value={closingReasonNote}
                           onChange={(e) => setClosingReasonNote(e.target.value)}
-                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                         />
                       </div>
                     </div>
@@ -2477,7 +2478,7 @@ export const EventsCaseWorkflowModal: React.FC<
                       >
                         {primaryFormFields.map((field) => (
                           <div key={field.key}>
-                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                            <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                               {field.label}
                               {field.required ? ' *' : ''}
                             </label>
@@ -2486,14 +2487,14 @@ export const EventsCaseWorkflowModal: React.FC<
                               onChange={(val) =>
                                 handleFigureChange(field.key, val)
                               }
-                              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                              className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                             />
                           </div>
                         ))}
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                        <span className="font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] tabular-nums">
+                        <span className="font-bold text-[var(--p-primary-text)] tabular-nums">
                           بدهی جدید محاسبه‌شده:{' '}
                           {formatRials(
                             effectiveEventFigures?.taxDebtRials ?? 0,
@@ -2503,7 +2504,7 @@ export const EventsCaseWorkflowModal: React.FC<
                           <button
                             type="button"
                             onClick={() => setShowAllFinancialFields((v) => !v)}
-                            className="inline-flex items-center gap-1 font-semibold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 hover:text-[#1E3B2F] dark:hover:text-white aizome:hover:text-[#DCDFE0]"
+                            className="inline-flex items-center gap-1 font-semibold text-[var(--p-text-muted)] hover:text-[var(--p-primary-text)]"
                           >
                             {showAllFinancialFields ? (
                               <ChevronUp className="w-3.5 h-3.5" />
@@ -2522,18 +2523,18 @@ export const EventsCaseWorkflowModal: React.FC<
                       {taxCase.taxType === 'مالیات بر عملکرد' &&
                         (taxCase.penaltyBreakdown ||
                           taxCase.article192HasConcealment) && (
-                          <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/75">
+                          <p className="text-[11px] leading-relaxed text-[var(--p-text-muted)]">
                             با تغییر «مالیات متعلق»، سایر جرایم (مواد ۱۹۲، ۱۹۳ و ۲۷۲) به‌صورت خودکار بر مبنای مالیات تعدیل‌شده بازمحاسبه می‌شود.
                           </p>
                         )}
 
                       {autoLatePenalty?.configured && (
-                        <p className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 aizome:text-[#FF7A40] tabular-nums">
+                        <p className="text-[11px] font-semibold text-[var(--p-error-text)] tabular-nums">
                           جریمه دیرکرد پرداخت (ماده ۱۹۰) تا تاریخ{' '}
                           {toPersianDigits(autoLatePenalty.asOfDate)}:{' '}
                           {formatRials(autoLatePenalty.totalPenaltyRials)}
                           {autoLatePenaltyToday?.configured && (
-                            <span className="mr-2 font-medium text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                            <span className="mr-2 font-medium text-[var(--p-text-muted)]">
                               (برآورد تا امروز{' '}
                               {toPersianDigits(autoLatePenaltyToday.asOfDate)}:{' '}
                               {formatRials(
@@ -2550,7 +2551,7 @@ export const EventsCaseWorkflowModal: React.FC<
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
                             {secondaryFormFields.map((field) => (
                               <div key={field.key}>
-                                <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1 truncate">
+                                <label className="block text-[10px] font-bold text-[var(--p-text-muted)] mb-1 truncate">
                                   {field.label}
                                 </label>
                                 <FormattedNumberInput
@@ -2558,7 +2559,7 @@ export const EventsCaseWorkflowModal: React.FC<
                                   onChange={(val) =>
                                     handleFigureChange(field.key, val)
                                   }
-                                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[34px]"
+                                  className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[34px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                                 />
                               </div>
                             ))}
@@ -2572,7 +2573,7 @@ export const EventsCaseWorkflowModal: React.FC<
                     <div className="space-y-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                             شمارهٔ برگ قطعی *
                           </label>
                           <input
@@ -2581,17 +2582,17 @@ export const EventsCaseWorkflowModal: React.FC<
                             value={documentNumber}
                             onChange={(e) => setDocumentNumber(e.target.value)}
                             placeholder="1403-99012"
-                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                            className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                           />
                           {showErrors &&
                             validationResult.fieldErrors.documentNumber && (
-                              <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                              <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
                                 {validationResult.fieldErrors.documentNumber}
                               </p>
                             )}
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                             تاریخ صدور *
                           </label>
                           <JalaliDatePicker
@@ -2602,13 +2603,13 @@ export const EventsCaseWorkflowModal: React.FC<
                           />
                           {showErrors &&
                             validationResult.fieldErrors.issueDate && (
-                              <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                              <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
                                 {validationResult.fieldErrors.issueDate}
                               </p>
                             )}
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                             تاریخ ابلاغ *
                           </label>
                           <JalaliDatePicker
@@ -2619,7 +2620,7 @@ export const EventsCaseWorkflowModal: React.FC<
                           />
                           {showErrors &&
                             validationResult.fieldErrors.notificationDate && (
-                              <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                              <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
                                 {validationResult.fieldErrors.notificationDate}
                               </p>
                             )}
@@ -2627,22 +2628,22 @@ export const EventsCaseWorkflowModal: React.FC<
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                           جرایم مندرج در برگ قطعی (ریال)
                         </label>
                         <FormattedNumberInput
                           value={finalSheetPenaltiesRials}
                           onChange={setFinalSheetPenaltiesRials}
                           placeholder="0"
-                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                         />
-                        <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60">
+                        <p className="mt-1 text-[10px] text-[var(--p-text-muted)]">
                           جرایمی که سازمان امور مالیاتی در برگ قطعی درج کرده است (برای مقایسه با محاسبات).
                         </p>
                       </div>
 
                       <div className="space-y-1.5">
-                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]">
+                        <p className="text-[11px] font-bold text-[var(--p-text)]">
                           جرایم به تفکیک (اختیاری)
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -2654,14 +2655,14 @@ export const EventsCaseWorkflowModal: React.FC<
                             {label: 'ماده ۲۷۲', val: fsArt272, set: setFsArt272},
                           ].map((f) => (
                             <div key={f.label}>
-                              <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1">
+                              <label className="block text-[10px] font-bold text-[var(--p-text-muted)] mb-1">
                                 {f.label}
                               </label>
                               <FormattedNumberInput
                                 value={f.val}
                                 onChange={f.set}
                                 placeholder="0"
-                                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[34px]"
+                                className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[34px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                               />
                             </div>
                           ))}
@@ -2669,8 +2670,8 @@ export const EventsCaseWorkflowModal: React.FC<
                       </div>
 
                       {finalSheetSupremePreview && (
-                        <div className="rounded-xl border border-[#D7C7A8] dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/25 bg-[#EDE0C6]/65 dark:bg-[#111B3D]/65 aizome:bg-[#273661] px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono-num text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+                        <div className="rounded-xl border border-[var(--p-warning)]/35 bg-[var(--p-warning-bg)] px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono-num text-[var(--p-text)]">
                             <span>
                               مهلت شورا ({toPersianDigits(DEADLINE_CONFIG.supremeCouncil.deadlineMonths)} ماه):{' '}
                               <strong>
@@ -2692,7 +2693,7 @@ export const EventsCaseWorkflowModal: React.FC<
                               </strong>
                             </span>
                           </div>
-                          <span className="font-bold text-amber-800 dark:text-amber-300 aizome:text-amber-300">
+                          <span className="font-bold text-[var(--p-warning-text)]">
                             * {STAGE_LEGAL_NOTES.supremeDeadlineAccountantCheck}
                           </span>
                         </div>
@@ -2720,7 +2721,7 @@ export const EventsCaseWorkflowModal: React.FC<
                         <div className="space-y-3">
                           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                             <div>
-                              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                              <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                                 {isHearingLabel
                                   ? 'تاریخ ابلاغ جلسه استماع *'
                                   : 'تاریخ ابلاغ دعوت‌نامه *'}
@@ -2737,7 +2738,7 @@ export const EventsCaseWorkflowModal: React.FC<
                               />
                               {showErrors &&
                                 validationResult.fieldErrors.notificationDate && (
-                                  <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                  <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
                                     {
                                       validationResult.fieldErrors
                                         .notificationDate
@@ -2746,7 +2747,7 @@ export const EventsCaseWorkflowModal: React.FC<
                                 )}
                             </div>
                             <div>
-                              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                              <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                                 {isHearingLabel
                                   ? 'تاریخ جلسه استماع *'
                                   : 'تاریخ جلسهٔ هیأت *'}
@@ -2763,13 +2764,13 @@ export const EventsCaseWorkflowModal: React.FC<
                               />
                               {showErrors &&
                                 validationResult.fieldErrors.hearingDate && (
-                                  <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                  <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
                                     {validationResult.fieldErrors.hearingDate}
                                   </p>
                                 )}
                             </div>
                             <div>
-                              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                              <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                                 {isHearingLabel
                                   ? 'ساعت جلسه استماع *'
                                   : 'ساعت جلسهٔ هیأت *'}
@@ -2780,17 +2781,17 @@ export const EventsCaseWorkflowModal: React.FC<
                                 value={hearingTime}
                                 onChange={(e) => setHearingTime(e.target.value)}
                                 placeholder="10:30"
-                                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                                className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                               />
                               {showErrors &&
                                 validationResult.fieldErrors.hearingTime && (
-                                  <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                  <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
                                     {validationResult.fieldErrors.hearingTime}
                                   </p>
                                 )}
                             </div>
                             <div>
-                              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                              <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                                 {isHearingLabel
                                   ? 'مکان جلسه استماع *'
                                   : 'مکان جلسهٔ هیأت *'}
@@ -2802,11 +2803,11 @@ export const EventsCaseWorkflowModal: React.FC<
                                   setHearingLocation(e.target.value)
                                 }
                                 placeholder="مثلاً اداره کل مالیات، شعبه ۳"
-                                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                                className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                               />
                               {showErrors &&
                                 validationResult.fieldErrors.hearingLocation && (
-                                  <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                  <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
                                     {validationResult.fieldErrors.hearingLocation}
                                   </p>
                                 )}
@@ -2814,14 +2815,15 @@ export const EventsCaseWorkflowModal: React.FC<
                           </div>
 
                           {reinviteReasonKind === 'taxpayer_request' && (
-                            <div className="rounded-xl border border-amber-300 dark:border-amber-700/70 aizome:border-amber-500/50 bg-amber-50/75 dark:bg-amber-950/35 aizome:bg-amber-950/45 px-3.5 py-2.5 space-y-1">
-                              <label className="flex items-center gap-2 text-xs font-bold text-amber-950 dark:text-amber-100 aizome:text-amber-100 cursor-pointer">
+                            <div className="rounded-xl border border-[var(--p-warning)]/40 bg-[var(--p-warning-bg)] px-3.5 py-2.5 space-y-1">
+                              <label className="flex items-center gap-2 text-xs font-bold text-[var(--p-warning-text)] cursor-pointer">
                                 <input
                                   type="checkbox"
                                   checked={taxAdministrationApproved}
                                   onChange={(e) =>
                                     setTaxAdministrationApproved(e.target.checked)
                                   }
+                                  className="rounded border-[var(--p-warning)]/50 accent-[var(--p-warning)]"
                                 />
                                 <span>
                                   موافقت سازمان امور مالیاتی با درخواست تجدید جلسه مودی اخذ شده است *
@@ -2830,7 +2832,7 @@ export const EventsCaseWorkflowModal: React.FC<
                               {showErrors &&
                                 validationResult.fieldErrors
                                   .taxAdministrationApproved && (
-                                  <p className="text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                  <p className="text-[11px] text-[var(--p-error-text)]">
                                     {
                                       validationResult.fieldErrors
                                         .taxAdministrationApproved
@@ -2849,7 +2851,7 @@ export const EventsCaseWorkflowModal: React.FC<
                     selectedType === 'divan_official_expert') && (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                           {selectedType === 'divan_official_expert'
                             ? 'نام کارشناس رسمی دادگستری *'
                             : 'نام کارشناس / مجری قرار *'}
@@ -2858,16 +2860,16 @@ export const EventsCaseWorkflowModal: React.FC<
                           type="text"
                           value={expertName}
                           onChange={(e) => setExpertName(e.target.value)}
-                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                         />
                         {showErrors && validationResult.fieldErrors.expertName && (
-                          <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                          <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
                             {validationResult.fieldErrors.expertName}
                           </p>
                         )}
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                           تاریخ اجرا / بررسی (اختیاری)
                         </label>
                         <JalaliDatePicker
@@ -2878,14 +2880,14 @@ export const EventsCaseWorkflowModal: React.FC<
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                           خلاصهٔ نتیجهٔ کارشناسی (اختیاری)
                         </label>
                         <input
                           type="text"
                           value={expertResult}
                           onChange={(e) => setExpertResult(e.target.value)}
-                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                         />
                       </div>
                     </div>
@@ -2895,7 +2897,7 @@ export const EventsCaseWorkflowModal: React.FC<
                   {requiresDocumentNumber &&
                     selectedType !== 'final_sheet_issued' && (
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                           شماره ثبت شکایت شورای عالی *
                         </label>
                         <input
@@ -2903,11 +2905,11 @@ export const EventsCaseWorkflowModal: React.FC<
                           dir="ltr"
                           value={documentNumber}
                           onChange={(e) => setDocumentNumber(e.target.value)}
-                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                         />
                         {showErrors &&
                           validationResult.fieldErrors.documentNumber && (
-                            <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                            <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
                               {validationResult.fieldErrors.documentNumber}
                             </p>
                           )}
@@ -2925,7 +2927,7 @@ export const EventsCaseWorkflowModal: React.FC<
                         }
                       >
                         <div>
-                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                             {selectedType === 'art238_expert_order' ||
                             selectedType === 'board_expert_order'
                               ? 'تاریخ قرار کارشناسی *'
@@ -2942,7 +2944,7 @@ export const EventsCaseWorkflowModal: React.FC<
                             ariaLabel="تاریخ"
                           />
                           {showErrors && validationResult.fieldErrors.eventDate && (
-                            <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                            <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
                               {validationResult.fieldErrors.eventDate}
                             </p>
                           )}
@@ -2950,7 +2952,7 @@ export const EventsCaseWorkflowModal: React.FC<
 
                         {selectedType === 'board_verdict' && (
                           <div>
-                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                            <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                               تاریخ ابلاغ رأی *
                             </label>
                             <JalaliDatePicker
@@ -2961,7 +2963,7 @@ export const EventsCaseWorkflowModal: React.FC<
                             />
                             {showErrors &&
                               validationResult.fieldErrors.notificationDate && (
-                                <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                                <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
                                   {validationResult.fieldErrors.notificationDate}
                                 </p>
                               )}
@@ -2972,19 +2974,19 @@ export const EventsCaseWorkflowModal: React.FC<
 
                   {/* برگ تشخیص جدید پس از تعدیل ارقام — جزئی از مراحل اعتراض همین پرونده */}
                   {producesNewAssessment && (
-                    <div className="rounded-2xl border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 aizome:border-[#FF5B14]/45 bg-[#F4EAD5]/70 dark:bg-[#111B3D]/60 aizome:bg-[#273661] p-3.5 space-y-2.5">
+                    <div className="rounded-2xl border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] p-3.5 space-y-2.5">
                       <div className="space-y-0.5">
-                        <p className="text-xs font-extrabold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                        <p className="text-xs font-extrabold text-[var(--p-primary-text)]">
                           برگ تشخیص جدید صادر شد (جزئی از مراحل اعتراض همین پرونده)
                         </p>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 leading-relaxed">
+                        <p className="text-[11px] text-[var(--p-text-muted)] leading-relaxed">
                           با تعدیل ارقام، برگ تشخیص جدید با مشخصات زیر در همین پرونده ثبت
                           می‌شود و پرونده جدیدی ساخته نمی‌شود.
                         </p>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
                             شماره برگ تشخیص جدید
                           </label>
                           <input
@@ -2993,11 +2995,11 @@ export const EventsCaseWorkflowModal: React.FC<
                             value={newAssessmentNumber}
                             onChange={(e) => setNewAssessmentNumber(e.target.value)}
                             placeholder="مثال: 1400-1234"
-                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[38px]"
+                            className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
                             تاریخ صدور برگ تشخیص جدید *
                           </label>
                           <JalaliDatePicker
@@ -3008,13 +3010,13 @@ export const EventsCaseWorkflowModal: React.FC<
                           />
                           {showErrors &&
                             validationResult.fieldErrors.newAssessmentIssueDate && (
-                              <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                              <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
                                 {validationResult.fieldErrors.newAssessmentIssueDate}
                               </p>
                             )}
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
                             تاریخ ابلاغ برگ تشخیص جدید *
                           </label>
                           <JalaliDatePicker
@@ -3026,7 +3028,7 @@ export const EventsCaseWorkflowModal: React.FC<
                           {showErrors &&
                             validationResult.fieldErrors
                               .newAssessmentNotificationDate && (
-                              <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                              <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
                                 {
                                   validationResult.fieldErrors
                                     .newAssessmentNotificationDate
@@ -3036,7 +3038,7 @@ export const EventsCaseWorkflowModal: React.FC<
                         </div>
                       </div>
                       {newAssessmentDueDate && (
-                        <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]/85 tabular-nums">
+                        <p className="text-[11px] font-semibold text-[var(--p-text)] tabular-nums">
                           مهلت اعتراض به برگ تشخیص جدید (
                           {toPersianDigits(DEADLINE_CONFIG.assessmentObjectionDays)}{' '}
                           روز از ابلاغ): {toPersianDigits(newAssessmentDueDate)}
@@ -3047,18 +3049,18 @@ export const EventsCaseWorkflowModal: React.FC<
 
                   {/* Auto-Paired Follow-up Board Re-Invite Section when inserting board_expert_order before board_verdict */}
                   {requiresPairedBoardReinvite && (
-                    <div className="rounded-2xl border border-teal-300 dark:border-teal-700/70 aizome:border-[#FF5B14]/45 bg-teal-50/75 dark:bg-teal-950/35 aizome:bg-[#273661] p-3.5 space-y-2.5">
+                    <div className="rounded-2xl border border-[var(--p-tertiary)]/35 bg-[var(--p-tertiary-bg)] p-3.5 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-extrabold text-teal-950 dark:text-teal-200 aizome:text-[#DCDFE0]">
+                        <p className="text-xs font-extrabold text-[var(--p-tertiary-text)]">
                           جلسه استماع {BOARD_LEVEL_LABELS[derived.boardLevel ?? 'primary']} پس از اجرای قرار کارشناسی (برای حفظ اعتبار رأی بعدی)
                         </p>
-                        <span className="text-[11px] text-teal-800 dark:text-teal-300 aizome:text-[#FF7A40]">
+                        <span className="text-[11px] text-[var(--p-tertiary-text)]/85">
                           با ثبت هم‌زمان، رأی هیأت و مراحل بعدی دست‌نخورده باقی می‌مانند
                         </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
                             تاریخ ابلاغ جلسه استماع *
                           </label>
                           <JalaliDatePicker
@@ -3069,13 +3071,13 @@ export const EventsCaseWorkflowModal: React.FC<
                           />
                           {showErrors &&
                             reinviteValidation?.fieldErrors.notificationDate && (
-                              <p className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                              <p className="mt-1 text-[10px] text-[var(--p-error-text)]">
                                 {reinviteValidation.fieldErrors.notificationDate}
                               </p>
                             )}
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
                             تاریخ جلسه استماع *
                           </label>
                           <JalaliDatePicker
@@ -3086,13 +3088,13 @@ export const EventsCaseWorkflowModal: React.FC<
                           />
                           {showErrors &&
                             reinviteValidation?.fieldErrors.hearingDate && (
-                              <p className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                              <p className="mt-1 text-[10px] text-[var(--p-error-text)]">
                                 {reinviteValidation.fieldErrors.hearingDate}
                               </p>
                             )}
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
                             ساعت جلسه استماع *
                           </label>
                           <input
@@ -3101,17 +3103,17 @@ export const EventsCaseWorkflowModal: React.FC<
                             value={reinviteHearingTime}
                             onChange={(e) => setReinviteHearingTime(e.target.value)}
                             placeholder="10:30"
-                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[36px]"
+                            className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[36px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                           />
                           {showErrors &&
                             reinviteValidation?.fieldErrors.hearingTime && (
-                              <p className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                              <p className="mt-1 text-[10px] text-[var(--p-error-text)]">
                                 {reinviteValidation.fieldErrors.hearingTime}
                               </p>
                             )}
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
                             مکان جلسه استماع *
                           </label>
                           <input
@@ -3119,17 +3121,17 @@ export const EventsCaseWorkflowModal: React.FC<
                             value={reinviteHearingLocation}
                             onChange={(e) => setReinviteHearingLocation(e.target.value)}
                             placeholder="شعبه رسیدگی هیأت"
-                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[36px]"
+                            className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text)] min-h-[36px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                           />
                           {showErrors &&
                             reinviteValidation?.fieldErrors.hearingLocation && (
-                              <p className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                              <p className="mt-1 text-[10px] text-[var(--p-error-text)]">
                                 {reinviteValidation.fieldErrors.hearingLocation}
                               </p>
                             )}
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0] mb-1">
+                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
                             شماره دعوت‌نامه (اختیاری)
                           </label>
                           <input
@@ -3138,7 +3140,7 @@ export const EventsCaseWorkflowModal: React.FC<
                             value={reinviteDocumentNumber}
                             onChange={(e) => setReinviteDocumentNumber(e.target.value)}
                             placeholder="شماره دعوت"
-                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[36px]"
+                            className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[36px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                           />
                         </div>
                       </div>
@@ -3147,10 +3149,10 @@ export const EventsCaseWorkflowModal: React.FC<
 
                   {/* Always-Visible Optional Meta: Letter Number, Description, Attachment */}
                   <div className="space-y-1.5">
-                    <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                    <p className="text-[11px] font-bold text-[var(--p-text-muted)]">
                       شماره نامه، توضیح یا پیوست سند (اختیاری)
                     </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 bg-white/75 dark:bg-[#090A10]/65 aizome:bg-[#16203B] p-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] p-2.5">
                       {!requiresDocumentNumber && (
                         <input
                           type="text"
@@ -3158,7 +3160,7 @@ export const EventsCaseWorkflowModal: React.FC<
                           value={documentNumber}
                           onChange={(e) => setDocumentNumber(e.target.value)}
                           placeholder="شماره نامه / دادنامه"
-                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs font-mono-num text-left text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[36px]"
+                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[36px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                         />
                       )}
                       <input
@@ -3166,22 +3168,22 @@ export const EventsCaseWorkflowModal: React.FC<
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
                         placeholder="توضیح کوتاه (اختیاری)..."
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0] min-h-[36px]"
+                        className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text)] min-h-[36px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                       />
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <label className="flex-1 min-w-0 flex items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/30 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-2.5 py-1.5 text-xs text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 cursor-pointer hover:border-[#1E3B2F] dark:hover:border-[#2F6BFF] aizome:hover:border-[#FF5B14] min-h-[36px]">
+                        <label className="flex-1 min-w-0 flex items-center justify-between gap-2 rounded-xl border border-dashed border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text-muted)] cursor-pointer hover:border-[var(--p-primary)] min-h-[36px] transition-colors">
                           <span className="inline-flex items-center gap-1.5 truncate">
                             {selectedFile ? (
                               <>
-                                <Paperclip className="w-3.5 h-3.5 text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] shrink-0" />
-                                <span className="truncate font-semibold">
+                                <Paperclip className="w-3.5 h-3.5 text-[var(--p-primary-text)] shrink-0" />
+                                <span className="truncate font-semibold text-[var(--p-text)]">
                                   {selectedFile.name}
                                 </span>
                               </>
                             ) : existingAttachment ? (
                               <>
-                                <Paperclip className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] shrink-0" />
-                                <span className="truncate font-semibold">
+                                <Paperclip className="w-3.5 h-3.5 text-[var(--p-tertiary-text)] shrink-0" />
+                                <span className="truncate font-semibold text-[var(--p-text)]">
                                   {existingAttachment.fileName}
                                 </span>
                               </>
@@ -3204,7 +3206,7 @@ export const EventsCaseWorkflowModal: React.FC<
                             type="button"
                             onClick={() => onPreviewAttachment(existingAttachment)}
                             title="مشاهده پیوست فعلی"
-                            className="shrink-0 h-9 px-2 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#16203B] text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] hover:bg-slate-50 aizome:hover:bg-[#2C3C69]"
+                            className="shrink-0 h-9 px-2 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-primary-text)] hover:bg-[var(--p-surface-container)]"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </button>
@@ -3217,7 +3219,7 @@ export const EventsCaseWorkflowModal: React.FC<
                               setExistingAttachment(null);
                             }}
                             title="حذف پیوست"
-                            className="shrink-0 h-9 px-2 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#16203B] text-rose-600 dark:text-rose-400 aizome:text-rose-300 hover:bg-rose-50 aizome:hover:bg-rose-950/40"
+                            className="shrink-0 h-9 px-2 rounded-xl border border-[var(--p-error)]/30 bg-[var(--p-surface-card)] text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)]"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -3228,13 +3230,13 @@ export const EventsCaseWorkflowModal: React.FC<
 
                   {/* Dynamic Outcome Prediction Banner */}
                   {activePreviewText && (
-                    <div className="rounded-xl bg-[#FDF1D6] dark:bg-[#111B3D] aizome:bg-[#273661] border border-[#F2DFB3] dark:border-[#2F6BFF]/35 aizome:border-[#FF5B14]/35 px-3.5 py-2.5 text-xs font-medium text-[#704A0B] dark:text-[#D9E5FF] aizome:text-[#DCDFE0]">
+                    <div className="rounded-xl bg-[var(--p-warning-bg)] border border-[var(--p-warning)]/35 px-3.5 py-2.5 text-xs font-medium text-[var(--p-warning-text)]">
                       {activePreviewText}
                     </div>
                   )}
 
                   {submitError && (
-                    <div className="rounded-xl border border-rose-300 dark:border-rose-800 aizome:border-rose-500/45 bg-rose-50 dark:bg-rose-950/40 aizome:bg-rose-950/45 px-3 py-2 text-xs font-bold text-rose-700 dark:text-rose-300 aizome:text-rose-200 flex flex-wrap items-center justify-between gap-2">
+                    <div className="rounded-xl border border-[var(--p-error)]/35 bg-[var(--p-error-bg)] px-3 py-2 text-xs font-bold text-[var(--p-error-text)] flex flex-wrap items-center justify-between gap-2">
                       <span>{submitError}</span>
                       {pendingBranchVoidCount > 0 &&
                         (isEditingPastEvent || isInsertBeforeMode) && (
@@ -3242,7 +3244,7 @@ export const EventsCaseWorkflowModal: React.FC<
                             type="button"
                             onClick={() => saveCurrentStep(true)}
                             disabled={isSubmitting}
-                            className="rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-3 py-1 text-[11px] font-bold shrink-0"
+                            className="rounded-lg bg-[var(--p-error)] hover:opacity-90 text-white px-3 py-1 text-[11px] font-bold shrink-0"
                           >
                             تأیید و اصلاح مراحل بعدی
                           </button>
@@ -3251,7 +3253,7 @@ export const EventsCaseWorkflowModal: React.FC<
                   )}
 
                   {saveSuccessMsg && (
-                    <div className="rounded-xl border border-emerald-300 dark:border-emerald-700 aizome:border-emerald-500/45 bg-emerald-50 dark:bg-emerald-950/40 aizome:bg-emerald-950/45 px-3 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-200 aizome:text-emerald-200 flex items-center gap-2">
+                    <div className="rounded-xl border border-[var(--p-tertiary)]/35 bg-[var(--p-tertiary-bg)] px-3 py-2 text-xs font-bold text-[var(--p-tertiary-text)] flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
                       <span>{saveSuccessMsg}</span>
                     </div>
@@ -3264,14 +3266,14 @@ export const EventsCaseWorkflowModal: React.FC<
         </div>
 
         {/* Full-Width Compact Footer */}
-        <footer className="shrink-0 bg-[#F4EAD5]/75 dark:bg-[#090A10]/80 aizome:bg-[#16203B] border-t border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+        <footer className="shrink-0 bg-[var(--p-surface-card)] border-t border-[var(--p-border)] px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
           {derived.stageId === 'closed' && derived.allowedActions.length === 0 ? (
             <div className="w-full flex items-center justify-between gap-2">
               {tipActiveEvents.length > 0 ? (
                 <button
                   type="button"
                   onClick={() => goToCursor(tipActiveEvents.length - 1)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E3B2F] hover:bg-[#162C23] dark:bg-[#2F6BFF] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-white aizome:text-[#12192E] px-5 py-2 text-xs sm:text-sm font-bold"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-5 py-2 text-xs sm:text-sm font-bold transition-colors"
                 >
                   <ChevronRight className="w-4 h-4" />
                   <span>ویرایش مرحلهٔ قبلی</span>
@@ -3282,7 +3284,7 @@ export const EventsCaseWorkflowModal: React.FC<
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#222F55] px-6 py-2 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-50 aizome:hover:bg-[#2C3C69]"
+                className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-6 py-2 text-xs sm:text-sm font-bold text-[var(--p-text)] hover:bg-[var(--p-surface-low)]"
               >
                 بستن
               </button>
@@ -3290,9 +3292,9 @@ export const EventsCaseWorkflowModal: React.FC<
           ) : (
             <div className="w-full space-y-2.5">
               {confirmDeleteStep && editingEvent && editingDeleteImpact && onDeleteCaseEventWithHierarchy && (
-                <div className="rounded-xl border border-rose-300 dark:border-rose-800 aizome:border-rose-500/50 bg-rose-50 dark:bg-rose-950/45 aizome:bg-rose-950/50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="flex items-start gap-2 text-rose-900 dark:text-rose-100 aizome:text-rose-100">
-                    <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 aizome:text-rose-300 shrink-0 mt-0.5" />
+                <div className="rounded-xl border border-[var(--p-error)]/35 bg-[var(--p-error-bg)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex items-start gap-2 text-[var(--p-error-text)]">
+                    <AlertTriangle className="w-4 h-4 text-[var(--p-error)] shrink-0 mt-0.5" />
                     <span>
                       {editingDeleteImpact.dependentEventsCount > 0
                         ? `حذف این مرحله، ${toPersianDigits(editingDeleteImpact.dependentEventsCount)} مرحلهٔ بعدی را نیز حذف می‌کند (${editingDeleteImpact.dependentEventTitles.join(' ← ')}). ادامه می‌دهید؟`
@@ -3323,7 +3325,7 @@ export const EventsCaseWorkflowModal: React.FC<
                         setConfirmDeleteStep(false);
                         onClose();
                       }}
-                      className="rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 text-xs font-bold"
+                      className="rounded-lg bg-[var(--p-error)] hover:opacity-90 text-white px-3 py-1.5 text-xs font-bold"
                     >
                       {editingDeleteImpact.dependentEventsCount > 0
                         ? `حذف با ${toPersianDigits(editingDeleteImpact.dependentEventsCount)} مرحلهٔ بعدی`
@@ -3332,7 +3334,7 @@ export const EventsCaseWorkflowModal: React.FC<
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteStep(false)}
-                      className="rounded-lg border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/30 bg-white dark:bg-slate-900 aizome:bg-[#16203B] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]"
+                      className="rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)]"
                     >
                       انصراف
                     </button>
@@ -3345,7 +3347,7 @@ export const EventsCaseWorkflowModal: React.FC<
                   <button
                     type="submit"
                     disabled={isSubmitting || !selectedType}
-                    className="rounded-xl bg-[#1E3B2F] hover:bg-[#162C23] dark:bg-[#2F6BFF] dark:hover:bg-[#1F56E0] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-[#FAF4E6] dark:text-white aizome:text-[#12192E] px-7 py-2 text-xs sm:text-sm font-extrabold transition-colors shadow-sm disabled:opacity-60 min-h-[40px]"
+                    className="rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-7 py-2 text-xs sm:text-sm font-extrabold transition-colors shadow-sm disabled:opacity-60 min-h-[40px]"
                   >
                     {isSubmitting
                       ? 'در حال ذخیره...'
@@ -3363,7 +3365,7 @@ export const EventsCaseWorkflowModal: React.FC<
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteStep((v) => !v)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 dark:border-rose-800 aizome:border-rose-500/50 bg-rose-50/80 dark:bg-rose-950/35 aizome:bg-rose-950/40 px-4 py-2 text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-300 aizome:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/45 aizome:hover:bg-rose-900/50 transition-colors min-h-[40px]"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-error)]/35 bg-[var(--p-error-bg)] px-4 py-2 text-xs sm:text-sm font-bold text-[var(--p-error-text)] hover:opacity-90 transition-colors min-h-[40px]"
                       >
                         <Trash2 className="w-4 h-4 shrink-0" />
                         <span>حذف این مرحله</span>
@@ -3372,18 +3374,18 @@ export const EventsCaseWorkflowModal: React.FC<
                   <button
                     type="button"
                     onClick={onClose}
-                    className="rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#222F55] px-5 py-2 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] transition-colors min-h-[40px]"
+                    className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors min-h-[40px]"
                   >
                     {isEditingPastEvent ? 'بستن' : 'انصراف'}
                   </button>
                 </div>
                 {isInsertBeforeMode && (
-                  <span className="text-[11px] font-semibold text-teal-800 dark:text-teal-300 aizome:text-[#FF7A40]">
+                  <span className="text-[11px] font-semibold text-[var(--p-tertiary-text)]">
                     مرحلهٔ جدید دقیقاً پیش از مرحلهٔ انتخاب‌شده در خط زمانی ثبت می‌شود.
                   </span>
                 )}
                 {isEditingPastEvent && (
-                  <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 aizome:text-amber-300">
+                  <span className="text-[11px] font-semibold text-[var(--p-warning-text)]">
                     در حال ویرایش رویداد ثبت‌شده — پس از ذخیره می‌توانید با «مرحلهٔ قبلی / بعدی» مراحل دیگر را نیز ببینید.
                   </span>
                 )}

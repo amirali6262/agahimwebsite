@@ -236,10 +236,8 @@ const FiguresSnapshotGrid: React.FC<{
   if (!hasBreakdown) {
     return (
       <div className="flex flex-wrap items-center gap-3 text-xs">
-        <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
-          مبلغ / بدهی مؤثر:
-        </span>
-        <span className="font-extrabold text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0] tabular-nums">
+        <span className="text-[var(--p-text-muted)]">مبلغ / بدهی مؤثر:</span>
+        <span className="font-extrabold text-[var(--p-text)] tabular-nums">
           {formatRials(figures.taxDebtRials)}
         </span>
       </div>
@@ -263,21 +261,17 @@ const FiguresSnapshotGrid: React.FC<{
       {cells.map((cell) => (
         <div
           key={cell.label}
-          className="rounded-xl bg-[#F4EAD5]/75 dark:bg-[#090A10]/70 aizome:bg-[#151E3A] px-2.5 py-2"
+          className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)]/50 px-2.5 py-2"
         >
-          <p className="text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
-            {cell.label}
-          </p>
-          <p className="mt-0.5 font-bold tabular-nums text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+          <p className="text-[10px] text-[var(--p-text-muted)]">{cell.label}</p>
+          <p className="mt-0.5 font-bold tabular-nums text-[var(--p-text)]">
             {cell.val !== undefined ? formatRials(cell.val) : '—'}
           </p>
         </div>
       ))}
-      <div className="rounded-xl bg-[#1E3B2F] dark:bg-[#2F6BFF]/25 aizome:bg-[#273661] border border-[#1E3B2F] dark:border-[#2F6BFF]/60 aizome:border-[#FF5B14]/65 px-2.5 py-2">
-        <p className="text-[10px] font-semibold text-[#F4EAD5]/85 dark:text-[#90AEFF] aizome:text-[#FF7A40]">
-          بدهی مالیاتی
-        </p>
-        <p className="mt-0.5 font-extrabold tabular-nums text-[#FAF4E6] dark:text-white aizome:text-[#DCDFE0]">
+      <div className="rounded-xl bg-[var(--p-primary)] text-[var(--p-on-primary)] border border-[var(--p-primary)] px-2.5 py-2 shadow-xs">
+        <p className="text-[10px] font-semibold opacity-90">بدهی مالیاتی</p>
+        <p className="mt-0.5 font-extrabold tabular-nums">
           {formatRials(figures.taxDebtRials)}
         </p>
       </div>
@@ -720,22 +714,22 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-50 w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] flex flex-col overflow-hidden focus:outline-none"
+      className="fixed inset-0 z-50 w-screen h-dvh bg-[var(--p-bg)] text-[var(--p-text)] flex flex-col overflow-hidden focus:outline-none"
       role="dialog"
       aria-modal="true"
       aria-label="خط زمانی و جزئیات پرونده مالیاتی"
     >
       {/* Top Bar */}
-      <header className="shrink-0 bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border-b border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
+      <header className="shrink-0 bg-[var(--p-surface-card)] border-b border-[var(--p-border)] px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#1E3B2F] dark:bg-[#2F6BFF]/25 aizome:bg-[#16203B] border border-[#1E3B2F] dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/30 flex items-center justify-center shrink-0">
-            <History className="w-4 h-4 text-[#F4EAD5] dark:text-[#90AEFF] aizome:text-[#FF7A40]" />
+          <div className="w-9 h-9 rounded-xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] flex items-center justify-center shrink-0">
+            <History className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 truncate">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--p-text-muted)] truncate">
               <span className="truncate">{businessName}</span>
               <span aria-hidden="true">·</span>
-              <span className="font-semibold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+              <span className="font-bold text-[var(--p-primary-text)]">
                 سال مالی {toPersianDigits(taxCase.fiscalYear)}
               </span>
               <span aria-hidden="true">·</span>
@@ -744,7 +738,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                 {taxCase.season ? ` (فصل ${taxCase.season})` : ''}
               </span>
             </div>
-            <h2 className="text-sm sm:text-base font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] truncate">
+            <h2 className="text-sm sm:text-base font-extrabold text-[var(--p-text)] truncate">
               خط زمانی پرونده: {formatDocumentTitle(taxCase)} شماره{' '}
               <span className="font-mono-num">
                 {taxCase.documentNumber
@@ -766,7 +760,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
             <button
               type="button"
               onClick={onRequestDeleteChain}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 aizome:border-rose-700/60 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-400 aizome:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors whitespace-nowrap min-h-[38px]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-error)]/30 bg-[var(--p-surface-card)] px-3 py-2 text-xs font-semibold text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)] transition-colors whitespace-nowrap min-h-[38px]"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">حذف پرونده</span>
@@ -779,7 +773,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                 onClose();
                 onOpenWorkflow(taxCase);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E3B2F] hover:bg-[#162C23] dark:bg-[#2F6BFF] dark:hover:bg-[#1F56E0] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-[#FAF4E6] dark:text-white aizome:text-[#12192E] px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap min-h-[38px] shadow-sm"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap min-h-[38px] shadow-xs"
             >
               <ArrowLeftRight className="w-3.5 h-3.5" />
               <span>ثبت رویداد / اقدام بعدی</span>
@@ -788,7 +782,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/30 aizome:bg-[#16203B] px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] min-h-[38px]"
+            className="inline-flex items-center gap-1 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-2 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] min-h-[38px] transition-colors"
           >
             <X className="w-4 h-4" />
             <span>بستن</span>
@@ -800,67 +794,67 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
       <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable] px-3 sm:px-5 lg:px-6 py-4">
         <div className="w-full space-y-4">
           {/* Compact Single-Row Summary Bar */}
-          <section className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+              <span className="text-[var(--p-text-muted)]">
                 وضعیت:{' '}
-                <strong className="text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                <strong className="text-[var(--p-primary-text)]">
                   {derived.statusLabel}
                 </strong>
               </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+              <span aria-hidden="true" className="text-[var(--p-border)]">
                 ·
               </span>
-              <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+              <span className="text-[var(--p-text-muted)] tabular-nums">
                 بدهی مؤثر:{' '}
-                <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                <strong className="text-[var(--p-text)]">
                   {formatRials(derived.effectiveDebtRials)}
                 </strong>
               </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+              <span aria-hidden="true" className="text-[var(--p-border)]">
                 ·
               </span>
-              <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+              <span className="text-[var(--p-text-muted)] tabular-nums">
                 اصل مالیات:{' '}
-                <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                <strong className="text-[var(--p-text)]">
                   {formatRials(derived.effectiveFigures.assessedTaxRials ?? 0)}
                 </strong>
               </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+              <span aria-hidden="true" className="text-[var(--p-border)]">
                 ·
               </span>
-              <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+              <span className="text-[var(--p-text-muted)] tabular-nums">
                 اصل بدهی مالیاتی:{' '}
-                <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                <strong className="text-[var(--p-text)]">
                   {formatRials(principalDebtExclPenalties)}
                 </strong>
               </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+              <span aria-hidden="true" className="text-[var(--p-border)]">
                 ·
               </span>
-              <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+              <span className="text-[var(--p-text-muted)] tabular-nums">
                 جمع کل جرایم:{' '}
-                <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                <strong className="text-[var(--p-text)]">
                   {formatRials(totalPenaltiesSum)}
                 </strong>
               </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+              <span aria-hidden="true" className="text-[var(--p-border)]">
                 ·
               </span>
-              <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+              <span className="text-[var(--p-text-muted)] tabular-nums">
                 جمع کل بدهی اصل و جرایم:{' '}
-                <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                <strong className="text-[var(--p-text)]">
                   {formatRials(totalDebtPrincipalAndPenalties)}
                 </strong>
               </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+              <span aria-hidden="true" className="text-[var(--p-border)]">
                 ·
               </span>
-              <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+              <span className="text-[var(--p-text-muted)] font-mono-num">
                 مهلت:{' '}
                 {derived.nextDeadline.date ? (
                   <>
-                    <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                    <strong className="text-[var(--p-text)]">
                       {toPersianDigits(derived.nextDeadline.date)}
                     </strong>
                     {dueBadge && (
@@ -870,64 +864,64 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                     )}
                   </>
                 ) : (
-                  <strong className="text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]">
+                  <strong className="text-[var(--p-text)]">
                     {derived.nextDeadline.label}
                   </strong>
                 )}
               </span>
               {autoArticle190?.configured && (
                 <>
-                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+                  <span aria-hidden="true" className="text-[var(--p-border)]">
                     ·
                   </span>
-                  <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+                  <span className="text-[var(--p-text-muted)] tabular-nums">
                     جریمه دیرکرد پرداخت (ماده ۱۹۰) تا تاریخ{' '}
                     {toPersianDigits(autoArticle190.asOfDate)}:{' '}
-                    <strong className="text-rose-700 dark:text-rose-300 aizome:text-[#FF7A40]">
+                    <strong className="text-[var(--p-error-text)]">
                       {formatRials(autoArticle190.totalPenaltyRials)}
                     </strong>
                     {autoArticle190Today?.configured && (
-                      <span className="mr-2 text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                      <span className="mr-2 text-[var(--p-text-muted)]">
                         (برآورد تا امروز {toPersianDigits(autoArticle190Today.asOfDate)}:{' '}
                         {formatRials(autoArticle190Today.totalPenaltyRials)})
                       </span>
                     )}
                   </span>
                   <details className="w-full text-xs mt-1">
-                    <summary className="cursor-pointer text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 hover:underline">
+                    <summary className="cursor-pointer text-[var(--p-primary-text)] font-semibold hover:underline">
                       نمایش جدول ریز محاسبه ماده ۱۹۰
                     </summary>
-                    <div className="overflow-x-auto mt-2">
+                    <div className="overflow-x-auto mt-2 rounded-xl border border-[var(--p-border)]">
                       <table className="w-full text-right border-collapse text-[10px]">
                         <thead>
-                          <tr className="border-b border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 bg-slate-50 dark:bg-slate-950/60 aizome:bg-[#151E3A] text-[9px] font-semibold text-slate-500 aizome:text-[#DCDFE0]/70">
-                            <th className="py-1 px-2">از تاریخ</th>
-                            <th className="py-1 px-2">تا تاریخ</th>
-                            <th className="py-1 px-2">تعداد ماه</th>
-                            <th className="py-1 px-2">مبنا</th>
-                            <th className="py-1 px-2">نرخ</th>
-                            <th className="py-1 px-2">مبلغ</th>
+                          <tr className="border-b border-[var(--p-border)] bg-[var(--p-surface-low)] text-[9px] font-semibold text-[var(--p-text-muted)]">
+                            <th className="py-1.5 px-2">از تاریخ</th>
+                            <th className="py-1.5 px-2">تا تاریخ</th>
+                            <th className="py-1.5 px-2">تعداد ماه</th>
+                            <th className="py-1.5 px-2">مبنا</th>
+                            <th className="py-1.5 px-2">نرخ</th>
+                            <th className="py-1.5 px-2">مبلغ</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800 aizome:divide-[#DCDFE0]/15 aizome:text-[#DCDFE0]">
+                        <tbody className="divide-y divide-[var(--p-border)]/50 text-[var(--p-text)]">
                           {(autoArticle190?.slices ?? []).map((slice) => (
                             <tr key={slice.id}>
-                              <td className="py-1 px-2">{toPersianDigits(slice.startDate)}</td>
-                              <td className="py-1 px-2">{toPersianDigits(slice.endDate)}</td>
-                              <td className="py-1 px-2">{toPersianDigits(slice.monthsEquivalent)}</td>
-                              <td className="py-1 px-2">{formatRials(slice.principalRials)}</td>
-                              <td className="py-1 px-2">۲.۵٪</td>
-                              <td className="py-1 px-2">{formatRials(slice.penaltyRials)}</td>
+                              <td className="py-1.5 px-2">{toPersianDigits(slice.startDate)}</td>
+                              <td className="py-1.5 px-2">{toPersianDigits(slice.endDate)}</td>
+                              <td className="py-1.5 px-2">{toPersianDigits(slice.monthsEquivalent)}</td>
+                              <td className="py-1.5 px-2">{formatRials(slice.principalRials)}</td>
+                              <td className="py-1.5 px-2">۲.۵٪</td>
+                              <td className="py-1.5 px-2">{formatRials(slice.penaltyRials)}</td>
                             </tr>
                           ))}
                           {(autoArticle190Today?.slices ?? []).map((slice) => (
                             <tr key={slice.id}>
-                              <td className="py-1 px-2">{toPersianDigits(slice.startDate)}</td>
-                              <td className="py-1 px-2">{toPersianDigits(slice.endDate)}</td>
-                              <td className="py-1 px-2">{toPersianDigits(slice.monthsEquivalent)}</td>
-                              <td className="py-1 px-2">{formatRials(slice.principalRials)}</td>
-                              <td className="py-1 px-2">۲.۵٪</td>
-                              <td className="py-1 px-2">{formatRials(slice.penaltyRials)}</td>
+                              <td className="py-1.5 px-2">{toPersianDigits(slice.startDate)}</td>
+                              <td className="py-1.5 px-2">{toPersianDigits(slice.endDate)}</td>
+                              <td className="py-1.5 px-2">{toPersianDigits(slice.monthsEquivalent)}</td>
+                              <td className="py-1.5 px-2">{formatRials(slice.principalRials)}</td>
+                              <td className="py-1.5 px-2">۲.۵٪</td>
+                              <td className="py-1.5 px-2">{formatRials(slice.penaltyRials)}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -950,16 +944,16 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                 if (display192 <= 0) return null;
                 return (
                   <>
-                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+                    <span aria-hidden="true" className="text-[var(--p-border)]">
                       ·
                     </span>
-                    <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+                    <span className="text-[var(--p-text-muted)] tabular-nums">
                       ماده ۱۹۲
                       {article192Summary
                         ? ` (${toPersianDigits(article192Summary.penaltyRatePercent)}٪)`
                         : ''}
                       :{' '}
-                      <strong className="text-rose-700 dark:text-rose-300 aizome:text-[#FF7A40]">
+                      <strong className="text-[var(--p-error-text)]">
                         {formatRials(display192)}
                       </strong>
                     </span>
@@ -968,12 +962,12 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
               })()}
               {article193SavedTotal > 0 && (
                 <>
-                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+                  <span aria-hidden="true" className="text-[var(--p-border)]">
                     ·
                   </span>
-                  <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+                  <span className="text-[var(--p-text-muted)] tabular-nums">
                     ماده ۱۹۳:{' '}
-                    <strong className="text-indigo-700 dark:text-indigo-300 aizome:text-[#90AEFF]">
+                    <strong className="text-[var(--p-primary-text)]">
                       {formatRials(article193SavedTotal)}
                     </strong>
                   </span>
@@ -981,12 +975,12 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
               )}
               {article272SavedTotal > 0 && (
                 <>
-                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+                  <span aria-hidden="true" className="text-[var(--p-border)]">
                     ·
                   </span>
-                  <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+                  <span className="text-[var(--p-text-muted)] tabular-nums">
                     ماده ۲۷۲:{' '}
-                    <strong className="text-violet-700 dark:text-violet-300 aizome:text-[#90AEFF]">
+                    <strong className="text-[var(--p-primary-text)]">
                       {formatRials(article272SavedTotal)}
                     </strong>
                   </span>
@@ -999,7 +993,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowVoided((prev) => !prev)}
-                  className="rounded-lg border border-amber-300 dark:border-amber-700/70 aizome:border-amber-500/50 bg-amber-50 dark:bg-amber-950/35 aizome:bg-amber-950/40 px-2.5 py-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 aizome:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/45 transition-colors"
+                  className="rounded-xl border border-[var(--p-warning)]/40 bg-[var(--p-warning-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--p-warning-text)] hover:opacity-90 transition-opacity"
                 >
                   {showVoided
                     ? 'پنهان کردن برگشت‌خورده‌ها'
@@ -1013,7 +1007,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                     setVoidError('');
                     setVoidPanelOpen((prev) => !prev);
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white/80 dark:bg-[#090A10] aizome:bg-[#16203B] px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] transition-colors"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1 text-[11px] font-bold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] transition-colors"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>برگشت آخرین اقدام</span>
@@ -1024,9 +1018,9 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
 
           {/* Soft-Void Rollback Drawer */}
           {voidPanelOpen && lastActiveEvent && (
-            <section className="rounded-2xl border border-amber-300 dark:border-amber-700/70 aizome:border-amber-500/50 bg-amber-50 dark:bg-amber-950/35 aizome:bg-amber-950/40 p-4 space-y-3">
-              <div className="flex items-start gap-2 text-xs text-amber-950 dark:text-amber-100 aizome:text-amber-100">
-                <RotateCcw className="w-4 h-4 text-amber-700 dark:text-amber-300 aizome:text-amber-300 shrink-0 mt-0.5" />
+            <section className="rounded-2xl border border-[var(--p-warning)]/40 bg-[var(--p-warning-bg)] p-4 space-y-3">
+              <div className="flex items-start gap-2 text-xs text-[var(--p-warning-text)]">
+                <RotateCcw className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
                   <p className="font-extrabold">
                     برگشت آخرین اقدام:{' '}
@@ -1036,7 +1030,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                     )}{' '}
                     ({toPersianDigits(lastActiveEvent.eventDate)})
                   </p>
-                  <p className="text-[11px] text-amber-800 dark:text-amber-300 aizome:text-amber-200 mt-0.5">
+                  <p className="text-[11px] opacity-90 mt-0.5">
                     رویداد با برچسب «برگشت‌خورده» در تاریخچه حفظ می‌شود و وضعیت پرونده به مرحلهٔ قبل بازمی‌گردد.
                   </p>
                 </div>
@@ -1050,13 +1044,13 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                     setVoidError('');
                   }}
                   placeholder="دلیل برگشت آخرین اقدام..."
-                  className="flex-1 rounded-xl border border-amber-300 dark:border-amber-700 aizome:border-amber-500/50 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                  className="flex-1 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-2 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40"
                 />
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={handleConfirmVoid}
-                    className="rounded-xl bg-amber-600 hover:bg-amber-700 aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-white aizome:text-[#12192E] px-3.5 py-2 text-xs font-bold"
+                    className="rounded-xl bg-[var(--p-warning)] hover:opacity-90 text-white px-3.5 py-2 text-xs font-bold"
                   >
                     تأیید برگشت اقدام
                   </button>
@@ -1067,14 +1061,14 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                       setVoidReason('');
                       setVoidError('');
                     }}
-                    className="rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/30 bg-white dark:bg-slate-900 aizome:bg-[#16203B] px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]"
+                    className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-2 text-xs font-semibold text-[var(--p-text)]"
                   >
                     انصراف
                   </button>
                 </div>
               </div>
               {voidError && (
-                <p className="text-xs font-bold text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                <p className="text-xs font-bold text-[var(--p-error-text)]">
                   {voidError}
                 </p>
               )}
@@ -1083,14 +1077,14 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
 
           {/* System Proposal Banner for expired initial assessment */}
           {derived.pendingNoActionProposal && (
-            <section className="rounded-2xl border border-amber-300 dark:border-amber-700/70 aizome:border-amber-500/50 bg-amber-50 dark:bg-amber-950/35 aizome:bg-amber-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-start gap-2 text-xs text-amber-950 dark:text-amber-100 aizome:text-amber-100">
-                <BellRing className="w-4 h-4 text-amber-700 dark:text-amber-300 aizome:text-amber-300 shrink-0 mt-0.5" />
+            <section className="rounded-2xl border border-[var(--p-warning)]/40 bg-[var(--p-warning-bg)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2 text-xs text-[var(--p-warning-text)]">
+                <BellRing className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
                   <p className="font-extrabold">
                     مهلت قانونی اعتراض به برگ ({toPersianDigits(derived.nextDueDate)}) سپری شده است.
                   </p>
-                  <p className="text-[11px] text-amber-800 dark:text-amber-300 aizome:text-amber-200 mt-0.5">
+                  <p className="text-[11px] opacity-90 mt-0.5">
                     در صورت عدم اقدام مودی می‌توانید رویداد «پایان مهلت بدون اقدام» را ثبت کنید.
                   </p>
                 </div>
@@ -1101,7 +1095,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                   onClose();
                   onOpenWorkflow(taxCase, 'deadline_expired_no_action');
                 }}
-                className="rounded-xl bg-amber-600 hover:bg-amber-700 aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-white aizome:text-[#12192E] px-3 py-1.5 text-xs font-bold shrink-0"
+                className="rounded-xl bg-[var(--p-warning)] hover:opacity-90 text-white px-3 py-1.5 text-xs font-bold shrink-0"
               >
                 ثبت «پایان مهلت بدون اقدام»
               </button>
@@ -1109,7 +1103,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
           )}
 
           {/* Interactive Serpentine Dotted Timeline */}
-          <section className="rounded-2xl bg-[#FAF4E6]/80 dark:bg-[#0E1630]/80 aizome:bg-[#222F55]/90 border border-slate-200 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 p-4 sm:p-5 space-y-4">
+          <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 space-y-4 shadow-xs">
             <TimelineSectionHeader stepCount={dotNodes.length} />
 
             <SerpentineDottedTimeline
@@ -1131,16 +1125,16 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
             (isRootSelected || selectedEvent || selectedNewAssessmentEvent) && (
             <section
               aria-live="polite"
-              className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-[#1E3B2F]/35 dark:border-[#2F6BFF]/55 aizome:border-[#DCDFE0]/30 p-5 space-y-4 shadow-sm"
+              className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-primary)] p-5 space-y-4 shadow-sm"
             >
               {/* Detail Header + Step Navigation */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/20">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--p-border)]/70">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs font-extrabold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] tabular-nums shrink-0">
+                  <span className="text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums shrink-0">
                     مرحله {toPersianDigits(selectedNodeIndex + 1)} از{' '}
                     {toPersianDigits(dotNodes.length)}:
                   </span>
-                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0] truncate">
+                  <h3 className="text-sm sm:text-base font-extrabold text-[var(--p-text)] truncate">
                     {isRootSelected
                       ? `ثبت پایه — ${formatDocumentTitle(taxCase)}`
                       : isNewAssessmentSelected
@@ -1165,7 +1159,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                       const prev = dotNodes[selectedNodeIndex - 1];
                       if (prev) setSelectedNodeId(prev.id);
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#16203B] px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1 text-[11px] font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] disabled:opacity-40"
                   >
                     <ChevronRight className="w-3.5 h-3.5" />
                     <span>قبلی</span>
@@ -1180,7 +1174,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                       const next = dotNodes[selectedNodeIndex + 1];
                       if (next) setSelectedNodeId(next.id);
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#16203B] px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1 text-[11px] font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] disabled:opacity-40"
                   >
                     <span>بعدی</span>
                     <ChevronLeft className="w-3.5 h-3.5" />
@@ -1189,7 +1183,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                     type="button"
                     onClick={() => setSelectedNodeId(null)}
                     aria-label="بستن جزئیات این مرحله"
-                    className="p-1.5 rounded-lg text-slate-500 aizome:text-[#DCDFE0]/70 hover:text-slate-900 dark:hover:text-white aizome:hover:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#273661]"
+                    className="p-1.5 rounded-lg text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:bg-[var(--p-surface-low)]"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -1200,7 +1194,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
               {isRootSelected && (
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 font-mono-num">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--p-text-muted)] font-mono-num">
                       <span>
                         شماره:{' '}
                         {taxCase.documentNumber
@@ -1234,7 +1228,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                               rootAttachments[rootAttachments.length - 1],
                             )
                           }
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/30 bg-[#EDE0C6] dark:bg-[#111B3D] aizome:bg-[#16203B] px-2.5 py-1.5 text-xs font-semibold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] hover:opacity-90"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] px-2.5 py-1.5 text-xs font-bold text-[var(--p-primary-text)] hover:opacity-90"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>پیوست برگ اولیه</span>
@@ -1243,7 +1237,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onEditCase(taxCase)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white/80 dark:bg-[#090A10] aizome:bg-[#16203B] px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)]"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         <span>مشاهده / ویرایش برگ</span>
@@ -1252,7 +1246,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteRoot((prev) => !prev)}
-                          className="p-1.5 rounded-lg text-slate-500 aizome:text-[#DCDFE0]/65 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                          className="p-1.5 rounded-lg text-[var(--p-text-muted)] hover:text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)]"
                           aria-label="حذف پرونده"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1260,7 +1254,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                       ) : (
                         <span
                           title={guard.reason}
-                          className="p-1.5 rounded-lg text-slate-400 aizome:text-[#DCDFE0]/45 cursor-not-allowed inline-flex items-center"
+                          className="p-1.5 rounded-lg text-[var(--p-text-muted)]/60 cursor-not-allowed inline-flex items-center"
                         >
                           <Lock className="w-3.5 h-3.5" />
                         </span>
@@ -1269,9 +1263,9 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                   </div>
 
                   {confirmDeleteRoot && (
-                    <div className="rounded-xl border border-rose-300 dark:border-rose-800 aizome:border-rose-700/60 bg-rose-50 dark:bg-rose-950/40 aizome:bg-rose-950/45 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                      <div className="flex items-start gap-2 text-rose-900 dark:text-rose-200 aizome:text-rose-200">
-                        <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    <div className="rounded-xl border border-[var(--p-error)]/30 bg-[var(--p-error-bg)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="flex items-start gap-2 text-[var(--p-error-text)]">
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                         <span>
                           آیا مطمئن هستید که این پرونده و تمام رویدادهای آن حذف
                           شود؟
@@ -1285,14 +1279,14 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                             setConfirmDeleteRoot(false);
                             onClose();
                           }}
-                          className="rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 text-xs font-semibold"
+                          className="rounded-lg bg-[var(--p-error)] hover:opacity-90 text-white px-3 py-1.5 text-xs font-semibold"
                         >
                           بله، حذف شود
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteRoot(false)}
-                          className="rounded-lg border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/30 bg-white dark:bg-slate-900 aizome:bg-[#16203B] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]"
+                          className="rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs font-semibold text-[var(--p-text)]"
                         >
                           انصراف
                         </button>
@@ -1316,10 +1310,10 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                   />
 
                   {(taxCase.notes || rootAttachments.length > 0) && (
-                    <div className="pt-2.5 border-t border-slate-200/70 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15 space-y-2 text-xs text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                    <div className="pt-2.5 border-t border-[var(--p-border)]/60 space-y-2 text-xs text-[var(--p-text-muted)]">
                       {taxCase.notes && (
                         <div className="flex items-start gap-2 min-w-0">
-                          <FileText className="w-3.5 h-3.5 text-slate-400 aizome:text-[#DCDFE0]/55 shrink-0 mt-0.5" />
+                          <FileText className="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-70" />
                           <span className="leading-relaxed">
                             {taxCase.notes}
                           </span>
@@ -1327,7 +1321,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                       )}
                       {rootAttachments.length > 0 && (
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 inline-flex items-center gap-1">
+                          <span className="text-[11px] font-semibold text-[var(--p-text-muted)] inline-flex items-center gap-1">
                             <Paperclip className="w-3 h-3" />
                             <span>اسناد برگ اولیه:</span>
                           </span>
@@ -1336,9 +1330,9 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                               key={att.id}
                               type="button"
                               onClick={() => onPreviewAttachment(att)}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950/60 aizome:bg-[#16203B] hover:border-teal-500 aizome:hover:border-[#FF5B14] px-2.5 py-1 text-[11px] text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] transition-colors"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:border-[var(--p-primary)] px-2.5 py-1 text-[11px] text-[var(--p-text)] transition-colors"
                             >
-                              <Eye className="w-3 h-3 text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] shrink-0" />
+                              <Eye className="w-3 h-3 text-[var(--p-primary-text)] shrink-0" />
                               <span className="truncate max-w-[180px]">
                                 {att.fileName}
                               </span>
@@ -1356,10 +1350,10 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                 <div className="space-y-3.5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
-                      <p className="text-xs font-semibold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                      <p className="text-xs font-semibold text-[var(--p-primary-text)]">
                         برگ تشخیص جدید صادرشده در نتیجه تعدیل ارقام (جزئی از مراحل اعتراض همین پرونده)
                       </p>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 font-mono-num">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--p-text-muted)] font-mono-num">
                         {selectedNewAssessmentEvent.newAssessmentNumber && (
                           <span>
                             شماره:{' '}
@@ -1399,7 +1393,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                       onClick={() =>
                         setSelectedNodeId(selectedNewAssessmentEvent.id)
                       }
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white/80 dark:bg-[#090A10] aizome:bg-[#16203B] px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)]"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>مشاهده مرحله تعدیل</span>
@@ -1440,32 +1434,32 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                     <div className="space-y-3.5">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1.5 min-w-0">
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--p-text-muted)]">
                             {isVoided && (
-                              <span className="font-bold text-amber-700 dark:text-amber-300 aizome:text-amber-300">
+                              <span className="font-bold text-[var(--p-warning-text)]">
                                 برگشت‌خورده
                               </span>
                             )}
                             {evt.outOfDeadline && (
-                              <span className="font-bold text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                              <span className="font-bold text-[var(--p-error-text)]">
                                 خارج از مهلت قانونی
                               </span>
                             )}
                             {tags.map((tag, tagIdx) => (
                               <React.Fragment key={tag}>
                                 {(isVoided || evt.outOfDeadline || tagIdx > 0) && (
-                                  <span aria-hidden="true" className="text-slate-400 aizome:text-[#DCDFE0]/40">
+                                  <span aria-hidden="true" className="text-[var(--p-border)]">
                                     ·
                                   </span>
                                 )}
-                                <span className="font-semibold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                                <span className="font-semibold text-[var(--p-primary-text)]">
                                   {tag}
                                 </span>
                               </React.Fragment>
                             ))}
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 font-mono-num">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--p-text-muted)] font-mono-num">
                             <span>
                               تاریخ رویداد: {toPersianDigits(evt.eventDate)}
                             </span>
@@ -1486,7 +1480,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                               </span>
                             )}
                             {evt.hearingDate && (
-                              <span className="text-amber-700 dark:text-amber-300 aizome:text-[#FF7A40]">
+                              <span className="text-[var(--p-warning-text)] font-semibold">
                                 جلسه: {toPersianDigits(evt.hearingDate)}
                                 {evt.hearingTime
                                   ? ` ساعت ${toPersianDigits(evt.hearingTime)}`
@@ -1512,7 +1506,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onPreviewAttachment(evt.attachment!)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/30 bg-[#EDE0C6] dark:bg-[#111B3D] aizome:bg-[#16203B] px-2.5 py-1.5 text-xs font-semibold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] hover:opacity-90"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] px-2.5 py-1.5 text-xs font-bold text-[var(--p-primary-text)] hover:opacity-90"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               <span>مشاهده پیوست</span>
@@ -1529,7 +1523,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                                     })
                                   }
                                   title="درج مرحله یا قرار کارشناسی فراموش‌شده پیش از این ردیف"
-                                  className="inline-flex items-center gap-1 rounded-lg border border-teal-300 dark:border-teal-700/70 aizome:border-[#FF5B14]/50 bg-teal-50 dark:bg-teal-950/35 aizome:bg-[#273661] px-2.5 py-1.5 text-xs font-bold text-teal-800 dark:text-teal-300 aizome:text-[#FF7A40] hover:bg-teal-100 dark:hover:bg-teal-900/45 aizome:hover:bg-[#2E3F70] transition-colors"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-tertiary)]/35 bg-[var(--p-tertiary-bg)] px-2.5 py-1.5 text-xs font-bold text-[var(--p-tertiary-text)] hover:opacity-90 transition-opacity"
                                 >
                                   <Plus className="w-3.5 h-3.5" />
                                   <span>{caps.insertLabel}</span>
@@ -1542,7 +1536,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                                     initialStepCursor: activeIdx,
                                   })
                                 }
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white/80 dark:bg-[#090A10] aizome:bg-[#16203B] px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] transition-colors"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] transition-colors"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
                                 <span>ویرایش</span>
@@ -1558,7 +1552,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                                     );
                                   }}
                                   aria-label="حذف یا برگشت این مرحله"
-                                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 dark:border-rose-900/70 aizome:border-rose-700/60 bg-white/80 dark:bg-[#090A10] aizome:bg-[#16203B] px-2.5 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400 aizome:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-error)]/30 bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs font-semibold text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)] transition-colors"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                   <span>حذف</span>
@@ -1573,29 +1567,29 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                         <div
                           className={`rounded-xl border p-3 space-y-2.5 text-xs ${
                             deleteImpact.dependentEventsCount > 0
-                              ? 'border-amber-300 dark:border-amber-700 aizome:border-amber-500/50 bg-amber-50/90 dark:bg-amber-950/40 aizome:bg-amber-950/45'
-                              : 'border-rose-300 dark:border-rose-800 aizome:border-rose-700/60 bg-rose-50/90 dark:bg-rose-950/40 aizome:bg-rose-950/45'
+                              ? 'border-[var(--p-warning)]/40 bg-[var(--p-warning-bg)]'
+                              : 'border-[var(--p-error)]/30 bg-[var(--p-error-bg)]'
                           }`}
                         >
                           <div className="flex items-start gap-2">
                             <AlertTriangle
                               className={`w-4 h-4 shrink-0 mt-0.5 ${
                                 deleteImpact.dependentEventsCount > 0
-                                  ? 'text-amber-600 dark:text-amber-400 aizome:text-amber-300'
-                                  : 'text-rose-600 dark:text-rose-400 aizome:text-rose-300'
+                                  ? 'text-[var(--p-warning)]'
+                                  : 'text-[var(--p-error)]'
                               }`}
                             />
                             <div className="space-y-1">
                               {deleteImpact.dependentEventsCount > 0 ? (
                                 <>
-                                  <p className="font-extrabold text-amber-950 dark:text-amber-100 aizome:text-amber-100">
+                                  <p className="font-extrabold text-[var(--p-warning-text)]">
                                     هشدار سلسله‌مراتب: حذف این ردیف،{' '}
                                     {toPersianDigits(
                                       deleteImpact.dependentEventsCount,
                                     )}{' '}
                                     مرحلهٔ بعدی را بی‌اعتبار می‌کند
                                   </p>
-                                  <p className="text-[11px] text-amber-900 dark:text-amber-200 aizome:text-amber-200 leading-relaxed">
+                                  <p className="text-[11px] text-[var(--p-warning-text)]/90 leading-relaxed">
                                     مراحل وابستهٔ بعدی:{' '}
                                     {deleteImpact.dependentEventTitles.join(
                                       ' ← ',
@@ -1605,12 +1599,12 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                                 </>
                               ) : (
                                 <>
-                                  <p className="font-extrabold text-rose-950 dark:text-rose-100 aizome:text-rose-100">
+                                  <p className="font-extrabold text-[var(--p-error-text)]">
                                     {deleteImpact.isLastActive
                                       ? 'حذف آخرین مرحلهٔ ثبت‌شده'
                                       : 'حذف مرحلهٔ میانی مستقل'}
                                   </p>
-                                  <p className="text-[11px] text-rose-800 dark:text-rose-200 aizome:text-rose-200">
+                                  <p className="text-[11px] text-[var(--p-error-text)]/90">
                                     {deleteImpact.isLastActive
                                       ? 'با حذف این مرحله، پرونده دقیقاً به مرحلهٔ قبلی خود بازمی‌گردد.'
                                       : 'این ردیف بدون ایجاد اختلال در مراحل دیگر قابل حذف است.'}
@@ -1629,7 +1623,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                                 setRowDeleteError('');
                               }}
                               placeholder="توضیح / دلیل حذف (اختیاری)..."
-                              className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-[#090A10] aizome:bg-[#151E3A] px-3 py-1.5 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                              className="flex-1 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)]"
                             />
                             <div className="flex items-center gap-2 shrink-0">
                               <button
@@ -1642,8 +1636,8 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                                 }
                                 className={`rounded-xl px-3.5 py-1.5 text-xs font-bold text-white ${
                                   deleteImpact.dependentEventsCount > 0
-                                    ? 'bg-amber-600 hover:bg-amber-700 aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] aizome:text-[#12192E]'
-                                    : 'bg-rose-600 hover:bg-rose-700'
+                                    ? 'bg-[var(--p-warning)] hover:opacity-90'
+                                    : 'bg-[var(--p-error)] hover:opacity-90'
                                 }`}
                               >
                                 {deleteImpact.dependentEventsCount > 0
@@ -1657,7 +1651,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                                   setRowDeleteReason('');
                                   setRowDeleteError('');
                                 }}
-                                className="rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/30 bg-white dark:bg-slate-900 aizome:bg-[#16203B] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]"
+                                className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs font-semibold text-[var(--p-text)]"
                               >
                                 انصراف
                               </button>
@@ -1665,7 +1659,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                           </div>
 
                           {rowDeleteError && (
-                            <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                            <p className="text-[11px] font-bold text-[var(--p-error-text)]">
                               {rowDeleteError}
                             </p>
                           )}
@@ -1673,27 +1667,27 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                       )}
 
                       {evt.expertResult && (
-                        <p className="text-xs text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/85">
+                        <p className="text-xs text-[var(--p-text)]">
                           <span className="font-bold">نتیجه قرار:</span>{' '}
                           {evt.expertResult}
                         </p>
                       )}
 
                       {evt.outOfDeadlineNote && (
-                        <p className="text-[11px] text-rose-700 dark:text-rose-300 aizome:text-rose-300">
+                        <p className="text-[11px] text-[var(--p-error-text)]">
                           <span className="font-bold">توضیح تأخیر:</span>{' '}
                           {evt.outOfDeadlineNote}
                         </p>
                       )}
 
                       {evt.description && (
-                        <p className="text-xs text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 leading-relaxed">
+                        <p className="text-xs text-[var(--p-text-muted)] leading-relaxed">
                           {evt.description}
                         </p>
                       )}
 
                       {isVoided && (
-                        <p className="text-[11px] text-amber-800 dark:text-amber-300 aizome:text-amber-200">
+                        <p className="text-[11px] text-[var(--p-warning-text)]">
                           <span className="font-bold">علت برگشت:</span>{' '}
                           {evt.voidReason || '—'}
                         </p>
@@ -1702,12 +1696,12 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                       {(evt.newAssessmentNumber ||
                         evt.newAssessmentIssueDate ||
                         evt.newAssessmentNotificationDate) && (
-                        <div className="rounded-xl border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/40 aizome:border-[#FF5B14]/40 bg-[#F4EAD5]/70 dark:bg-[#111B3D]/60 aizome:bg-[#273661] px-3 py-2.5 space-y-1 text-xs">
-                          <p className="font-extrabold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                        <div className="rounded-xl border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] px-3 py-2.5 space-y-1 text-xs">
+                          <p className="font-extrabold text-[var(--p-primary-text)]">
                             برگ تشخیص جدید صادرشده (جزئی از مراحل اعتراض همین
                             پرونده)
                           </p>
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 font-mono-num">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--p-text-muted)] font-mono-num">
                             {evt.newAssessmentNumber && (
                               <span>
                                 شماره: {toPersianDigits(evt.newAssessmentNumber)}
@@ -1737,8 +1731,8 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                       )}
 
                       {evt.figures && (
-                        <div className="pt-2 border-t border-slate-200/70 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15">
-                          <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                        <div className="pt-2 border-t border-[var(--p-border)]/60">
+                          <p className="text-[10px] font-bold text-[var(--p-text-muted)]">
                             نسخهٔ ارقام ثبت‌شده در این رویداد:
                           </p>
                           <FiguresSnapshotGrid figures={evt.figures} compact />
@@ -1746,28 +1740,28 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                       )}
 
                       {!evt.figures && evt.finalAmountRials !== undefined && (
-                        <div className="pt-2 border-t border-slate-200/70 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15 text-xs">
-                          <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                        <div className="pt-2 border-t border-[var(--p-border)]/60 text-xs">
+                          <span className="text-[var(--p-text-muted)]">
                             مبلغ قطعی ثبت‌شده:{' '}
                           </span>
-                          <span className="font-extrabold tabular-nums text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                          <span className="font-extrabold tabular-nums text-[var(--p-text)]">
                             {formatRials(evt.finalAmountRials)}
                           </span>
                         </div>
                       )}
 
                       {evt.finalSheetPenaltiesRials !== undefined && (
-                        <div className="pt-2 border-t border-slate-200/70 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15 text-xs space-y-1">
+                        <div className="pt-2 border-t border-[var(--p-border)]/60 text-xs space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                            <span className="text-[var(--p-text-muted)]">
                               جرایم مندرج در برگ قطعی:{' '}
                             </span>
-                            <span className="font-extrabold tabular-nums text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                            <span className="font-extrabold tabular-nums text-[var(--p-text)]">
                               {formatRials(evt.finalSheetPenaltiesRials)}
                             </span>
                           </div>
                           {evt.finalSheetPenaltyBreakdown && (
-                            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-[var(--p-text-muted)]">
                               {evt.finalSheetPenaltyBreakdown.article190Rials ? (
                                 <span>م ۱۹۰: {formatRials(evt.finalSheetPenaltyBreakdown.article190Rials)}</span>
                               ) : null}
@@ -1787,10 +1781,10 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                           )}
                           {evt.figures && (
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                              <span className="text-[var(--p-text-muted)]">
                                 اختلاف با محاسبات:{' '}
                               </span>
-                              <span className="font-extrabold tabular-nums text-rose-600 dark:text-rose-400 aizome:text-rose-300">
+                              <span className="font-extrabold tabular-nums text-[var(--p-error-text)]">
                                 {formatRials(
                                   (evt.figures.taxPenaltiesRials ?? 0) -
                                     evt.finalSheetPenaltiesRials,
