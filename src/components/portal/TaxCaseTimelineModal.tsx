@@ -238,22 +238,22 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-50 w-screen h-dvh bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] flex flex-col overflow-hidden focus:outline-none"
+      className="fixed inset-0 z-50 w-screen h-dvh bg-[var(--p-bg)] flex flex-col overflow-hidden focus:outline-none"
       role="dialog"
       aria-modal="true"
       aria-label="خط زمانی و جزئیات پرونده مالیاتی"
     >
       {/* Top Bar */}
-      <header className="shrink-0 bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border-b border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
+      <header className="shrink-0 bg-[var(--p-surface-card)] border-b border-[var(--p-border)] px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#1E3B2F] dark:bg-[#2F6BFF]/25 aizome:bg-[#16203B] border border-[#1E3B2F] dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/30 flex items-center justify-center shrink-0">
-            <History className="w-4 h-4 text-[#F4EAD5] dark:text-[#90AEFF] aizome:text-[#FF7A40]" />
+          <div className="w-8 h-8 rounded-lg bg-[var(--p-primary)] flex items-center justify-center shrink-0">
+            <History className="w-4 h-4 text-[var(--p-on-primary)]" />
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 truncate">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--p-text-muted)] truncate">
               <span className="truncate">{businessName}</span>
               <span aria-hidden="true">·</span>
-              <span className="font-semibold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+              <span className="font-semibold text-[var(--p-primary-text)]">
                 سال مالی {toPersianDigits(latestCase.fiscalYear)}
               </span>
               <span aria-hidden="true">·</span>
@@ -262,7 +262,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                 {latestCase.season ? ` (فصل ${latestCase.season})` : ''}
               </span>
             </div>
-            <h2 className="text-sm sm:text-base font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] truncate">
+            <h2 className="text-sm sm:text-base font-extrabold text-[var(--p-text)] truncate">
               خط زمانی و سوابق پرونده ({toPersianDigits(nodes.length)} مرحله)
             </h2>
           </div>
@@ -279,7 +279,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
             <button
               type="button"
               onClick={() => onRequestDeleteChain(chain)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 aizome:border-rose-700/60 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-400 aizome:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors whitespace-nowrap min-h-[38px]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-error)]/40 bg-[var(--p-error-bg)] px-3 py-2 text-xs font-semibold text-[var(--p-error-text)] hover:opacity-90 transition-opacity whitespace-nowrap min-h-[38px]"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">حذف کل پرونده</span>
@@ -292,7 +292,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                 onClose();
                 onOpenWorkflow(latestCase);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E3B2F] hover:bg-[#162C23] dark:bg-[#2F6BFF] dark:hover:bg-[#1F56E0] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-[#FAF4E6] dark:text-white aizome:text-[#12192E] px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap min-h-[38px] shadow-sm"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap min-h-[38px] shadow-sm"
             >
               <ArrowLeftRight className="w-3.5 h-3.5" />
               <span>تعیین وضعیت / اقدام مرحله بعد</span>
@@ -301,7 +301,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/30 aizome:bg-[#16203B] px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] min-h-[38px]"
+            className="inline-flex items-center gap-1 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] min-h-[38px] transition-colors"
           >
             <X className="w-4 h-4" />
             <span>بستن</span>
@@ -313,75 +313,75 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
       <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable] px-3 sm:px-5 lg:px-6 py-4">
         <div className="w-full space-y-4">
           {/* Compact Single-Row Summary Bar */}
-          <section className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+          <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <span className="text-[var(--p-text-muted)]">
               مرحله فعلی:{' '}
-              <strong className="text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+              <strong className="text-[var(--p-text)]">
                 {formatDocumentTitle(latestCase)}
               </strong>
             </span>
-            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+            <span aria-hidden="true" className="text-[var(--p-border)]">
               ·
             </span>
-            <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+            <span className="text-[var(--p-text-muted)]">
               وضعیت:{' '}
-              <strong className="text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+              <strong className="text-[var(--p-primary-text)]">
                 {formatLegacyWorkflowDisplayLabel(
                   getWorkflowBadgeInfo(latestCase).label,
                 )}
               </strong>
             </span>
-            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+            <span aria-hidden="true" className="text-[var(--p-border)]">
               ·
             </span>
-            <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 tabular-nums">
+            <span className="text-[var(--p-text-muted)] tabular-nums">
               بدهی فعلی:{' '}
-              <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+              <strong className="text-[var(--p-text)]">
                 {formatRials(chain.currentDebtRials)}
               </strong>
             </span>
-            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+            <span aria-hidden="true" className="text-[var(--p-border)]">
               ·
             </span>
-            <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+            <span className="text-[var(--p-text-muted)] font-mono-num">
               اصل مالیات:{' '}
-              <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+              <strong className="text-[var(--p-text)]">
                 {formatRials(latestCase.assessedTaxRials ?? 0)}
               </strong>
             </span>
-            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+            <span aria-hidden="true" className="text-[var(--p-border)]">
               ·
             </span>
-            <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+            <span className="text-[var(--p-text-muted)] font-mono-num">
               اصل بدهی مالیاتی:{' '}
-              <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+              <strong className="text-[var(--p-text)]">
                 {formatRials(Math.max(0, (latestCase.assessedTaxRials ?? 0) - (latestCase.article105IncentiveRials ?? 0) - (latestCase.paidTaxRials ?? 0)))}
               </strong>
             </span>
-            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+            <span aria-hidden="true" className="text-[var(--p-border)]">
               ·
             </span>
-            <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+            <span className="text-[var(--p-text-muted)] font-mono-num">
               جمع کل جرایم:{' '}
-              <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+              <strong className="text-[var(--p-text)]">
                 {formatRials(latestCase.taxPenaltiesRials ?? 0)}
               </strong>
             </span>
-            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+            <span aria-hidden="true" className="text-[var(--p-border)]">
               ·
             </span>
-            <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+            <span className="text-[var(--p-text-muted)] font-mono-num">
               جمع کل بدهی اصل و جرایم:{' '}
-              <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+              <strong className="text-[var(--p-text)]">
                 {formatRials(Math.max(0, (latestCase.assessedTaxRials ?? 0) - (latestCase.paidTaxRials ?? 0)) + (latestCase.taxPenaltiesRials ?? 0))}
               </strong>
             </span>
-            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 aizome:text-[#DCDFE0]/30">
+            <span aria-hidden="true" className="text-[var(--p-border)]">
               ·
             </span>
-            <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+            <span className="text-[var(--p-text-muted)] font-mono-num">
               مهلت:{' '}
-              <strong className="text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+              <strong className="text-[var(--p-text)]">
                 {toPersianDigits(latestCase.dueDate)}
               </strong>{' '}
               <span className={latestDue.className}>({latestDue.label})</span>
@@ -389,7 +389,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
           </section>
 
           {/* Interactive Serpentine Dotted Timeline */}
-          <section className="rounded-2xl bg-[#FAF4E6]/80 dark:bg-[#0E1630]/80 aizome:bg-[#222F55]/90 border border-slate-200 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 p-4 sm:p-5 space-y-4">
+          <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 space-y-4">
             <TimelineSectionHeader stepCount={dotNodes.length} />
 
             <SerpentineDottedTimeline
@@ -418,16 +418,16 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
             return (
               <section
                 aria-live="polite"
-                className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-[#1E3B2F]/35 dark:border-[#2F6BFF]/55 aizome:border-[#DCDFE0]/30 p-5 space-y-4 shadow-sm"
+                className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-primary)]/40 p-5 space-y-4 shadow-sm"
               >
                 {/* Detail Panel Navigation Header */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/20">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--p-border)]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-xs font-extrabold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] tabular-nums shrink-0">
+                    <span className="text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums shrink-0">
                       مرحله {toPersianDigits(selectedIndex + 1)} از{' '}
                       {toPersianDigits(nodes.length)}:
                     </span>
-                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0] truncate">
+                    <h3 className="text-sm sm:text-base font-extrabold text-[var(--p-text)] truncate">
                       {formatDocumentTitle(node)}
                     </h3>
                   </div>
@@ -440,7 +440,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                         const prev = nodes[selectedIndex - 1];
                         if (prev) selectNodeAndReset(prev.id);
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#16203B] px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] disabled:opacity-40"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1 text-[11px] font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] disabled:opacity-40 transition-colors"
                     >
                       <ChevronRight className="w-3.5 h-3.5" />
                       <span>قبلی</span>
@@ -455,7 +455,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                         const next = nodes[selectedIndex + 1];
                         if (next) selectNodeAndReset(next.id);
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#16203B] px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69] disabled:opacity-40"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1 text-[11px] font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] disabled:opacity-40 transition-colors"
                     >
                       <span>بعدی</span>
                       <ChevronLeft className="w-3.5 h-3.5" />
@@ -464,7 +464,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                       type="button"
                       onClick={() => selectNodeAndReset(null)}
                       aria-label="بستن جزئیات این مرحله"
-                      className="p-1.5 rounded-lg text-slate-500 aizome:text-[#DCDFE0]/70 hover:text-slate-900 dark:hover:text-white aizome:hover:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#273661]"
+                      className="p-1.5 rounded-lg text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -475,20 +475,20 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-mono-num text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                      <span className="font-mono-num text-[var(--p-text-muted)]">
                         شماره:{' '}
                         {node.documentNumber
                           ? toPersianDigits(node.documentNumber)
                           : '—'}
                       </span>
-                      <span className="text-slate-400 aizome:text-[#DCDFE0]/40" aria-hidden="true">
+                      <span className="text-[var(--p-border)]" aria-hidden="true">
                         ·
                       </span>
-                      <span className="font-semibold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                      <span className="font-semibold text-[var(--p-primary-text)]">
                         {formatLegacyWorkflowDisplayLabel(statusInfo.label)}
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 font-mono-num">
+                    <p className="mt-1 text-[11px] text-[var(--p-text-muted)] font-mono-num">
                       صدور: {toPersianDigits(node.issueDate)} · ابلاغ:{' '}
                       {toPersianDigits(node.notificationDate || node.issueDate)}
                       {node.notificationType
@@ -513,7 +513,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                             nodeAttachments[nodeAttachments.length - 1],
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#1E3B2F]/25 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/30 bg-[#EDE0C6] dark:bg-[#111B3D] aizome:bg-[#16203B] px-2.5 py-1.5 text-xs font-semibold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] hover:opacity-90"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-primary)]/35 bg-[var(--p-surface-container)] px-2.5 py-1.5 text-xs font-semibold text-[var(--p-primary-text)] hover:opacity-90 transition-opacity"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>
@@ -526,7 +526,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                     <button
                       type="button"
                       onClick={() => onEditCase(node)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 aizome:bg-[#16203B] px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-50 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] transition-colors"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>مشاهده / ویرایش</span>
@@ -540,7 +540,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                             prev === node.id ? null : node.id,
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 dark:border-rose-900/70 aizome:border-rose-700/60 px-2.5 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400 aizome:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-error)]/40 bg-[var(--p-error-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--p-error-text)] hover:opacity-90 transition-opacity"
                         aria-label="حذف این مرحله"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -549,7 +549,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                     ) : (
                       <span
                         title={guard.reason}
-                        className="p-1.5 rounded-lg text-slate-400 aizome:text-[#DCDFE0]/45 cursor-not-allowed inline-flex items-center"
+                        className="p-1.5 rounded-lg text-[var(--p-text-muted)] cursor-not-allowed inline-flex items-center opacity-60"
                       >
                         <Lock className="w-3.5 h-3.5" />
                       </span>
@@ -558,9 +558,9 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                 </div>
 
                 {confirmDeleteId === node.id && (
-                  <div className="rounded-xl border border-rose-300 dark:border-rose-800 aizome:border-rose-700/60 bg-rose-50 dark:bg-rose-950/40 aizome:bg-rose-950/45 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="flex items-start gap-2 text-rose-900 dark:text-rose-200 aizome:text-rose-200">
-                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div className="rounded-xl border border-[var(--p-error)]/40 bg-[var(--p-error-bg)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex items-start gap-2 text-[var(--p-error-text)]">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                       <span>
                         آیا مطمئن هستید که این مرحله حذف شود؟ با حذف آن، کلیه
                         روندها، ابلاغ‌ها و اسناد پیوست این مرحله پاک می‌شوند
@@ -584,7 +584,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/30 bg-white dark:bg-slate-900 aizome:bg-[#16203B] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]"
+                        className="rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs font-semibold text-[var(--p-text)]"
                       >
                         انصراف
                       </button>
@@ -595,10 +595,10 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                 {(node.boardInviteNumber ||
                   node.expertOrderNumber ||
                   node.boardVerdictNumber) && (
-                  <div className="rounded-xl bg-[#EDE0C6]/70 dark:bg-[#090A10]/70 aizome:bg-[#151E3A] border border-slate-200 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 px-3 py-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                  <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3 py-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-[var(--p-text-muted)]">
                     {node.boardInviteNumber && (
                       <div className="font-mono-num">
-                        <span className="font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                        <span className="font-bold text-[var(--p-primary-text)]">
                           دعوت به هیأت:
                         </span>{' '}
                         شماره {toPersianDigits(node.boardInviteNumber)}
@@ -618,7 +618,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                     )}
                     {node.expertOrderNumber && (
                       <div className="font-mono-num">
-                        <span className="font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                        <span className="font-bold text-[var(--p-primary-text)]">
                           قرار کارشناسی:
                         </span>{' '}
                         شماره {toPersianDigits(node.expertOrderNumber)}
@@ -632,7 +632,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                     )}
                     {node.boardVerdictNumber && (
                       <div className="font-mono-num">
-                        <span className="font-bold text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                        <span className="font-bold text-[var(--p-primary-text)]">
                           شماره رای:
                         </span>{' '}
                         {toPersianDigits(node.boardVerdictNumber)}
@@ -647,120 +647,120 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                 {/* Financial Breakdown */}
                 {hasAssessmentBreakdown ? (
                   <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 text-xs">
-                    <div className="rounded-xl bg-[#F4EAD5]/75 dark:bg-[#090A10]/70 aizome:bg-[#151E3A] px-2.5 py-2">
-                      <p className="text-[10px] text-slate-500 aizome:text-[#DCDFE0]/65">درآمد مشمول</p>
-                      <p className="mt-0.5 font-bold tabular-nums text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                    <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-2.5 py-2">
+                      <p className="text-[10px] text-[var(--p-text-muted)]">درآمد مشمول</p>
+                      <p className="mt-0.5 font-bold tabular-nums text-[var(--p-text)]">
                         {node.taxableIncomeRials !== undefined
                           ? formatRials(node.taxableIncomeRials)
                           : '—'}
                       </p>
                     </div>
-                    <div className="rounded-xl bg-[#F4EAD5]/75 dark:bg-[#090A10]/70 aizome:bg-[#151E3A] px-2.5 py-2">
-                      <p className="text-[10px] text-slate-500 aizome:text-[#DCDFE0]/65">مشوق م ۱۰۵</p>
-                      <p className="mt-0.5 font-bold tabular-nums text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                    <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-2.5 py-2">
+                      <p className="text-[10px] text-[var(--p-text-muted)]">مشوق م ۱۰۵</p>
+                      <p className="mt-0.5 font-bold tabular-nums text-[var(--p-text)]">
                         {node.article105IncentiveRials !== undefined
                           ? formatRials(node.article105IncentiveRials)
                           : '—'}
                       </p>
                     </div>
-                    <div className="rounded-xl bg-[#F4EAD5]/75 dark:bg-[#090A10]/70 aizome:bg-[#151E3A] px-2.5 py-2">
-                      <p className="text-[10px] text-slate-500 aizome:text-[#DCDFE0]/65">مالیات متعلق</p>
-                      <p className="mt-0.5 font-bold tabular-nums text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                    <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-2.5 py-2">
+                      <p className="text-[10px] text-[var(--p-text-muted)]">مالیات متعلق</p>
+                      <p className="mt-0.5 font-bold tabular-nums text-[var(--p-text)]">
                         {node.assessedTaxRials !== undefined
                           ? formatRials(node.assessedTaxRials)
                           : '—'}
                       </p>
                     </div>
-                    <div className="rounded-xl bg-[#F4EAD5]/75 dark:bg-[#090A10]/70 aizome:bg-[#151E3A] px-2.5 py-2">
-                      <p className="text-[10px] text-slate-500 aizome:text-[#DCDFE0]/65">جرائم</p>
-                      <p className="mt-0.5 font-bold tabular-nums text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                    <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-2.5 py-2">
+                      <p className="text-[10px] text-[var(--p-text-muted)]">جرائم</p>
+                      <p className="mt-0.5 font-bold tabular-nums text-[var(--p-text)]">
                         {node.taxPenaltiesRials !== undefined
                           ? formatRials(node.taxPenaltiesRials)
                           : '—'}
                       </p>
                     </div>
-                    <div className="rounded-xl bg-[#F4EAD5]/75 dark:bg-[#090A10]/70 aizome:bg-[#151E3A] px-2.5 py-2">
-                      <p className="text-[10px] text-slate-500 aizome:text-[#DCDFE0]/65">بخشودگی</p>
-                      <p className="mt-0.5 font-bold tabular-nums text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                    <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-2.5 py-2">
+                      <p className="text-[10px] text-[var(--p-text-muted)]">بخشودگی</p>
+                      <p className="mt-0.5 font-bold tabular-nums text-[var(--p-text)]">
                         {node.taxExemptionRials !== undefined
                           ? formatRials(node.taxExemptionRials)
                           : '—'}
                       </p>
                     </div>
-                    <div className="rounded-xl bg-[#F4EAD5]/75 dark:bg-[#090A10]/70 aizome:bg-[#151E3A] px-2.5 py-2">
-                      <p className="text-[10px] text-slate-500 aizome:text-[#DCDFE0]/65">پرداختی</p>
-                      <p className="mt-0.5 font-bold tabular-nums text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                    <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-2.5 py-2">
+                      <p className="text-[10px] text-[var(--p-text-muted)]">پرداختی</p>
+                      <p className="mt-0.5 font-bold tabular-nums text-[var(--p-text)]">
                         {node.paidTaxRials !== undefined
                           ? formatRials(node.paidTaxRials)
                           : '—'}
                       </p>
                     </div>
-                    <div className="rounded-xl bg-[#F4EAD5]/75 dark:bg-[#090A10]/70 aizome:bg-[#151E3A] px-2.5 py-2">
-                      <p className="text-[10px] text-slate-500 aizome:text-[#DCDFE0]/65">جوائز</p>
-                      <p className="mt-0.5 font-bold tabular-nums text-[#1E3B2F] dark:text-white aizome:text-[#DCDFE0]">
+                    <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-2.5 py-2">
+                      <p className="text-[10px] text-[var(--p-text-muted)]">جوائز</p>
+                      <p className="mt-0.5 font-bold tabular-nums text-[var(--p-text)]">
                         {node.goodComplianceRewardRials !== undefined
                           ? formatRials(node.goodComplianceRewardRials)
                           : '—'}
                       </p>
                     </div>
-                    <div className="rounded-xl bg-[#1E3B2F] dark:bg-[#2F6BFF]/25 aizome:bg-[#273661] border border-[#1E3B2F] dark:border-[#2F6BFF]/60 aizome:border-[#FF5B14]/65 px-2.5 py-2">
-                      <p className="text-[10px] font-semibold text-[#F4EAD5]/85 dark:text-[#90AEFF] aizome:text-[#FF7A40]">
+                    <div className="rounded-xl bg-[var(--p-sidebar-bg)] border border-[var(--p-sidebar-border)] px-2.5 py-2">
+                      <p className="text-[10px] font-semibold text-[var(--p-sidebar-muted)]">
                         بدهی مالیاتی
                       </p>
-                      <p className="mt-0.5 font-extrabold tabular-nums text-[#FAF4E6] dark:text-white aizome:text-[#DCDFE0]">
+                      <p className="mt-0.5 font-extrabold tabular-nums text-[var(--p-sidebar-text)]">
                         {formatRials(debtValue)}
                       </p>
                     </div>
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center gap-4 text-xs">
-                    <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+                    <span className="text-[var(--p-text-muted)]">
                       مبلغ ثبت‌شده:
                     </span>
-                    <span className="font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0] tabular-nums">
+                    <span className="font-extrabold text-[var(--p-text)] tabular-nums">
                       {formatRials(debtValue)}
                     </span>
                   </div>
                 )}
 
                 {node.workflowEvents && node.workflowEvents.length > 0 && (
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 bg-slate-50/70 dark:bg-slate-950/50 aizome:bg-[#151E3A] p-3 space-y-2">
-                    <p className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] flex items-center gap-1.5">
-                      <History className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40]" />
+                  <div className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] p-3 space-y-2">
+                    <p className="text-[11px] font-extrabold text-[var(--p-text)] flex items-center gap-1.5">
+                      <History className="w-3.5 h-3.5 text-[var(--p-primary-text)]" />
                       <span>
                         تاریخچه دقیق اقدامات ثبت‌شده (
                         {toPersianDigits(node.workflowEvents.length)} رویداد)
                       </span>
                     </p>
-                    <div className="divide-y divide-slate-200/70 dark:divide-slate-800 aizome:divide-[#DCDFE0]/15">
+                    <div className="divide-y divide-[var(--p-border)]">
                       {node.workflowEvents.map((evt, evtIdx) => (
                         <div
                           key={evt.id}
                           className="py-2 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-2 text-[11px]"
                         >
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-                            <span className="font-bold text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] tabular-nums">
+                            <span className="font-bold text-[var(--p-primary-text)] tabular-nums">
                               {toPersianDigits(evtIdx + 1)}.
                             </span>
-                            <span className="font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+                            <span className="font-bold text-[var(--p-text)]">
                               {evt.title}
                             </span>
-                            <span className="text-slate-400 aizome:text-[#DCDFE0]/45">·</span>
-                            <span className="text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                            <span className="text-[var(--p-border)]">·</span>
+                            <span className="text-[var(--p-text-muted)]">
                               {evt.authorityLabel}
                             </span>
                             {evt.date && (
-                              <span className="font-mono-num text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                              <span className="font-mono-num text-[var(--p-text-muted)]">
                                 · {toPersianDigits(evt.date)}
                               </span>
                             )}
                             {evt.referenceNumber && (
-                              <span className="font-mono-num text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                              <span className="font-mono-num text-[var(--p-text-muted)]">
                                 · شماره {toPersianDigits(evt.referenceNumber)}
                               </span>
                             )}
                             {evt.hearingDate && (
-                              <span className="font-mono-num text-amber-700 dark:text-amber-400 aizome:text-[#FF7A40]">
+                              <span className="font-mono-num text-[var(--p-warning-text)]">
                                 · رسیدگی {toPersianDigits(evt.hearingDate)}
                                 {evt.hearingTime
                                   ? ` ساعت ${toPersianDigits(evt.hearingTime)}`
@@ -771,12 +771,12 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                               </span>
                             )}
                             {evt.expertName && (
-                              <span className="text-amber-700 dark:text-amber-400 aizome:text-[#FF7A40]">
+                              <span className="text-[var(--p-warning-text)]">
                                 · کارشناس: {evt.expertName}
                               </span>
                             )}
                             {evt.notes && (
-                              <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                              <span className="text-[var(--p-text-muted)]">
                                 — {evt.notes}
                               </span>
                             )}
@@ -788,7 +788,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                                 onClick={() =>
                                   onPreviewAttachment(evt.attachment!)
                                 }
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-900 aizome:bg-[#16203B] px-2 py-0.5 text-[10px] font-semibold text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] hover:border-teal-600 aizome:hover:border-[#FF5B14] shrink-0"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2 py-0.5 text-[10px] font-semibold text-[var(--p-primary-text)] hover:border-[var(--p-primary)] shrink-0 transition-colors"
                               >
                                 <Eye className="w-3 h-3" />
                                 <span>مشاهده سند</span>
@@ -797,8 +797,8 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                             {onDeleteWorkflowEvent &&
                               (confirmDeleteEventKey ===
                               `${node.id}:${evt.id}` ? (
-                                <div className="inline-flex items-center gap-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 aizome:bg-rose-950/45 border border-rose-200 dark:border-rose-800 aizome:border-rose-700/60 px-2 py-0.5">
-                                  <span className="text-[10px] font-semibold text-rose-700 dark:text-rose-300 aizome:text-rose-200">
+                                <div className="inline-flex items-center gap-1 rounded-lg bg-[var(--p-error-bg)] border border-[var(--p-error)]/40 px-2 py-0.5">
+                                  <span className="text-[10px] font-semibold text-[var(--p-error-text)]">
                                     حذف این رویداد؟
                                   </span>
                                   <button
@@ -816,7 +816,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                                     onClick={() =>
                                       setConfirmDeleteEventKey(null)
                                     }
-                                    className="rounded border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/30 bg-white dark:bg-slate-900 aizome:bg-[#16203B] aizome:text-[#DCDFE0] px-1.5 py-0.5 text-[10px]"
+                                    className="rounded border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text)] px-1.5 py-0.5 text-[10px]"
                                   >
                                     لغو
                                   </button>
@@ -829,7 +829,7 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                                       `${node.id}:${evt.id}`,
                                     )
                                   }
-                                  className="p-1 rounded text-slate-400 aizome:text-[#DCDFE0]/60 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                                  className="p-1 rounded text-[var(--p-text-muted)] hover:text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)] transition-colors"
                                   aria-label="حذف این رویداد"
                                   title="حذف این رویداد و بازگشت وضعیت"
                                 >
@@ -844,16 +844,16 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                 )}
 
                 {(node.notes || nodeAttachments.length > 0) && (
-                  <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800 aizome:border-[#DCDFE0]/15 space-y-2 text-xs text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                  <div className="pt-2.5 border-t border-[var(--p-border)] space-y-2 text-xs text-[var(--p-text-muted)]">
                     {node.notes && (
                       <div className="flex items-start gap-2 min-w-0">
-                        <FileText className="w-3.5 h-3.5 text-slate-400 aizome:text-[#DCDFE0]/55 shrink-0 mt-0.5" />
+                        <FileText className="w-3.5 h-3.5 text-[var(--p-text-muted)] shrink-0 mt-0.5" />
                         <span className="leading-relaxed">{node.notes}</span>
                       </div>
                     )}
                     {nodeAttachments.length > 0 && (
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70 inline-flex items-center gap-1">
+                        <span className="text-[11px] font-semibold text-[var(--p-text-muted)] inline-flex items-center gap-1">
                           <Paperclip className="w-3 h-3" />
                           <span>اسناد مراحل:</span>
                         </span>
@@ -862,11 +862,11 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
                             key={att.id}
                             type="button"
                             onClick={() => onPreviewAttachment(att)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-slate-50 dark:bg-slate-950/60 aizome:bg-[#16203B] hover:border-teal-500 aizome:hover:border-[#FF5B14] px-2.5 py-1 text-[11px] text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] transition-colors"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:border-[var(--p-primary)] px-2.5 py-1 text-[11px] text-[var(--p-text)] transition-colors"
                           >
-                            <Eye className="w-3 h-3 text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] shrink-0" />
+                            <Eye className="w-3 h-3 text-[var(--p-primary-text)] shrink-0" />
                             {att.stageLabel && (
-                              <span className="font-bold text-teal-800 dark:text-teal-300 aizome:text-[#FF7A40]">
+                              <span className="font-bold text-[var(--p-primary-text)]">
                                 {att.stageLabel}:
                               </span>
                             )}

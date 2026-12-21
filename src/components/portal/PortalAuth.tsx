@@ -200,7 +200,7 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
     <div className="min-h-screen bg-[var(--p-bg)] text-[var(--p-text)] flex flex-col">
       {/* Minimal Auth Header */}
       <header className="sticky top-0 z-30 bg-[var(--p-surface-card)] border-b border-[var(--p-border)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="inline-flex items-center gap-2 rounded-xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] px-3 py-1.5 shrink-0">
               <Landmark className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -234,7 +234,7 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                       : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
                   }`}
                 >
-                  فین‌تک مدرن
+                  تم رنگی 1
                 </button>
                 <button
                   type="button"
@@ -246,7 +246,7 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
                       : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
                   }`}
                 >
-                  اعتماد مالی
+                  تم رنگی 2
                 </button>
               </div>
             )}
@@ -254,7 +254,7 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
             <button
               type="button"
               onClick={onBackToWebsite}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] hover:bg-[var(--p-surface-low)] px-3 py-2 text-xs font-bold text-[var(--p-text)] transition-colors min-h-[40px] whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] hover:bg-[var(--p-surface-low)] px-3 text-xs font-bold text-[var(--p-text)] transition-colors h-9 whitespace-nowrap"
             >
               <ArrowRight className="w-4 h-4" />
               <span>بازگشت به وب‌سایت</span>
@@ -264,11 +264,11 @@ export const PortalAuth: React.FC<PortalAuthProps> = ({
       </header>
 
       {/* Centered Auth Card */}
-      <main className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-8 sm:py-12">
+      <main className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-4 sm:py-6">
         <div
           className={`w-full ${
             mode === 'register' && step === 'form' ? 'max-w-xl' : 'max-w-md'
-          } rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 sm:p-8 shadow-sm transition-all`}
+          } rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-5 sm:p-6 shadow-sm transition-all`}
         >
           <div className="pb-5 border-b border-[var(--p-border)]/70">
             <div className="w-12 h-12 rounded-xl bg-[var(--p-surface-container)] text-[var(--p-primary-text)] flex items-center justify-center mb-4">

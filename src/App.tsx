@@ -117,16 +117,6 @@ import {
 
 export default function App() {
   const [theme, setTheme] = useState<AppTheme>(() => loadTheme());
-  const [portalPalette, setPortalPalette] = useState<'fintech' | 'emerald'>(
-    () => {
-      try {
-        const saved = window.localStorage.getItem('agahim_portal_palette');
-        return saved === 'emerald' ? 'emerald' : 'fintech';
-      } catch {
-        return 'fintech';
-      }
-    },
-  );
   const [appMode, setAppMode] = useState<'public' | 'portal'>('public');
   const [publicPage, setPublicPage] = useState<PublicPage>('home');
   const [dashboardTab, setDashboardTab] = useState<
@@ -190,29 +180,17 @@ export default function App() {
 
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle('dark', theme === 'dark');
-    root.classList.toggle('aizome', theme === 'aizome');
+    root.classList.remove('dark', 'aizome');
+    root.setAttribute('data-portal-palette', theme);
     const themeColorMeta = document.querySelector('meta[name="theme-color"]');
     if (themeColorMeta) {
       themeColorMeta.setAttribute(
         'content',
-        theme === 'dark'
-          ? '#090A10'
-          : theme === 'aizome'
-            ? '#1C2747'
-            : '#1E3B2F',
+        theme === 'emerald' ? '#19362A' : '#111C2D',
       );
     }
     saveTheme(theme);
   }, [theme]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem('agahim_portal_palette', portalPalette);
-    } catch {
-      // ignore storage quota errors for UI preference
-    }
-  }, [portalPalette]);
 
   useEffect(() => {
     saveCustomers(customers);
@@ -619,13 +597,13 @@ export default function App() {
         </>
       ) : !activeCustomer ? (
         <div
-          data-portal-palette={portalPalette}
+          data-portal-palette={theme}
           className="min-h-screen flex flex-col bg-[var(--p-bg)] text-[var(--p-text)] transition-colors duration-150"
         >
           <PortalAuth
             customers={customers}
-            portalPalette={portalPalette}
-            onChangePortalPalette={setPortalPalette}
+            portalPalette={theme}
+            onChangePortalPalette={setTheme}
             onBackToWebsite={() => setAppMode('public')}
             onSendOtpSms={handleSendOtpSms}
             onCompleteRegister={handleCompleteRegister}
@@ -636,12 +614,12 @@ export default function App() {
         </div>
       ) : (
         <div
-          data-portal-palette={portalPalette}
+          data-portal-palette={theme}
           className="min-h-screen flex flex-col bg-[var(--p-bg)] text-[var(--p-text)] transition-colors duration-150"
         >
           {/* Portal Top App Bar */}
           <header className="no-print sticky top-0 z-40 bg-[var(--p-surface-card)] border-b border-[var(--p-border)]">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
               {/* Brand & Portal Identity */}
               <div className="flex items-center gap-2.5 min-w-0">
                 <button
@@ -668,43 +646,13 @@ export default function App() {
                 </span>
               </div>
 
-              {/* Global Actions + Separated Palette Selector */}
+              {/* Global Actions */}
               <div className="flex items-center gap-2 shrink-0">
-                <div
-                  role="group"
-                  aria-label="انتخاب پوسته رنگی"
-                  className="hidden md:inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)]"
-                >
-                  <button
-                    type="button"
-                    aria-pressed={portalPalette === 'fintech'}
-                    onClick={() => setPortalPalette('fintech')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                      portalPalette === 'fintech'
-                        ? 'bg-[var(--p-surface-card)] text-[var(--p-primary-text)] shadow-sm'
-                        : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
-                    }`}
-                  >
-                    فین‌تک مدرن
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={portalPalette === 'emerald'}
-                    onClick={() => setPortalPalette('emerald')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                      portalPalette === 'emerald'
-                        ? 'bg-[var(--p-surface-card)] text-[var(--p-primary-text)] shadow-sm'
-                        : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
-                    }`}
-                  >
-                    اعتماد مالی
-                  </button>
-                </div>
 
                 <button
                   type="button"
                   onClick={() => setAppMode('public')}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-surface-card)] text-[var(--p-text)] border border-[var(--p-border)] px-3 py-2 text-xs font-semibold hover:bg-[var(--p-surface-low)] min-h-[40px] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-surface-card)] text-[var(--p-text)] border border-[var(--p-border)] px-3 text-xs font-semibold hover:bg-[var(--p-surface-low)] h-9 transition-colors whitespace-nowrap"
                   title="مشاهده وب‌سایت عمومی"
                 >
                   <Globe className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -714,7 +662,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setSmsInboxOpen(true)}
-                  className="relative inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-surface-card)] text-[var(--p-text)] border border-[var(--p-border)] px-3 py-2 text-xs font-semibold hover:bg-[var(--p-surface-low)] min-h-[40px] transition-colors whitespace-nowrap"
+                  className="relative inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-surface-card)] text-[var(--p-text)] border border-[var(--p-border)] px-3 text-xs font-semibold hover:bg-[var(--p-surface-low)] h-9 transition-colors whitespace-nowrap"
                   aria-label={
                     unreadSmsCount > 0
                       ? `صندوق پیامک، ${toPersianDigits(unreadSmsCount)} پیام خوانده‌نشده`
@@ -740,14 +688,14 @@ export default function App() {
                   theme={theme}
                   onChange={setTheme}
                   direction="down"
-                  buttonClassName="inline-flex items-center justify-center rounded-xl bg-[var(--p-surface-card)] text-[var(--p-text-muted)] border border-[var(--p-border)] w-10 h-10 hover:bg-[var(--p-surface-low)] transition-colors"
+                  buttonClassName="inline-flex items-center justify-center rounded-xl bg-[var(--p-surface-card)] text-[var(--p-text-muted)] border border-[var(--p-border)] w-9 h-9 hover:bg-[var(--p-surface-low)] transition-colors"
                 />
 
                 <button
                   type="button"
                   onClick={() => setSession(null)}
                   aria-label="خروج از حساب کاربری"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-error)] px-3 py-2 text-xs font-semibold hover:bg-[var(--p-error-bg)] hover:text-[var(--p-error-text)] min-h-[40px] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-error)] px-3 text-xs font-semibold hover:bg-[var(--p-error-bg)] hover:text-[var(--p-error-text)] h-9 transition-colors whitespace-nowrap"
                 >
                   <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="hidden sm:inline">خروج</span>
@@ -756,7 +704,7 @@ export default function App() {
             </div>
           </header>
 
-          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
             <ErrorBoundary>
               {!activeBusiness ? (
                 <BusinessSelector
@@ -809,7 +757,7 @@ export default function App() {
         </div>
       )}
 
-      <div data-portal-palette={portalPalette}>
+      <div data-portal-palette={theme}>
         <SmsSimulatorOverlay
           messages={smsMessages}
           activeToast={activeSmsToast}

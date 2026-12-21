@@ -183,18 +183,31 @@ export function saveSession(session: ActiveSession | null): void {
   safeWrite(STORAGE_KEYS.session, session);
 }
 
-export type AppTheme = 'light' | 'dark' | 'aizome';
+export type AppTheme = 'fintech' | 'emerald';
 
 export function loadTheme(): AppTheme {
   const saved = safeRead<string | null>(STORAGE_KEYS.theme, null);
-  if (saved === 'light' || saved === 'dark' || saved === 'aizome') {
+  if (saved === 'fintech' || saved === 'emerald') {
     return saved;
   }
-  return 'light';
+  try {
+    const legacyPalette = window.localStorage.getItem('agahim_portal_palette');
+    if (legacyPalette === 'emerald') {
+      return 'emerald';
+    }
+  } catch {
+    // ignore storage read errors
+  }
+  return 'fintech';
 }
 
 export function saveTheme(theme: AppTheme): void {
   safeWrite(STORAGE_KEYS.theme, theme);
+  try {
+    window.localStorage.setItem('agahim_portal_palette', theme);
+  } catch {
+    // ignore storage quota errors for UI preference
+  }
 }
 
 // --- IndexedDB for Tax Document Attachments ---

@@ -82,9 +82,9 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       {/* Chart 1: Amount by Tax Type */}
-      <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 flex flex-col gap-4">
+      <section className="min-w-0 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 flex flex-col gap-3">
         <div>
           <h3 className="text-lg leading-7 font-bold text-[var(--p-text)]">
             توزیع تعهدات بر اساس نوع مالیات
@@ -131,8 +131,8 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
       </section>
 
       {/* Chart 2: Fiscal Year Trend + Document Breakdown */}
-      <div className="flex flex-col gap-6">
-        <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 flex flex-col gap-4">
+      <div className="min-w-0 flex flex-col gap-4">
+        <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 flex flex-col gap-3">
           <div>
             <h3 className="text-lg leading-7 font-bold text-[var(--p-text)]">
               روند سالانه پرونده‌های مالیاتی
@@ -142,7 +142,7 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
             </p>
           </div>
 
-          <div className="flex items-end gap-4 h-48 pt-4 px-4 pb-2.5 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] overflow-x-auto">
+          <div className="flex items-end gap-4 h-40 pt-3 px-4 pb-2.5 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] overflow-x-auto">
             {byFiscalYear.sorted.map((item, idx) => {
               const heightPct = Math.max(
                 10,
@@ -183,7 +183,7 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
         </section>
 
         {/* Document Type Breakdown */}
-        <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 flex flex-col gap-2">
+        <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 flex flex-col gap-2">
           <h3 className="text-lg leading-7 font-bold text-[var(--p-text)]">
             تفکیک بر اساس نوع اوراق مالیاتی
           </h3>

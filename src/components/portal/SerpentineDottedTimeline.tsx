@@ -49,7 +49,7 @@ const NODE_CIRCLE_TONES: Record<DotTone, string> = {
     'bg-[#FACC15] text-[#111827] border-[#FEF08A]/85 ring-[5px] ring-[#FACC15]/25',
   blue: 'bg-[#3B82F6] text-white border-[#60A5FA]/75 ring-[5px] ring-[#3B82F6]/25',
   voided:
-    'bg-rose-50 text-rose-500 border-dashed border-rose-400 ring-[4px] ring-rose-400/15 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-500 dark:ring-rose-500/20 aizome:bg-rose-950/60 aizome:text-rose-300 aizome:border-rose-500 aizome:ring-rose-500/20',
+    'bg-[var(--p-error-bg)] text-[var(--p-error-text)] border-dashed border-[var(--p-error)] ring-[4px] ring-[var(--p-error)]/20',
 };
 
 const SEGMENT_FROM_TONE: Record<DotTone, string> = {
@@ -98,7 +98,7 @@ const LABEL_CARD_TONES: Record<DotTone, string> = {
   yellow: 'border-[#FACC15]/65 hover:border-[#FACC15]',
   blue: 'border-[#3B82F6]/60 hover:border-[#3B82F6]',
   voided:
-    'border-dashed border-rose-300/80 dark:border-rose-500/40 aizome:border-rose-400/40',
+    'border-dashed border-[var(--p-error)]/55',
 };
 
 const LEGEND_ITEMS: ReadonlyArray<{

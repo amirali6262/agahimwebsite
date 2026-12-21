@@ -546,7 +546,7 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
     >
       <div className="w-full h-full rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] text-[var(--p-text)] shadow-2xl overflow-hidden flex flex-col">
         {/* Compact Full-Width Header */}
-        <div className="shrink-0 px-4 sm:px-5 py-2.5 border-b border-[var(--p-border)] bg-[var(--p-surface-low)] flex items-center justify-between gap-3">
+        <div className="shrink-0 px-4 sm:px-5 h-14 border-b border-[var(--p-border)] bg-[var(--p-surface-low)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-[var(--p-tertiary-bg)] border border-[var(--p-tertiary)]/30 flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4 text-[var(--p-tertiary-text)]" />

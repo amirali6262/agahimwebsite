@@ -143,19 +143,19 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
     <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
       {/* Right Column: Settings & Declaration Info */}
       <div className="lg:col-span-5 flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto">
-        <div className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 p-3.5 space-y-3">
+        <div className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-extrabold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] flex items-center gap-1.5">
-              <Calculator className="w-4 h-4 text-[#FF3EA5] dark:text-[#FF7A1A] aizome:text-[#FF5B14]" />
+            <h3 className="text-xs font-extrabold text-[var(--p-text)] flex items-center gap-1.5">
+              <Calculator className="w-4 h-4 text-[var(--p-primary-text)]" />
               <span>تنظیمات مبدأ جریمه ماده ۱۹۰ ق.م.م</span>
             </h3>
-            <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/75">
+            <span className="text-[10px] font-bold text-[var(--p-text-muted)]">
               ۲.۵٪ در ماه
             </span>
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+            <label className="block text-[11px] font-semibold text-[var(--p-text-muted)]">
               وضعیت تسلیم اظهارنامه عملکرد
             </label>
             <div className="grid grid-cols-3 gap-1.5">
@@ -173,8 +173,8 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
                     }}
                     className={`rounded-xl border px-2 py-2 text-[11px] font-bold transition-colors ${
                       active
-                        ? 'border-[#1E3B2F] bg-[#1E3B2F] text-[#F4EAD5] dark:border-[#FF7A1A] dark:bg-[#FF7A1A] dark:text-[#090A10] aizome:border-[#FF5B14] aizome:bg-[#FF5B14] aizome:text-[#12192E]'
-                        : 'border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]'
+                        ? 'border-[var(--p-primary)] bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                        : 'border-[var(--p-border)] bg-[var(--p-surface-low)] text-[var(--p-text)] hover:border-[var(--p-primary)]/50'
                     }`}
                   >
                     {opt.shortLabel}
@@ -186,7 +186,7 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="min-w-0">
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1">
+              <label className="block text-[11px] font-semibold text-[var(--p-text-muted)] mb-1">
                 انقضای مهلت اظهارنامه
               </label>
               <JalaliDatePicker
@@ -198,7 +198,7 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
             </div>
 
             <div className="min-w-0">
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1">
+              <label className="block text-[11px] font-semibold text-[var(--p-text-muted)] mb-1">
                 محاسبه تأخیر تا تاریخ
               </label>
               <JalaliDatePicker
@@ -212,7 +212,7 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
 
           {filingStatus === 'timely' && (
             <div className="min-w-0">
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/80 mb-1">
+              <label className="block text-[11px] font-semibold text-[var(--p-text-muted)] mb-1">
                 مبلغ مالیات ابرازی (ریال)
               </label>
               <FormattedNumberInput
@@ -220,19 +220,19 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
                 onChange={setDeclaredTaxInput}
                 placeholder="مثلاً ۵۰,۰۰۰,۰۰۰"
                 compact
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-3 py-1.5 text-xs font-mono-num text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+                className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-1.5 text-xs font-mono-num text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
               />
             </div>
           )}
 
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+            <label className="block text-[11px] font-semibold text-[var(--p-text-muted)]">
               روش شمارش کسر ماه
             </label>
             <select
               value={mode}
               onChange={(e) => setMode(e.target.value as Article190CalculationMode)}
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-3 py-2 text-xs text-slate-900 dark:text-white aizome:text-[#DCDFE0]"
+              className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
             >
               <option value="exact_days">روزشمار دقیق (تعداد روز ÷ ۳۰)</option>
               <option value="full_months">فقط ماه‌های کامل</option>
@@ -240,12 +240,12 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
             </select>
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] cursor-pointer select-none">
+          <label className="flex items-center gap-2 text-xs text-[var(--p-text)] cursor-pointer select-none">
             <input
               type="checkbox"
               checked={deductPayments}
               onChange={(e) => setDeductPayments(e.target.checked)}
-              className="rounded border-slate-300 accent-[#1E3B2F] dark:accent-[#FF7A1A] aizome:accent-[#FF5B14]"
+              className="rounded border-[var(--p-border)] accent-[var(--p-primary)]"
             />
             <span>کسر پله‌ای پرداخت‌های تسویه‌شده در تاریخ واقعی پرداخت</span>
           </label>
@@ -255,7 +255,7 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
               type="button"
               disabled={!hasDirtyDeclaration || !parseJalaliString(deadlineDate)}
               onClick={handleSaveDeclaration}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1E3B2F] hover:bg-[#162C23] dark:bg-[#2F6BFF] dark:hover:bg-[#1F56E0] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-[#FAF4E6] dark:text-white aizome:text-[#12192E] py-2 px-3 text-xs font-bold disabled:opacity-45 transition-colors"
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] py-2 px-3 text-xs font-bold disabled:opacity-45 transition-colors"
             >
               <Save className="w-3.5 h-3.5" />
               <span>ذخیره تنظیمات اظهارنامه در پرونده</span>
@@ -263,13 +263,13 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
           )}
 
           {savedNotice && (
-            <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">
+            <div className="rounded-xl bg-[var(--p-tertiary-bg)] border border-[var(--p-tertiary)]/35 px-3 py-1.5 text-[11px] font-semibold text-[var(--p-tertiary-text)]">
               {savedNotice}
             </div>
           )}
 
-          <div className="rounded-xl bg-amber-50/70 dark:bg-amber-950/25 aizome:bg-[#151E3A] border border-amber-200/80 dark:border-amber-800/50 aizome:border-[#DCDFE0]/15 px-3 py-2 text-[11px] leading-relaxed text-slate-700 dark:text-amber-100/85 aizome:text-[#DCDFE0]/80 flex items-start gap-2">
-            <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400 aizome:text-[#FF7A40]" />
+          <div className="rounded-xl bg-[var(--p-warning-bg)] border border-[var(--p-warning)]/35 px-3 py-2 text-[11px] leading-relaxed text-[var(--p-warning-text)] flex items-start gap-2">
+            <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--p-warning-text)]" />
             <span>
               این محاسبه صرفاً برآورد تحلیلی است و مبلغ بدهی ثبت‌شده روی پرونده را به‌صورت خودکار تغییر نمی‌دهد.
             </span>
@@ -281,47 +281,47 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
       <div className="lg:col-span-7 flex flex-col gap-3 lg:min-h-0 lg:overflow-hidden">
         {/* Compact Result Strip */}
         <div className="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div className="rounded-xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 px-3 py-2">
-            <div className="text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+          <div className="rounded-xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-3 py-2">
+            <div className="text-[10px] text-[var(--p-text-muted)]">
               مالیات مبنا
             </div>
-            <div className="text-xs sm:text-sm font-extrabold font-mono-num text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] mt-0.5">
+            <div className="text-xs sm:text-sm font-extrabold font-mono-num text-[var(--p-text)] mt-0.5">
               {formatRials(result.effectiveTaxBaseRials)}
             </div>
           </div>
 
-          <div className="rounded-xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 px-3 py-2">
-            <div className="text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+          <div className="rounded-xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-3 py-2">
+            <div className="text-[10px] text-[var(--p-text-muted)]">
               جریمه ابرازی
             </div>
-            <div className="text-xs sm:text-sm font-extrabold font-mono-num text-amber-700 dark:text-amber-300 aizome:text-[#FF7A40] mt-0.5">
+            <div className="text-xs sm:text-sm font-extrabold font-mono-num text-[var(--p-warning-text)] mt-0.5">
               {formatRials(result.declaredPenaltyRials)}
             </div>
           </div>
 
-          <div className="rounded-xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 px-3 py-2">
-            <div className="text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+          <div className="rounded-xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-3 py-2">
+            <div className="text-[10px] text-[var(--p-text-muted)]">
               {filingStatus === 'timely' ? 'جریمه مابه‌التفاوت' : 'جریمه کل بدهی'}
             </div>
-            <div className="text-xs sm:text-sm font-extrabold font-mono-num text-rose-700 dark:text-rose-300 aizome:text-rose-300 mt-0.5">
+            <div className="text-xs sm:text-sm font-extrabold font-mono-num text-[var(--p-error-text)] mt-0.5">
               {formatRials(result.differencePenaltyRials)}
             </div>
           </div>
 
-          <div className="rounded-xl bg-[#1E3B2F] dark:bg-[#162247] aizome:bg-[#16203B] border border-[#1E3B2F] dark:border-[#FF7A1A]/60 aizome:border-[#FF5B14]/60 px-3 py-2">
-            <div className="text-[10px] text-[#F4EAD5]/80 dark:text-[#FF7A1A] aizome:text-[#FF7A40]">
+          <div className="rounded-xl bg-[var(--p-sidebar-bg)] border border-[var(--p-sidebar-border)] px-3 py-2">
+            <div className="text-[10px] text-[var(--p-sidebar-muted)]">
               جمع برآوردی ماده ۱۹۰
             </div>
-            <div className="text-xs sm:text-sm font-extrabold font-mono-num text-[#FAF4E6] dark:text-white aizome:text-[#DCDFE0] mt-0.5">
+            <div className="text-xs sm:text-sm font-extrabold font-mono-num text-[var(--p-sidebar-text)] mt-0.5">
               {formatRials(result.totalPenaltyRials)}
             </div>
           </div>
         </div>
 
         {/* Itemized Calculation Table */}
-        <div className="flex-1 min-h-0 flex flex-col rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/35 aizome:border-[#DCDFE0]/20 overflow-hidden">
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-slate-200 dark:border-[#2F6BFF]/25 aizome:border-[#DCDFE0]/15">
-            <span className="text-xs font-bold text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+        <div className="flex-1 min-h-0 flex flex-col rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] overflow-hidden">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-[var(--p-border)]">
+            <span className="text-xs font-bold text-[var(--p-text)]">
               ریز محاسبه پله‌ای جریمه تأخیر
             </span>
             <div className="flex items-center gap-1.5">
@@ -329,16 +329,16 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
                 type="button"
                 disabled={!result.configured}
                 onClick={handleCopySummary}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] disabled:opacity-45"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:bg-[var(--p-surface-container)] px-2.5 py-1 text-[11px] font-semibold text-[var(--p-text)] disabled:opacity-45 transition-colors"
               >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? <Check className="w-3.5 h-3.5 text-[var(--p-tertiary-text)]" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? 'کپی شد' : 'کپی خلاصه'}</span>
               </button>
               <button
                 type="button"
                 disabled={!result.configured}
                 onClick={handleAppendToNotes}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-950 aizome:bg-[#16203B] px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] disabled:opacity-45"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:bg-[var(--p-surface-container)] px-2.5 py-1 text-[11px] font-semibold text-[var(--p-text)] disabled:opacity-45 transition-colors"
               >
                 <FilePlus2 className="w-3.5 h-3.5" />
                 <span>ثبت در یادداشت</span>
@@ -348,18 +348,18 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
 
           <div className="flex-1 min-h-0 overflow-auto">
             {result.missingReason && (
-              <div className="m-3 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/35 px-3 py-2 text-xs font-medium text-amber-900 dark:text-amber-200">
+              <div className="m-3 rounded-xl border border-[var(--p-warning)]/35 bg-[var(--p-warning-bg)] px-3 py-2 text-xs font-medium text-[var(--p-warning-text)]">
                 {result.missingReason}
               </div>
             )}
 
             {result.configured && result.slices.length === 0 ? (
-              <div className="py-10 px-4 text-center text-xs text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/70">
+              <div className="py-10 px-4 text-center text-xs text-[var(--p-text-muted)]">
                 بدهی مشمول جریمه تأخیر تا تاریخ انتخاب‌شده وجود ندارد (جریمه برآوردی: ۰ ریال).
               </div>
             ) : result.slices.length > 0 ? (
               <table className="w-full text-right text-[11px]">
-                <thead className="sticky top-0 bg-[#EDE0C6] dark:bg-[#162247] aizome:bg-[#16203B] text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] border-b border-slate-200 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/15">
+                <thead className="sticky top-0 bg-[var(--p-surface-low)] text-[var(--p-text)] border-b border-[var(--p-border)]">
                   <tr>
                     <th className="py-2 px-3 font-bold">بخش</th>
                     <th className="py-2 px-2 font-bold">اصل مشمول</th>
@@ -369,15 +369,15 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
                     <th className="py-2 px-3 font-bold text-left">مبلغ جریمه</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200/80 dark:divide-[#2F6BFF]/20 aizome:divide-[#DCDFE0]/10">
+                <tbody className="divide-y divide-[var(--p-border)]">
                   {result.slices.map((s) => (
                     <tr
                       key={s.id}
-                      className="text-slate-800 dark:text-slate-100 aizome:text-[#DCDFE0]"
+                      className="text-[var(--p-text)] hover:bg-[var(--p-surface-low)]/60"
                     >
                       <td className="py-2 px-3">
                         <div className="font-semibold">{s.label}</div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65">
+                        <div className="text-[10px] text-[var(--p-text-muted)]">
                           {s.endReason === 'payment'
                             ? 'تا زمان پرداخت جزئی'
                             : 'تا تاریخ مبنا'}
@@ -394,11 +394,11 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
                       </td>
                       <td className="py-2 px-2 font-mono-num whitespace-nowrap">
                         {toPersianDigits(s.daysDelayed)} روز
-                        <span className="text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/60 mr-1">
+                        <span className="text-[var(--p-text-muted)] mr-1">
                           ({toPersianDigits(Number(s.monthsEquivalent.toFixed(2)))} ماه)
                         </span>
                       </td>
-                      <td className="py-2 px-3 font-mono-num font-bold text-left whitespace-nowrap text-rose-700 dark:text-rose-300 aizome:text-[#FF7A40]">
+                      <td className="py-2 px-3 font-mono-num font-bold text-left whitespace-nowrap text-[var(--p-error-text)]">
                         {formatRials(s.penaltyRials)}
                       </td>
                     </tr>

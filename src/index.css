@@ -1,14 +1,10 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
-@custom-variant aizome (&:where(.aizome, .aizome *));
 
 /* ==========================================================================
-   60-30-10 Color System (60% backgrounds / 30% text & cards / 10% buttons only)
-   Palettes:
-     1. Light Mode    : #F4EAD5 (bg) · #1E3B2F (text & cards) · #FF3EA5 (buttons only)
-     2. Brand Ref     : #2A3BF5 (bg) · #F6F4EE (text & cards) · #D6FF3D (buttons only)
-     3. Dark Mode     : #090A10 (bg) · #2F6BFF (text & cards) · #FF7A1A (buttons only)
-     4. Aizome Indigo : #1C2747 (60% main) · #DCDFE0 (30% secondary) · #FF5B14 (10% accent)
+   Active Color Themes:
+     1. تم رنگی 1 ("fintech") : #F8F9FF (bg) · #111C2D (sidebar) · #004AC6 (primary)
+     2. تم رنگی 2 ("emerald") : #F8F9FF (bg) · #19362A (sidebar) · #005C55 (primary)
    ========================================================================== */
 :root {
   --palette-1-bg: #F4EAD5;
@@ -81,93 +77,6 @@
   --color-amber-950: #231505;
 }
 
-/* Dark Mode Override anchored to Palette 3 (#090A10 / #2F6BFF / #FF7A1A) */
-html.dark {
-  --color-slate-50: #0D1326;
-  --color-slate-100: #121B36;
-  --color-slate-200: #1D2D5C;
-  --color-slate-300: #DCE5FF;
-  --color-slate-400: #90AEFF;
-  --color-slate-500: #7A9BF7;
-  --color-slate-600: #2F6BFF;
-  --color-slate-700: #2349AD;
-  --color-slate-800: #182B61;
-  --color-slate-900: #0E1630;
-  --color-slate-950: #090A10;
-
-  --color-teal-50: #101B3E;
-  --color-teal-100: #162657;
-  --color-teal-200: #213C8A;
-  --color-teal-300: #8EADFF;
-  --color-teal-400: #749AFF;
-  --color-teal-500: #4A7EFF;
-  --color-teal-600: #2F6BFF;
-  --color-teal-700: #2F6BFF;
-  --color-teal-800: #2054DB;
-  --color-teal-900: #153899;
-  --color-teal-950: #0D1738;
-
-  --color-emerald-50: #101B3E;
-  --color-emerald-300: #8EADFF;
-  --color-emerald-400: #749AFF;
-  --color-emerald-500: #2F6BFF;
-  --color-emerald-700: #749AFF;
-
-  --color-amber-50: #141B36;
-  --color-amber-300: #B9CCF7;
-  --color-amber-400: #90AEFF;
-  --color-amber-500: #5E8DFF;
-  --color-amber-600: #749AFF;
-  --color-amber-700: #B9CCF7;
-}
-
-/* Aizome Indigo Theme Override anchored to Palette 4 (#1C2747 60% / #DCDFE0 30% / #FF5B14 10%) */
-html.aizome {
-  --color-slate-50: #16203B;
-  --color-slate-100: #1B2748;
-  --color-slate-200: #2C3A62;
-  --color-slate-300: #DCDFE0;
-  --color-slate-400: #B4BAC2;
-  --color-slate-500: #A3AAB3;
-  --color-slate-600: #C8CDD3;
-  --color-slate-700: #33436E;
-  --color-slate-800: #263358;
-  --color-slate-900: #222F54;
-  --color-slate-950: #151E38;
-
-  --color-teal-50: #182342;
-  --color-teal-100: #1F2D54;
-  --color-teal-200: #2F4070;
-  --color-teal-300: #DCDFE0;
-  --color-teal-400: #FF7A40;
-  --color-teal-500: #FF5B14;
-  --color-teal-600: #FF5B14;
-  --color-teal-700: #DCDFE0;
-  --color-teal-800: #FF5B14;
-  --color-teal-900: #151E38;
-  --color-teal-950: #131B33;
-
-  --color-emerald-50: #182442;
-  --color-emerald-100: #1F2E52;
-  --color-emerald-200: #2E4273;
-  --color-emerald-300: #86E0B5;
-  --color-emerald-400: #5ED49C;
-  --color-emerald-500: #34B87D;
-  --color-emerald-700: #DCDFE0;
-  --color-emerald-800: #B7F0D3;
-
-  --color-amber-50: #25273D;
-  --color-amber-100: #2E2F47;
-  --color-amber-200: #5E4B3C;
-  --color-amber-300: #FFB38A;
-  --color-amber-400: #FF874D;
-  --color-amber-500: #FF5B14;
-  --color-amber-600: #FF7A40;
-  --color-amber-700: #FFAE85;
-  --color-amber-800: #FFD0B8;
-  --color-amber-900: #FFE3D4;
-}
-
 @layer base {
   html {
     font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
@@ -195,20 +104,9 @@ html.aizome {
   }
 }
 
-/* Dark theme: all calendars use white text */
-.dark .ag-calendar,
-.dark .ag-calendar * {
-  color: #ffffff;
-}
-
-.dark .ag-calendar select option {
-  background-color: #0E1630;
-  color: #ffffff;
-}
-
 /* ==========================================================================
    Scoped Customer Portal Palette Tokens
-   Default: Modern FinTech ("fintech") | Alternative: Emerald Trust ("emerald")
+   تم رنگی 1: ("fintech") | تم رنگی 2: ("emerald")
    ========================================================================== */
 [data-portal-palette="fintech"] {
   --p-bg: #F8F9FF;
@@ -268,96 +166,6 @@ html.aizome {
   --p-error: #BF0715;
   --p-error-bg: #FFDAD6;
   --p-error-text: #93000B;
-}
-
-html.dark [data-portal-palette="fintech"] {
-  --p-bg: #031427;
-  --p-surface-card: #0B1C30;
-  --p-surface-low: #102034;
-  --p-surface-container: #1B2B3F;
-  --p-border: #2C3E57;
-  --p-text: #D3E4FE;
-  --p-text-muted: #A9B8CF;
-  --p-primary: #2563EB;
-  --p-primary-text: #B4C5FF;
-  --p-primary-hover: #1D4ED8;
-  --p-primary-container: #2563EB;
-  --p-on-primary: #FFFFFF;
-  --p-secondary: #64748B;
-  --p-tertiary: #6BD8CB;
-  --p-tertiary-bg: #0A3631;
-  --p-tertiary-text: #B3FFF3;
-  --p-sidebar-bg: #081220;
-  --p-sidebar-surface: #132238;
-  --p-sidebar-border: #233854;
-  --p-sidebar-text: #F8FAFC;
-  --p-sidebar-muted: #94A3B8;
-  --p-warning: #F59E0B;
-  --p-warning-bg: #3D2A07;
-  --p-warning-text: #FDE68A;
-  --p-error: #FFB4AB;
-  --p-error-bg: #541016;
-  --p-error-text: #FFDAD6;
-}
-
-html.dark [data-portal-palette="emerald"] {
-  --p-bg: #071A15;
-  --p-surface-card: #0E261F;
-  --p-surface-low: #143229;
-  --p-surface-container: #1C4035;
-  --p-border: #2A5648;
-  --p-text: #E2F4EE;
-  --p-text-muted: #A4C9BC;
-  --p-primary: #0F766E;
-  --p-primary-text: #6BD8CB;
-  --p-primary-hover: #0D615B;
-  --p-primary-container: #007B71;
-  --p-on-primary: #FFFFFF;
-  --p-secondary: #64748B;
-  --p-tertiary: #6BD8CB;
-  --p-tertiary-bg: #0A3631;
-  --p-tertiary-text: #B3FFF3;
-  --p-sidebar-bg: #0B1F18;
-  --p-sidebar-surface: #163329;
-  --p-sidebar-border: #244D3F;
-  --p-sidebar-text: #F8FAFC;
-  --p-sidebar-muted: #9BC1B4;
-  --p-warning: #F59E0B;
-  --p-warning-bg: #3D2A07;
-  --p-warning-text: #FDE68A;
-  --p-error: #FFB4AB;
-  --p-error-bg: #541016;
-  --p-error-text: #FFDAD6;
-}
-
-html.aizome [data-portal-palette] {
-  --p-bg: #1C2747;
-  --p-surface-card: #222F55;
-  --p-surface-low: #273661;
-  --p-surface-container: #16203B;
-  --p-border: rgba(220, 223, 224, 0.22);
-  --p-text: #DCDFE0;
-  --p-text-muted: #B4BAC2;
-  --p-primary: #FF5B14;
-  --p-primary-text: #FF874D;
-  --p-primary-hover: #E04D0D;
-  --p-primary-container: #FF5B14;
-  --p-on-primary: #12192E;
-  --p-secondary: #8B95A5;
-  --p-tertiary: #5ED49C;
-  --p-tertiary-bg: #18343A;
-  --p-tertiary-text: #B7F0D3;
-  --p-sidebar-bg: #16203B;
-  --p-sidebar-surface: #222F55;
-  --p-sidebar-border: rgba(220, 223, 224, 0.18);
-  --p-sidebar-text: #DCDFE0;
-  --p-sidebar-muted: #A3AAB3;
-  --p-warning: #FF874D;
-  --p-warning-bg: #362620;
-  --p-warning-text: #FFD0B8;
-  --p-error: #FFB4AB;
-  --p-error-bg: #4C1D24;
-  --p-error-text: #FFDAD6;
 }
 
 @media print {

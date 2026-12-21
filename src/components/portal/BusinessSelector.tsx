@@ -125,9 +125,9 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Welcome & Primary Action Header */}
-      <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex flex-col gap-1.5 min-w-0">
           <span className="inline-flex self-start items-center px-2.5 py-1 rounded-lg bg-[var(--p-surface-container)] text-[var(--p-primary-text)] text-xs font-semibold">
             خوش آمدید، {customer.fullName}
@@ -143,7 +143,7 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
         <button
           type="button"
           onClick={openCreateModal}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-6 py-2.5 text-[13px] font-bold transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-6 py-2.5 text-[13px] font-bold transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
         >
           <Plus className="w-[18px] h-[18px]" aria-hidden="true" />
           <span>تعریف کسب‌وکار جدید</span>
@@ -162,14 +162,14 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
           <button
             type="button"
             onClick={openCreateModal}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-5 py-2.5 min-h-[40px] text-[13px] font-bold transition-colors"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-5 py-2.5 min-h-[40px] text-[13px] font-bold transition-colors"
           >
             <Plus className="w-4 h-4" />
             <span>افزودن اولین کسب‌وکار</span>
           </button>
         </div>
       ) : (
-        <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {businesses.map((biz) => {
             const bizCases = taxCases.filter((c) => c.businessId === biz.id);
             const bizChains = buildTaxCaseChains(bizCases, leadDays);
@@ -184,7 +184,7 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
             return (
               <article
                 key={biz.id}
-                className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] hover:border-[var(--p-primary)] p-6 flex flex-col justify-between gap-4 transition-colors"
+                className="min-w-0 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] hover:border-[var(--p-primary)] p-5 flex flex-col justify-between gap-4 transition-colors"
               >
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2">
@@ -299,7 +299,7 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectBusiness(biz.id)}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-4 py-2.5 text-[13px] font-bold transition-colors min-h-[40px]"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-4 py-2.5 text-[13px] font-bold transition-colors min-h-[40px]"
                   >
                     <span>ورود به داشبورد مالیاتی</span>
                     <ArrowLeft className="w-[18px] h-[18px]" aria-hidden="true" />
@@ -450,7 +450,7 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
               <div className="pt-2 flex items-center gap-3">
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] py-3 text-sm font-bold transition-colors"
+                  className="flex-1 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] py-3 text-sm font-bold transition-colors"
                 >
                   {editing ? 'ذخیره تغییرات' : 'ایجاد کسب‌وکار'}
                 </button>

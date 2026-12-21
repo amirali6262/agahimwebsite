@@ -154,7 +154,7 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
       <div className="min-h-full flex items-center justify-center">
         <div className="w-full max-w-2xl my-auto rounded-3xl bg-[var(--p-surface-card)] border border-[var(--p-border)] text-[var(--p-text)] shadow-2xl overflow-hidden">
           {/* Header */}
-          <div className="px-5 py-4 border-b border-[var(--p-sidebar-border)] flex items-center justify-between gap-3 bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)]">
+          <div className="px-5 h-14 border-b border-[var(--p-sidebar-border)] flex items-center justify-between gap-3 bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)]">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-[var(--p-primary)] text-[var(--p-on-primary)] flex items-center justify-center shrink-0">
                 <UserCheck className="w-5 h-5" />

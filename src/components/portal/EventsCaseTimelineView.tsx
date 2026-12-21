@@ -720,7 +720,7 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
       aria-label="خط زمانی و جزئیات پرونده مالیاتی"
     >
       {/* Top Bar */}
-      <header className="shrink-0 bg-[var(--p-surface-card)] border-b border-[var(--p-border)] px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <header className="shrink-0 bg-[var(--p-surface-card)] border-b border-[var(--p-border)] px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] flex items-center justify-center shrink-0">
             <History className="w-4 h-4" />

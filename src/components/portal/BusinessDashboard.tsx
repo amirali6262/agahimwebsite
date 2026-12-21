@@ -1306,8 +1306,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 : statusInfo.label;
               const statusBadgeClass = !finalIssued
                 ? isOverdueForStatus
-                  ? 'bg-red-600 dark:bg-red-700 aizome:bg-red-700 text-white border-red-700 dark:border-red-800 aizome:border-red-800'
-                  : 'bg-emerald-600 dark:bg-emerald-700 aizome:bg-emerald-700 text-white border-emerald-700 dark:border-emerald-800 aizome:border-emerald-800'
+                  ? 'bg-[var(--p-error-bg)] text-[var(--p-error-text)] border-[var(--p-error)]/35'
+                  : 'bg-[var(--p-tertiary-bg)] text-[var(--p-tertiary-text)] border-[var(--p-tertiary)]/35'
                 : statusInfo.badgeClass;
               const nextActionLabel = getNextCaseActionLabel(latest, derived);
               const totalAttachments = chain.nodes.reduce(
@@ -1394,7 +1394,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                           lastWithHearing?.hearingDate
                         ) {
                           return (
-                            <p className="text-[10px] text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] font-mono-num mt-1 truncate max-w-[230px]">
+                            <p className="text-[10px] text-[var(--p-primary-text)] font-mono-num mt-1 truncate max-w-[230px]">
                               رسیدگی: {toPersianDigits(lastWithHearing.hearingDate)}
                               {lastWithHearing.hearingTime
                                 ? ` · ${toPersianDigits(lastWithHearing.hearingTime)}`
@@ -1416,7 +1416,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                           );
                         if (lastExpert) {
                           return (
-                            <p className="text-[10px] text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] mt-1 font-mono-num truncate max-w-[230px]">
+                            <p className="text-[10px] text-[var(--p-primary-text)] mt-1 font-mono-num truncate max-w-[230px]">
                               کارشناس:{' '}
                               {lastExpert.expertName ||
                                 toPersianDigits(lastExpert.documentNumber || '')}
@@ -1436,7 +1436,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                           );
                         if (lastVerdict?.documentNumber) {
                           return (
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 font-mono-num mt-1">
+                            <p className="text-[10px] text-[var(--p-text-muted)] font-mono-num mt-1">
                               رای: {toPersianDigits(lastVerdict.documentNumber)}
                               {lastVerdict.eventDate
                                 ? ` (${toPersianDigits(lastVerdict.eventDate)})`
@@ -1449,7 +1449,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                           .find((e) => e.type === 'objection_238');
                         if (lastObj) {
                           return (
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 font-mono-num mt-1">
+                            <p className="text-[10px] text-[var(--p-text-muted)] font-mono-num mt-1">
                               اعتراض ۲۳۸: {toPersianDigits(lastObj.eventDate)}
                             </p>
                           );
@@ -1464,7 +1464,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                         latest.boardHearingDate
                       ) {
                         return (
-                          <p className="text-[10px] text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] font-mono-num mt-1 truncate max-w-[230px]">
+                          <p className="text-[10px] text-[var(--p-primary-text)] font-mono-num mt-1 truncate max-w-[230px]">
                             رسیدگی: {toPersianDigits(latest.boardHearingDate)}
                             {latest.boardHearingTime
                               ? ` · ${toPersianDigits(latest.boardHearingTime)}`
@@ -1481,14 +1481,14 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                         latest.expertName
                       ) {
                         return (
-                          <p className="text-[10px] text-[#1E3B2F] dark:text-[#90AEFF] aizome:text-[#FF7A40] mt-1">
+                          <p className="text-[10px] text-[var(--p-primary-text)] mt-1">
                             کارشناس: {latest.expertName}
                           </p>
                         );
                       }
                       if (latest.boardVerdictNumber) {
                         return (
-                          <p className="text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 font-mono-num mt-1">
+                          <p className="text-[10px] text-[var(--p-text-muted)] font-mono-num mt-1">
                             رای: {toPersianDigits(latest.boardVerdictNumber)}
                             {latest.boardVerdictDate
                               ? ` (${toPersianDigits(latest.boardVerdictDate)})`
@@ -1501,7 +1501,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                         latest.boardObjectionDate
                       ) {
                         return (
-                          <p className="text-[10px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 font-mono-num mt-1">
+                          <p className="text-[10px] text-[var(--p-text-muted)] font-mono-num mt-1">
                             {latest.boardObjectionDate
                               ? `ثبت هیأت: ${toPersianDigits(latest.boardObjectionDate)}`
                               : `اعتراض ۲۳۸: ${toPersianDigits(latest.article238ObjectionDate!)}`}
@@ -1514,7 +1514,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
 
                   {/* Col 4: Action Deadline (مهلت اقدام) */}
                   <td className="py-1 px-4 whitespace-nowrap">
-                    <p className="font-mono-num tabular-nums text-[11px] text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0]">
+                    <p className="font-mono-num tabular-nums text-[11px] text-[var(--p-text)]">
                       {effectiveDueDate ? toPersianDigits(effectiveDueDate) : '—'}
                     </p>
                   </td>
@@ -1725,17 +1725,23 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
       {/* Main RTL Two-Column Workspace */}
       <div
         dir="rtl"
-        className="flex flex-col lg:flex-row gap-6 items-start"
+        className="flex flex-col lg:flex-row gap-4 items-start"
       >
         {/* Pinned Right-Aligned Sidebar (Manual toggle — NO auto-collapse on hover) */}
         <aside
           aria-label="منوی عمودی پرتال مشتریان"
-          className={`no-print w-full shrink-0 lg:sticky lg:top-20 rounded-2xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] p-4 flex flex-col gap-4 transition-[width] duration-150 ${
-            sidebarCompact ? 'lg:w-[180px]' : 'lg:w-[260px]'
+          className={`no-print w-full shrink-0 lg:sticky lg:top-[72px] rounded-2xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] flex flex-col gap-4 transition-[width] duration-150 ${
+            sidebarCompact ? 'p-4 lg:p-3 lg:w-[72px]' : 'p-4 lg:w-[260px]'
           }`}
         >
           {/* Business Identity & Manual Collapse Toggle */}
-          <div className="flex items-start justify-between gap-2">
+          <div
+            className={`flex gap-2 ${
+              sidebarCompact
+                ? 'items-center justify-between lg:flex-col lg:items-center'
+                : 'items-start justify-between'
+            }`}
+          >
             <div className="flex items-center gap-2.5 min-w-0" title={business.name}>
               <div className="w-10 h-10 rounded-xl bg-[var(--p-sidebar-surface)] flex items-center justify-center shrink-0">
                 {business.entityType === 'حقوقی' ? (
@@ -1750,12 +1756,10 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   />
                 )}
               </div>
-              <div className="min-w-0">
-                {!sidebarCompact && (
-                  <p className="text-xs font-semibold text-[var(--p-sidebar-muted)] truncate">
-                    شخص {business.entityType} · {business.city || 'تهران'}
-                  </p>
-                )}
+              <div className={`min-w-0 ${sidebarCompact ? 'lg:hidden' : ''}`}>
+                <p className="text-xs font-semibold text-[var(--p-sidebar-muted)] truncate">
+                  شخص {business.entityType} · {business.city || 'تهران'}
+                </p>
                 <h2 className="text-[15px] font-bold leading-6 text-[var(--p-sidebar-text)] truncate">
                   {business.name}
                 </h2>
@@ -1787,7 +1791,9 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   setFilterYear(null);
                   onSwitchBusiness(e.target.value);
                 }}
-                className="w-full rounded-xl bg-[var(--p-sidebar-surface)] border border-[var(--p-sidebar-border)] text-[var(--p-sidebar-text)] px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--p-primary-container)] min-h-[38px]"
+                className={`w-full rounded-xl bg-[var(--p-sidebar-surface)] border border-[var(--p-sidebar-border)] text-[var(--p-sidebar-text)] px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)] min-h-[38px] ${
+                  sidebarCompact ? 'lg:hidden' : ''
+                }`}
               >
                 {allBusinesses.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -1802,13 +1808,13 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
               onClick={onOpenBusinessList}
               title="بازگشت به لیست کسب‌وکارها"
               aria-label="بازگشت به لیست کسب‌وکارها"
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-sidebar-surface)] text-[var(--p-sidebar-text)] px-3 py-2 text-xs font-semibold hover:opacity-90 transition-opacity min-h-[38px]"
+              className={`w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-sidebar-surface)] text-[var(--p-sidebar-text)] py-2 text-xs font-semibold hover:opacity-90 transition-opacity min-h-[38px] ${
+                sidebarCompact ? 'px-3 lg:px-0' : 'px-3'
+              }`}
             >
               <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                {sidebarCompact
-                  ? 'کسب‌وکارها'
-                  : 'بازگشت به لیست کسب‌وکارها'}
+              <span className={`truncate ${sidebarCompact ? 'lg:hidden' : ''}`}>
+                بازگشت به لیست کسب‌وکارها
               </span>
             </button>
           </div>
@@ -1827,21 +1833,29 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   onClick={() => onChangeTab(item.id)}
                   aria-current={isActive ? 'page' : undefined}
                   title={item.label}
-                  className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-[13px] transition-colors min-h-[40px] text-right ${
+                  className={`w-full flex items-center gap-2 rounded-xl py-2.5 text-[13px] transition-colors min-h-[40px] ${
+                    sidebarCompact
+                      ? 'justify-between px-3 lg:justify-center lg:px-0'
+                      : 'justify-between px-3 text-right'
+                  } ${
                     isActive
-                      ? 'bg-[var(--p-primary-container)] text-white font-bold'
+                      ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)] font-bold'
                       : 'text-[var(--p-sidebar-muted)] hover:bg-[var(--p-sidebar-surface)] hover:text-[var(--p-sidebar-text)] font-semibold'
                   }`}
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     {item.icon}
-                    <span className="truncate">{item.label}</span>
+                    <span className={`truncate ${sidebarCompact ? 'lg:hidden' : ''}`}>
+                      {item.label}
+                    </span>
                   </span>
-                  {item.meta && !sidebarCompact && (
+                  {item.meta && (
                     <span
                       className={`text-[11px] tabular-nums shrink-0 ${
+                        sidebarCompact ? 'lg:hidden' : ''
+                      } ${
                         isActive
-                          ? 'px-2 py-0.5 rounded-md bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] font-semibold'
+                          ? 'px-2 py-0.5 rounded-md bg-[var(--p-on-primary)]/20 text-[var(--p-on-primary)] font-semibold'
                           : 'text-[var(--p-sidebar-muted)] font-semibold'
                       }`}
                     >
@@ -1860,20 +1874,22 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
               onClick={() => handleOpenNewCase()}
               title="ثبت پرونده مالیاتی جدید"
               aria-label="ثبت پرونده مالیاتی جدید"
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-3 py-2.5 min-h-[40px] text-[13px] font-bold transition-colors"
+              className={`w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] py-2.5 min-h-[40px] text-[13px] font-bold transition-colors ${
+                sidebarCompact ? 'px-3 lg:px-0' : 'px-3'
+              }`}
             >
               <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                {sidebarCompact ? 'ثبت جدید' : 'ثبت پرونده مالیاتی جدید'}
+              <span className={`truncate ${sidebarCompact ? 'lg:hidden' : ''}`}>
+                ثبت پرونده مالیاتی جدید
               </span>
             </button>
           </div>
         </aside>
 
         {/* Main Content Viewport */}
-        <div className="flex-1 min-w-0 w-full flex flex-col gap-6">
+        <div className="flex-1 min-w-0 w-full flex flex-col gap-4">
           {/* Active Section Header Strip */}
-          <section className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <section className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0">
               <h1 className="text-xl sm:text-[22px] font-extrabold leading-8 text-[var(--p-text)] truncate">
                 {sectionHeaderInfo[activeTab].title}
@@ -1937,7 +1953,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
 
           {/* VIEW 1: Executive Dashboard Overview (Separated from Data Table) */}
           {activeTab === 'dashboard' && (
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-4">
               {/* 4 Executive KPI Cards */}
               <section
                 aria-label="شاخص‌های کلیدی مالیاتی"
@@ -2062,7 +2078,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
               {upcomingAlerts.length > 0 && (
                 <section
                   aria-label="کارتابل اقدام فوری"
-                  className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-5 sm:p-6 flex flex-col gap-4"
+                  className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 flex flex-col gap-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -2196,7 +2212,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setWorkflowCaseId(taxCase.id)}
-                                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-3.5 py-2 min-h-[36px] text-xs font-semibold transition-colors whitespace-nowrap"
+                                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-3.5 py-2 min-h-[36px] text-xs font-semibold transition-colors whitespace-nowrap"
                                 >
                                   <FilePenLine
                                     className="w-4 h-4 shrink-0"
@@ -2256,7 +2272,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   <button
                     type="button"
                     onClick={() => handleOpenNewCase()}
-                    className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-5 py-3 text-sm font-bold min-h-[44px] transition-colors"
+                    className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-5 py-3 text-sm font-bold min-h-[44px] transition-colors"
                   >
                     <Plus className="w-4 h-4" />
                     <span>ثبت اولین پرونده مالیاتی</span>
@@ -2412,7 +2428,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   <button
                     type="button"
                     onClick={() => handleOpenNewCase()}
-                    className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-5 py-3 text-sm font-bold min-h-[44px] transition-colors"
+                    className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-5 py-3 text-sm font-bold min-h-[44px] transition-colors"
                   >
                     <Plus className="w-4 h-4" />
                     <span>ثبت اولین پرونده مالیاتی</span>
@@ -2470,7 +2486,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                         <button
                           type="button"
                           onClick={() => handleOpenNewCase()}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap min-h-[38px]"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap min-h-[38px]"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>ثبت جدید</span>
@@ -2597,8 +2613,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
 
           {/* TAB 3: Calendar & SMS Alerts */}
           {activeTab === 'calendar' && (
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-              <div className="xl:col-span-8">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+              <div className="xl:col-span-8 min-w-0">
                 <JalaliDeadlineCalendar
                   cases={cases}
                   leadDays={alertSettings.leadDays}
@@ -2606,9 +2622,9 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 />
               </div>
 
-              <div className="xl:col-span-4 space-y-5">
+              <div className="xl:col-span-4 min-w-0 space-y-4">
             {/* Alert Settings Card */}
-            <div className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-5 space-y-4">
+            <div className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-[15px] font-bold text-[var(--p-text)]">
                   تنظیمات هشدار پیامکی
@@ -2718,7 +2734,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => onSendDeadlineSms(taxCase, daysLeft)}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] px-3 py-1.5 text-xs font-bold transition-colors"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-3 py-1.5 text-xs font-bold transition-colors"
                           >
                             <MessageSquare className="w-3.5 h-3.5" />
                             <span>ارسال پیامک هشدار</span>
@@ -2736,9 +2752,9 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
 
       {/* TAB 3: Analytics & Official Reports */}
       {activeTab === 'reports' && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Report Toolbar */}
-          <div className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h2 className="text-base font-bold text-[var(--p-text)]">
                 گزارش‌ساز و خروجی‌های رسمی
@@ -2753,7 +2769,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 type="button"
                 disabled={filteredCases.length === 0}
                 onClick={() => exportCasesToExcelCsv(business, filteredCases)}
-                className="inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-container)] text-[var(--p-on-primary)] disabled:opacity-50 px-4 py-2.5 text-xs font-bold transition-colors min-h-[40px]"
+                className="inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] disabled:opacity-50 px-4 py-2.5 text-xs font-bold transition-colors min-h-[40px]"
               >
                 <FileSpreadsheet className="w-4 h-4" />
                 <span>خروجی اکسل (CSV)</span>

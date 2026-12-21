@@ -48,22 +48,22 @@ export const DeleteCaseConfirmModal: React.FC<DeleteCaseConfirmModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="تأیید حذف کامل پرونده مالیاتی"
-      className="fixed inset-0 z-[60] focus:outline-none bg-slate-950/60 aizome:bg-[#12192E]/75 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[60] focus:outline-none bg-[var(--p-sidebar-bg)]/70 backdrop-blur-[2px] flex items-center justify-center p-4"
     >
-      <div className="w-full max-w-lg rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-slate-200 dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 shadow-2xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 aizome:border-[#DCDFE0]/15 flex items-center justify-between gap-3">
+      <div className="w-full max-w-lg rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] text-[var(--p-text)] shadow-2xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[var(--p-border)] bg-[var(--p-surface-low)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/50 aizome:bg-rose-950/45 border border-rose-200 dark:border-rose-800 aizome:border-rose-500/45 flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 aizome:text-rose-300" />
+            <div className="w-8 h-8 rounded-xl bg-[var(--p-error-bg)] border border-[var(--p-error)]/35 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-4 h-4 text-[var(--p-error-text)]" />
             </div>
-            <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+            <h3 className="text-sm sm:text-base font-extrabold text-[var(--p-text)]">
               حذف پرونده مالیاتی
             </h3>
           </div>
           <button
             type="button"
             onClick={onCancel}
-            className="p-1.5 rounded-lg text-slate-400 aizome:text-[#DCDFE0]/60 hover:text-slate-700 dark:hover:text-slate-200 aizome:hover:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69]"
+            className="p-1.5 rounded-lg text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:bg-[var(--p-surface-container)] transition-colors"
             aria-label="بستن پنجره تأیید"
           >
             <X className="w-4 h-4" />
@@ -71,12 +71,12 @@ export const DeleteCaseConfirmModal: React.FC<DeleteCaseConfirmModalProps> = ({
         </div>
 
         <div className="p-5 space-y-4 text-xs sm:text-sm">
-          <div className="rounded-xl bg-slate-50 dark:bg-slate-950/70 aizome:bg-[#151E3A] border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 p-3 space-y-1">
-            <p className="font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+          <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] p-3 space-y-1">
+            <p className="font-extrabold text-[var(--p-text)]">
               {formatDocumentTitle(targetLatest)} —{' '}
               {formatTaxTypeLabel(targetLatest.taxType, targetLatest.season)}
             </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 font-mono-num">
+            <p className="text-[11px] text-[var(--p-text-muted)] font-mono-num">
               سال مالی {toPersianDigits(targetLatest.fiscalYear)}
               {targetLatest.documentNumber
                 ? ` · شماره برگه ${toPersianDigits(targetLatest.documentNumber)}`
@@ -90,7 +90,7 @@ export const DeleteCaseConfirmModal: React.FC<DeleteCaseConfirmModalProps> = ({
             </p>
           </div>
 
-          <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 aizome:border-rose-500/45 bg-rose-50/80 dark:bg-rose-950/35 aizome:bg-rose-950/45 p-3.5 text-xs leading-relaxed text-rose-900 dark:text-rose-200 space-y-1.5">
+          <div className="rounded-xl border border-[var(--p-error)]/35 bg-[var(--p-error-bg)] p-3.5 text-xs leading-relaxed text-[var(--p-error-text)] space-y-1.5">
             <p className="font-bold">آیا مطمئن هستید که این پرونده حذف شود؟</p>
             <p>
               با حذف این پرونده،{' '}
@@ -101,7 +101,7 @@ export const DeleteCaseConfirmModal: React.FC<DeleteCaseConfirmModalProps> = ({
               مرتبط با آن برای همیشه پاک می‌شوند و قابل بازگشت نخواهند بود.
             </p>
             {allCasesCountForSameYearTaxType > 0 && (
-              <p className="text-amber-800 dark:text-amber-300 aizome:text-amber-300 font-semibold pt-1">
+              <p className="text-[var(--p-warning-text)] bg-[var(--p-warning-bg)] rounded-lg px-2.5 py-1.5 border border-[var(--p-warning)]/30 font-semibold mt-1">
                 توجه: {toPersianDigits(allCasesCountForSameYearTaxType)} برگ متمم
                 ثبت‌شده برای این سال مالی در سامانه وجود دارد که پس از حذف، پیوند
                 آن‌ها به این برگهٔ اصلی قطع خواهد شد.
@@ -110,11 +110,11 @@ export const DeleteCaseConfirmModal: React.FC<DeleteCaseConfirmModalProps> = ({
           </div>
         </div>
 
-        <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-950/60 aizome:bg-[#151E3A] border-t border-slate-100 dark:border-slate-800 aizome:border-[#DCDFE0]/15 flex items-center justify-end gap-2">
+        <div className="px-5 py-3.5 bg-[var(--p-surface-low)] border-t border-[var(--p-border)] flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-xl border border-slate-300 dark:border-slate-700 aizome:border-[#DCDFE0]/25 bg-white dark:bg-slate-900 aizome:bg-[#16203B] px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#2C3C69]"
+            className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-4 py-2 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] transition-colors"
           >
             انصراف
           </button>

@@ -124,7 +124,7 @@ export const SmsSimulatorOverlay: React.FC<SmsSimulatorDrawerProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="p-2 rounded-lg text-[var(--p-text-muted)] hover:bg-[var(--p-surface-container)] hover:text-[var(--p-text)] min-w-[40px] min-h-[40px] flex items-center justify-center transition-colors"
+                className="w-9 h-9 rounded-xl text-[var(--p-text-muted)] hover:bg-[var(--p-surface-container)] hover:text-[var(--p-text)] flex items-center justify-center transition-colors"
                 aria-label="بستن صندوق پیامک"
               >
                 <X className="w-5 h-5" />
