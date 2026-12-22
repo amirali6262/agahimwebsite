@@ -469,6 +469,11 @@ export interface Article169Breakdown {
   noTransactionListSubmitted?: Article169ViolationAmounts; // عدم ارائه فهرست معاملات در موعد مقرر
 }
 
+export interface VatBreakdown {
+  penalty2636Rials?: number; // جریمه موضوع مواد ۲۶ و ۳۶
+  penalty37Rials?: number; // جرائم موضوع ماده ۳۷
+}
+
 export interface TaxCase {
   id: string;
   businessId: string;
@@ -537,6 +542,8 @@ export interface TaxCase {
   withholdingBreakdown?: WithholdingTaxBreakdown;
   // ریز جرائم ماده ۱۶۹ مکرر ق.م.م
   article169Breakdown?: Article169Breakdown;
+  // ریز جرائم ارزش افزوده (مواد ۲۶، ۳۶ و ۳۷)
+  vatBreakdown?: VatBreakdown;
   createdAt: string;
   updatedAt: string;
 }

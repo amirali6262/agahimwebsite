@@ -264,6 +264,32 @@ function buildArticle169Inputs(
   return out;
 }
 
+type VatFieldKey =
+  | 'taxBase'
+  | 'salesTax'
+  | 'purchaseTax'
+  | 'penalty2636'
+  | 'penalty37';
+
+type VatInputsState = Record<VatFieldKey, string>;
+
+function buildVatInputs(source?: Partial<TaxCase> | null): VatInputsState {
+  const s = source;
+  const numToInput = (v: number | undefined) =>
+    v !== undefined ? String(v) : '';
+  const penalty2636 =
+    s?.vatBreakdown?.penalty2636Rials !== undefined
+      ? numToInput(s.vatBreakdown.penalty2636Rials)
+      : numToInput(s?.taxPenaltiesRials);
+  return {
+    taxBase: numToInput(s?.taxableIncomeRials),
+    salesTax: numToInput(s?.assessedTaxRials),
+    purchaseTax: numToInput(s?.paidTaxRials),
+    penalty2636,
+    penalty37: numToInput(s?.vatBreakdown?.penalty37Rials),
+  };
+}
+
 interface AdvancedStageOption {
   stage: WorkflowStageId;
   label: string;
@@ -588,6 +614,11 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
       buildArticle169Inputs(initialCase ?? draftTemplate),
   );
 
+  // ارزش افزوده: ماخذ فروش، مالیات و عوارض فروش، خرید، جرائم مواد ۲۶، ۳۶ و ۳۷
+  const [vatInputs, setVatInputs] = useState(
+    (): VatInputsState => buildVatInputs(initialCase ?? draftTemplate),
+  );
+
   const [isPenaltyBreakdownOpen, setIsPenaltyBreakdownOpen] =
     useState<boolean>(false);
 
@@ -603,8 +634,9 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   const isSalaryTax = taxType === 'مالیات بر حقوق';
   const isWithholdingTax = taxType === 'مالیات تکلیفی';
   const isArticle169Tax = taxType === 'ماده ۱۶۹ مکرر';
+  const isVatTax = taxType === 'مالیات بر ارزش افزوده';
   const isCompactDetailsTax =
-    isSalaryTax || isWithholdingTax || isArticle169Tax;
+    isSalaryTax || isWithholdingTax || isArticle169Tax || isVatTax;
   const article169Totals = useMemo(() => {
     let amounts = 0;
     let penalties = 0;
@@ -630,6 +662,26 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     }
     return {payments, tax, penalties, total: tax + penalties};
   }, [withholdingInputs]);
+  const vatTotals = useMemo(() => {
+    const taxBase = parseGroupedNumber(vatInputs.taxBase) ?? 0;
+    const salesTax = parseGroupedNumber(vatInputs.salesTax) ?? 0;
+    const purchaseTax = parseGroupedNumber(vatInputs.purchaseTax) ?? 0;
+    const penalty2636 = parseGroupedNumber(vatInputs.penalty2636) ?? 0;
+    const penalty37 = parseGroupedNumber(vatInputs.penalty37) ?? 0;
+    const difference = salesTax - purchaseTax;
+    const totalPenalties = penalty2636 + penalty37;
+    const total = difference + totalPenalties;
+    return {
+      taxBase,
+      salesTax,
+      purchaseTax,
+      difference,
+      penalty2636,
+      penalty37,
+      totalPenalties,
+      total,
+    };
+  }, [vatInputs]);
   const objectionDays =
     activeConfig?.objectionDeadlineDays ?? DEFAULT_OBJECTION_DEADLINE_DAYS;
 
@@ -1185,7 +1237,15 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           }
         } else if (!isSeasonalTax || row.season !== '' || initialCase) {
           const hideMovedFields = activeConfig.periodType !== 'seasonal';
-          if (isArticle169Tax) {
+          if (isVatTax) {
+            parsedFinancialValues.taxableIncomeRials = vatTotals.taxBase;
+            parsedFinancialValues.article105IncentiveRials = 0;
+            parsedFinancialValues.assessedTaxRials = vatTotals.salesTax;
+            parsedFinancialValues.taxPenaltiesRials = vatTotals.totalPenalties;
+            parsedFinancialValues.taxExemptionRials = 0;
+            parsedFinancialValues.paidTaxRials = vatTotals.purchaseTax;
+            parsedFinancialValues.goodComplianceRewardRials = 0;
+          } else if (isArticle169Tax) {
             parsedFinancialValues.taxableIncomeRials = article169Totals.amounts;
             parsedFinancialValues.article105IncentiveRials = 0;
             parsedFinancialValues.assessedTaxRials = 0;
@@ -1768,6 +1828,13 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 },
               }
             : initialCase?.article169Breakdown,
+          vatBreakdown: isVatTax
+            ? {
+                penalty2636Rials:
+                  parseGroupedNumber(vatInputs.penalty2636) ?? 0,
+                penalty37Rials: parseGroupedNumber(vatInputs.penalty37) ?? 0,
+              }
+            : initialCase?.vatBreakdown,
           taxExemptionRials: isSalaryTax
             ? 0
             : isLegacySimpleDoc
@@ -2251,6 +2318,140 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     }
   };
 
+  const setVatField = (field: VatFieldKey, value: string) => {
+    const next: VatInputsState = {...vatInputs, [field]: value};
+    setVatInputs(next);
+    const taxBase = parseGroupedNumber(next.taxBase) ?? 0;
+    const salesTax = parseGroupedNumber(next.salesTax) ?? 0;
+    const purchaseTax = parseGroupedNumber(next.purchaseTax) ?? 0;
+    const penalties =
+      (parseGroupedNumber(next.penalty2636) ?? 0) +
+      (parseGroupedNumber(next.penalty37) ?? 0);
+    const firstRow = rows[0];
+    if (firstRow) {
+      updateRow(firstRow.rowId, (r) => ({
+        ...r,
+        fieldInputs: {
+          ...r.fieldInputs,
+          taxableIncomeRials: String(taxBase),
+          assessedTaxRials: String(salesTax),
+          taxPenaltiesRials: String(penalties),
+          paidTaxRials: String(purchaseTax),
+        },
+      }));
+    }
+  };
+
+  const renderVatFinancialSection = () => {
+    const firstRow = rows[0];
+    const seasonErrKey = firstRow ? rowErrKey(firstRow.rowId, 'season') : '';
+    const readOnlyBoxClass =
+      'w-full min-h-[42px] rounded-xl border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] px-2.5 flex items-center justify-between gap-2';
+    const creditBadge = (
+      <span className="px-1.5 py-0.5 rounded-md bg-[var(--p-warning-bg)] text-[var(--p-warning-text)] text-[10px] font-bold shrink-0">
+        اعتبار
+      </span>
+    );
+    const renderVatInput = (
+      field: VatFieldKey,
+      label: string,
+      required = false,
+    ) => (
+      <div className="min-w-0">
+        <label className="block text-xs font-semibold text-[var(--p-text)] mb-1 leading-snug">
+          {label}{' '}
+          {required && <span className="text-[var(--p-error)]">*</span>}
+        </label>
+        <FormattedNumberInput
+          compact
+          unitLabel=""
+          value={vatInputs[field]}
+          disabled={!isEditing}
+          onChange={(val) => setVatField(field, val)}
+          ariaLabel={label}
+        />
+      </div>
+    );
+    return (
+      <div className="w-full max-w-5xl mx-auto flex flex-col gap-3">
+        {isSeasonalTax && isNewCaseDetailsStep && firstRow && (
+          <div className="max-w-xs">
+            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+              فصل <span className="text-[var(--p-error)]">*</span>
+            </label>
+            <select
+              value={firstRow.season}
+              disabled={!isEditing}
+              onChange={(e) => {
+                const nextSeason = e.target.value as TaxSeason | '';
+                updateRow(firstRow.rowId, (r) => ({...r, season: nextSeason}));
+                clearFieldError(seasonErrKey);
+              }}
+              className={`w-full h-9 rounded-xl border bg-[var(--p-surface-low)] px-2.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 disabled:opacity-60 ${
+                fieldErrors[seasonErrKey]
+                  ? 'border-[var(--p-error)]'
+                  : 'border-[var(--p-border)]'
+              }`}
+            >
+              <option value="">انتخاب فصل...</option>
+              {TAX_SEASONS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            {renderFieldError(seasonErrKey)}
+          </div>
+        )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 items-start">
+          {renderVatInput('taxBase', 'مأخذ مشمول مالیات و عوارض / فروش', true)}
+          {renderVatInput('salesTax', 'جمع مالیات و عوارض فروش', true)}
+          {renderVatInput(
+            'purchaseTax',
+            'جمع مالیات و عوارض پرداختی قابل کسر خرید',
+          )}
+          <div className="min-w-0">
+            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1 leading-snug">
+              مابه التفاوت مالیات و عوارض فروش و خرید
+            </label>
+            <div className={readOnlyBoxClass}>
+              <span className="font-mono-num text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
+                {formatRials(Math.abs(vatTotals.difference))}
+              </span>
+              {vatTotals.difference < 0 ? (
+                creditBadge
+              ) : (
+                <Lock
+                  className="w-3 h-3 text-[var(--p-primary-text)] shrink-0"
+                  aria-hidden="true"
+                />
+              )}
+            </div>
+          </div>
+          {renderVatInput('penalty2636', 'اضافه می‌شود جریمه موضوع ماده ۲۶ و ۳۶')}
+          {renderVatInput('penalty37', 'اضافه می‌شود جرایم موضوع ماده ۳۷')}
+        </div>
+        <div className="min-w-0">
+          <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+            جمع کل بدهی/اعتبار
+          </label>
+          <div className="w-full min-h-[46px] rounded-xl border border-[var(--p-primary)]/35 bg-[var(--p-surface-container)] px-3 flex items-center justify-between gap-2">
+            <span className="font-mono-num text-sm font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
+              {formatRials(Math.abs(vatTotals.total))}
+            </span>
+            {vatTotals.total < 0 ? (
+              creditBadge
+            ) : (
+              <span className="px-1.5 py-0.5 rounded-md bg-[var(--p-surface-low)] text-[var(--p-text-muted)] text-[10px] font-bold shrink-0">
+                بدهی
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const setArticle169Field = (
     category: Article169CategoryKey,
     field: Article169FieldKey,
@@ -2718,6 +2919,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           </div>
         </div>
       );
+    }
+
+    if (isVatTax) {
+      return renderVatFinancialSection();
     }
 
     if (isArticle169Tax) {
@@ -3775,7 +3980,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                   renderUniquenessFeedback(rows[0])}
 
                 {/* ==================== CARD 1: مشخصات پایه و تاریخ‌های ابلاغ (edit/view; new-case seasonal keeps فصل‌بندی) ==================== */}
-                {(!isNewCaseDetailsStep || isSeasonalTax) && (
+                {(!isNewCaseDetailsStep || (isSeasonalTax && !isVatTax)) && (
                 <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--p-border)]/70">
                     <div className="flex items-center gap-2 min-w-0">
@@ -4268,6 +4473,8 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     <span className="text-[11px] font-medium text-[var(--p-text-muted)]">
                       {isSalaryTax
                         ? 'مالیات متعلق − مالیات پرداخت شده + جریمه‌های مواد ۱۹۷ و ۱۹۹'
+                        : isVatTax
+                          ? 'جمع کل = (مالیات و عوارض فروش − پرداختی قابل کسر خرید) + جریمه‌های مواد ۲۶، ۳۶ و ۳۷'
                         : isWithholdingTax
                           ? 'مالیات کل = مالیات‌های تکلیفی + جمع جرائم متعلقه'
                           : isArticle169Tax
@@ -4281,6 +4488,8 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     <p className="text-xs text-[var(--p-text-muted)] py-2">
                       پس از انتخاب نوع مالیات و سال مالی، محاسبهٔ زنده بدهی و ذخیره پرونده فعال می‌شود.
                     </p>
+                  ) : isVatTax && !isLegacySimpleDoc ? (
+                    renderVatFinancialSection()
                   ) : isSeasonalTax && !isLegacySimpleDoc ? (
                     renderSeasonalTableSection()
                   ) : (
