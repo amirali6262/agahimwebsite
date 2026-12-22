@@ -404,6 +404,26 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
       : '',
   );
 
+  // مالیات بر حقوق: جریمه موضوع ماده ۱۹۷ و ماده ۱۹۹
+  const legacySalaryPenaltyRials =
+    initialCase?.taxType === 'مالیات بر حقوق' &&
+    initialCase.article197PenaltyRials === undefined &&
+    initialCase.article199PenaltyRials === undefined
+      ? (initialCase.taxPenaltiesRials ?? 0)
+      : 0;
+  const [pen197Input, setPen197Input] = useState<string>(
+    initialCase?.article197PenaltyRials !== undefined
+      ? String(initialCase.article197PenaltyRials)
+      : legacySalaryPenaltyRials > 0
+        ? String(legacySalaryPenaltyRials)
+        : '',
+  );
+  const [pen199Input, setPen199Input] = useState<string>(
+    initialCase?.article199PenaltyRials !== undefined
+      ? String(initialCase.article199PenaltyRials)
+      : '',
+  );
+
   const [isPenaltyBreakdownOpen, setIsPenaltyBreakdownOpen] =
     useState<boolean>(false);
 
@@ -416,6 +436,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   // Active config per selected tax type
   const activeConfig = useMemo(() => getTaxTypeFormConfig(taxType), [taxType]);
   const isSeasonalTax = activeConfig?.periodType === 'seasonal';
+  const isSalaryTax = taxType === 'مالیات بر حقوق';
   const objectionDays =
     activeConfig?.objectionDeadlineDays ?? DEFAULT_OBJECTION_DEADLINE_DAYS;
 
@@ -974,12 +995,24 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           for (const f of activeConfig.fields) {
             const raw = row.fieldInputs[f.key];
             const parsed = parseGroupedNumber(raw);
-            if (hideMovedFields && QUICK_FORM_FIELD_KEYS.has(f.key)) {
+            if (
+              isSalaryTax &&
+              (f.key === 'article105IncentiveRials' ||
+                f.key === 'taxExemptionRials' ||
+                f.key === 'goodComplianceRewardRials')
+            ) {
+              // این موارد در فرم مالیات بر حقوق وجود ندارند.
+              parsedFinancialValues[f.key] = 0;
+            } else if (hideMovedFields && QUICK_FORM_FIELD_KEYS.has(f.key)) {
               // Inputs live in the optional penalties/debt panel; never block submit.
               parsedFinancialValues[f.key] = parsed ?? f.defaultValue;
             } else if (f.required && parsed === undefined) {
+              const requiredLabel =
+                isSalaryTax && f.key === 'taxableIncomeRials'
+                  ? 'ماخذ محاسبه مالیات'
+                  : f.label;
               errors[rowErrKey(row.rowId, f.key)] =
-                `وارد کردن «${f.label}» الزامی است (در صورت نداشتن، عدد ۰ وارد کنید).`;
+                `وارد کردن «${requiredLabel}» الزامی است (در صورت نداشتن، عدد ۰ وارد کنید).`;
             } else {
               parsedFinancialValues[f.key] = parsed ?? f.defaultValue;
             }
@@ -1386,24 +1419,36 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           taxableIncomeRials: isLegacySimpleDoc
             ? initialCase?.taxableIncomeRials
             : parsedFinancialValues.taxableIncomeRials,
-          article105IncentiveRials: isLegacySimpleDoc
-            ? initialCase?.article105IncentiveRials
-            : parsedFinancialValues.article105IncentiveRials,
+          article105IncentiveRials: isSalaryTax
+            ? 0
+            : isLegacySimpleDoc
+              ? initialCase?.article105IncentiveRials
+              : parsedFinancialValues.article105IncentiveRials,
           assessedTaxRials: isLegacySimpleDoc
             ? initialCase?.assessedTaxRials
             : parsedFinancialValues.assessedTaxRials,
           taxPenaltiesRials: isLegacySimpleDoc
             ? parseGroupedNumber(row.fieldInputs.taxPenaltiesRials)
             : parsedFinancialValues.taxPenaltiesRials,
-          taxExemptionRials: isLegacySimpleDoc
-            ? initialCase?.taxExemptionRials
-            : parsedFinancialValues.taxExemptionRials,
+          article197PenaltyRials: isSalaryTax
+            ? parseGroupedNumber(pen197Input)
+            : initialCase?.article197PenaltyRials,
+          article199PenaltyRials: isSalaryTax
+            ? parseGroupedNumber(pen199Input)
+            : initialCase?.article199PenaltyRials,
+          taxExemptionRials: isSalaryTax
+            ? 0
+            : isLegacySimpleDoc
+              ? initialCase?.taxExemptionRials
+              : parsedFinancialValues.taxExemptionRials,
           paidTaxRials: isLegacySimpleDoc
             ? initialCase?.paidTaxRials
             : parsedFinancialValues.paidTaxRials,
-          goodComplianceRewardRials: isLegacySimpleDoc
-            ? initialCase?.goodComplianceRewardRials
-            : parsedFinancialValues.goodComplianceRewardRials,
+          goodComplianceRewardRials: isSalaryTax
+            ? 0
+            : isLegacySimpleDoc
+              ? initialCase?.goodComplianceRewardRials
+              : parsedFinancialValues.goodComplianceRewardRials,
           taxDebtRials: finalDebt,
           workflowStatus: resolvedWorkflowStatus,
           workflowStage: resolvedWorkflowStage,
@@ -1842,6 +1887,163 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     </div>
   );
 
+  const renderSalaryFinancialSection = (row: CaseRowDraft) => {
+    const baseKey = rowErrKey(row.rowId, 'taxableIncomeRials');
+    const taxKey = rowErrKey(row.rowId, 'assessedTaxRials');
+    const paidKey = rowErrKey(row.rowId, 'paidTaxRials');
+    const assessedTax = parseGroupedNumber(row.fieldInputs.assessedTaxRials) ?? 0;
+    const paidTax = parseGroupedNumber(row.fieldInputs.paidTaxRials) ?? 0;
+    const remainingPrincipal = Math.max(0, assessedTax - paidTax);
+    const pen197 = parseGroupedNumber(pen197Input) ?? 0;
+    const pen199 = parseGroupedNumber(pen199Input) ?? 0;
+    const totalDebt = remainingPrincipal + pen197 + pen199;
+    const syncSalaryPenalties = (next197: string, next199: string) => {
+      const total =
+        (parseGroupedNumber(next197) ?? 0) + (parseGroupedNumber(next199) ?? 0);
+      updateRow(row.rowId, (r) => ({
+        ...r,
+        fieldInputs: {...r.fieldInputs, taxPenaltiesRials: String(total)},
+      }));
+    };
+    const readOnlyBoxClass =
+      'w-full min-h-[42px] rounded-xl border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] px-2.5 flex items-center justify-between gap-2';
+
+    return (
+      <div className="w-full max-w-3xl mx-auto flex flex-col gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+          <div className="min-w-0">
+            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+              ماخذ محاسبه مالیات{' '}
+              <span className="text-[var(--p-error)]">*</span>
+            </label>
+            <FormattedNumberInput
+              compact
+              unitLabel=""
+              value={row.fieldInputs.taxableIncomeRials}
+              disabled={!isEditing}
+              onChange={(val) => {
+                updateRow(row.rowId, (r) => ({
+                  ...r,
+                  fieldInputs: {...r.fieldInputs, taxableIncomeRials: val},
+                }));
+                clearFieldError(baseKey);
+              }}
+              ariaLabel="ماخذ محاسبه مالیات"
+              className={fieldErrors[baseKey] ? 'border-[var(--p-error)]' : ''}
+            />
+            {renderFieldError(baseKey)}
+          </div>
+          <div className="min-w-0">
+            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+              مالیات متعلق <span className="text-[var(--p-error)]">*</span>
+            </label>
+            <FormattedNumberInput
+              compact
+              unitLabel=""
+              value={row.fieldInputs.assessedTaxRials}
+              disabled={!isEditing}
+              onChange={(val) => {
+                updateRow(row.rowId, (r) => ({
+                  ...r,
+                  fieldInputs: {...r.fieldInputs, assessedTaxRials: val},
+                }));
+                clearFieldError(taxKey);
+              }}
+              ariaLabel="مالیات متعلق"
+              className={fieldErrors[taxKey] ? 'border-[var(--p-error)]' : ''}
+            />
+            {renderFieldError(taxKey)}
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-[var(--p-border)]/60">
+          <p className="text-xs font-bold text-[var(--p-text-muted)] mb-2">
+            کسر می‌شود:
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+                مالیات پرداخت شده
+              </label>
+              <FormattedNumberInput
+                compact
+                unitLabel=""
+                value={row.fieldInputs.paidTaxRials}
+                disabled={!isEditing}
+                onChange={(val) => {
+                  updateRow(row.rowId, (r) => ({
+                    ...r,
+                    fieldInputs: {...r.fieldInputs, paidTaxRials: val},
+                  }));
+                  clearFieldError(paidKey);
+                }}
+                ariaLabel="مالیات پرداخت شده"
+              />
+            </div>
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+                مانده اصل مالیات
+              </label>
+              <div className={readOnlyBoxClass}>
+                <span className="font-mono-num text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
+                  {formatRials(remainingPrincipal)}
+                </span>
+                <Lock
+                  className="w-3 h-3 text-[var(--p-primary-text)] shrink-0"
+                  aria-hidden="true"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-[var(--p-border)]/60 grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+          <div className="min-w-0">
+            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+              جریمه موضوع ماده ۱۹۷
+            </label>
+            <FormattedNumberInput
+              compact
+              unitLabel=""
+              value={pen197Input}
+              disabled={!isEditing}
+              onChange={(val) => {
+                setPen197Input(val);
+                syncSalaryPenalties(val, pen199Input);
+              }}
+              ariaLabel="جریمه موضوع ماده ۱۹۷"
+            />
+          </div>
+          <div className="min-w-0">
+            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+              جریمه موضوع ماده ۱۹۹
+            </label>
+            <FormattedNumberInput
+              compact
+              unitLabel=""
+              value={pen199Input}
+              disabled={!isEditing}
+              onChange={(val) => {
+                setPen199Input(val);
+                syncSalaryPenalties(pen197Input, val);
+              }}
+              ariaLabel="جریمه موضوع ماده ۱۹۹"
+            />
+          </div>
+        </div>
+
+        <div className="rounded-xl bg-[var(--p-surface-container)] border border-[var(--p-primary)]/30 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-[var(--p-text)]">
+            مجموع بدهی
+          </span>
+          <span className="font-mono-num text-lg font-extrabold text-[var(--p-primary-text)] tabular-nums">
+            {formatRials(totalDebt)}
+          </span>
+        </div>
+      </div>
+    );
+  };
+
   const renderSingleRowFinancialSection = (row: CaseRowDraft) => {
     const primaryOrder: readonly {
       key: FinancialFieldKey;
@@ -1914,6 +2116,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           </div>
         </div>
       );
+    }
+
+    if (isSalaryTax) {
+      return renderSalaryFinancialSection(row);
     }
 
     return (
@@ -2822,7 +3028,13 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
               )}
 
               {/* ==================== RIGHT COLUMN (8 cols): Identity, Deadlines & Financial Inputs ==================== */}
-              <div className="lg:col-span-8 min-w-0 flex flex-col gap-3">
+              <div
+                className={`${
+                  isNewCaseDetailsStep && isSalaryTax
+                    ? 'lg:col-span-12'
+                    : 'lg:col-span-8'
+                } min-w-0 flex flex-col gap-3`}
+              >
                 {/* Inline Form Validation Banner */}
                 {Object.keys(fieldErrors).length > 0 && (
                   <div className="rounded-xl bg-[var(--p-error-bg)] border border-[var(--p-error)]/25 px-3.5 py-2 flex items-center gap-2 text-xs font-semibold text-[var(--p-error-text)]">
@@ -3444,8 +3656,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                       </h2>
                     </div>
                     <span className="text-[11px] font-medium text-[var(--p-text-muted)]">
-                      {activeConfig?.formulaDescription ??
-                        'مالیات متعلق + جرائم − (مشوق ۱۰۵ + بخشودگی + پرداختی + جوائز)'}
+                      {isSalaryTax
+                        ? 'مالیات متعلق − مالیات پرداخت شده + جریمه‌های مواد ۱۹۷ و ۱۹۹'
+                        : (activeConfig?.formulaDescription ??
+                          'مالیات متعلق + جرائم − (مشوق ۱۰۵ + بخشودگی + پرداختی + جوائز)')}
                     </span>
                   </div>
 
@@ -3461,7 +3675,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 </section>
 
                 {/* ==================== Optional Advanced Start (Collapsible) ==================== */}
-                {isSection2Visible && !initialCase && !isLegacySimpleDoc && (
+                {isSection2Visible &&
+                  !initialCase &&
+                  !isLegacySimpleDoc &&
+                  !isSalaryTax && (
                   <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-4 py-2.5 space-y-3">
                     <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--p-text)] cursor-pointer select-none">
                       <input
@@ -3719,7 +3936,8 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 )}
               </div>
 
-              {/* ==================== LEFT COLUMN (4 cols): Live Summary + Attachment & Notes ==================== */}
+              {/* ==================== LEFT COLUMN (4 cols): Attachment & Notes ==================== */}
+              {!(isNewCaseDetailsStep && isSalaryTax) && (
               <aside
                 aria-label="پیوست و یادداشت"
                 className="lg:col-span-4 min-w-0 flex flex-col gap-3"
@@ -3854,6 +4072,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                   )}
                 </section>
               </aside>
+              )}
             </div>
           );
         })()}

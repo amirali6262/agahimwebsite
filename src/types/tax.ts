@@ -502,6 +502,9 @@ export interface TaxCase {
   article192DirectTaxRials?: number;
   // تفکیک جرائم مالیات بر عملکرد در برگ تشخیص (مواد ۱۹۰، ۱۹۲، ۱۹۳، ۲۷۲)
   penaltyBreakdown?: PerformancePenaltyBreakdown;
+  // جرائم مالیات بر حقوق (مواد ۱۹۷ و ۱۹۹ ق.م.م)
+  article197PenaltyRials?: number;
+  article199PenaltyRials?: number;
   createdAt: string;
   updatedAt: string;
 }
