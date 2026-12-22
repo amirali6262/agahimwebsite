@@ -988,15 +988,24 @@ function buildStageSpec(
       const opts: StageQuestionOption[] = [];
       if (derived.hasOfficialExpertRecorded) {
         opts.push({
-          id: 'divan_final_verdict',
-          title: 'ثبت رأی نهایی دیوان عدالت اداری',
+          id: 'divan_final_verdict_confirm',
+          title: 'تأیید عین',
           subtitle: derived.hasActiveArt251
             ? 'ثبت ارقام نهایی دیوان و رفع توقف اعتراض ماده ۲۵۱ مکرر'
             : 'ثبت ارقام نهایی و مختومه کردن پرونده',
           eventType: 'divan_final_verdict',
+          verdictOutcome: 'confirm_as_is',
           previewText: derived.hasActiveArt251
             ? 'با ثبت، ارقام نهایی دیوان ثبت شده و پرونده برای ادامهٔ رسیدگی به «ماده ۲۵۱ مکرر» منتقل می‌شود.'
             : 'با ثبت، پرونده با ارقام نهایی به‌روزرسانی و مختومه می‌شود (امکان اعتراض ماده ۲۵۱ مکرر محفوظ است).',
+        });
+        opts.push({
+          id: 'divan_final_verdict_adjust',
+          title: 'تعدیل',
+          subtitle: 'ثبت ارقام تعدیل‌شده و صدور برگ قطعی اصلاحی',
+          eventType: 'divan_final_verdict',
+          verdictOutcome: 'adjust',
+          previewText: 'با ثبت، پرونده در انتظار صدور برگ قطعی اصلاحی قرار می‌گیرد.',
         });
       } else {
         opts.push({

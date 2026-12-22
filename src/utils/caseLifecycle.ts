@@ -689,13 +689,23 @@ export function deriveTaxCaseState(
         isCurrentBoardSessionHearing = false;
         informationalDeadline = undefined;
         if (evt.verdictOutcome === 'adjust') {
-          // رأی بر تعدیل ارقام: پرونده در انتظار صدور برگ تشخیص یا مطالبه اصلاحی می‌ماند
-          stageId = 'awaiting_amended_assessment';
-          nextDeadline = {
-            date: null,
-            kind: 'none',
-            label: 'در انتظار صدور برگ تشخیص یا مطالبه اصلاحی',
-          };
+          if (lvl === 'parallel') {
+            // هیئت همعرض: تعدیل → برگ قطعی اصلاحی
+            stageId = 'awaiting_final_sheet';
+            nextDeadline = {
+              date: null,
+              kind: 'none',
+              label: 'منتظر صدور برگ قطعی اصلاحی',
+            };
+          } else {
+            // هیئت بدوی/تجدیدنظر: تعدیل → برگ تشخیص اصلاحی
+            stageId = 'awaiting_amended_assessment';
+            nextDeadline = {
+              date: null,
+              kind: 'none',
+              label: 'در انتظار صدور برگ تشخیص یا مطالبه اصلاحی',
+            };
+          }
         } else if (lvl === 'primary') {
           stageId = 'board_primary_verdict_issued';
           const verdictNotif = evt.notificationDate || evt.eventDate;
@@ -1037,7 +1047,14 @@ export function deriveTaxCaseState(
 
       case 'divan_final_verdict': {
         hasActiveDivan = false;
-        if (hasActiveArt251) {
+        if (evt.verdictOutcome === 'adjust') {
+          // verdict تعدیل: برگ قطعی اصلاحی
+          stageId = 'awaiting_final_sheet';
+        } else if (evt.verdictOutcome === 'confirm_as_is') {
+          // verdict تأیید عین: بسته شود
+          stageId = 'closed';
+          closingReason = 'رأی نهایی صادر شد';
+        } else if (hasActiveArt251) {
           stageId = 'art251_pending';
           isArt251SuspendedForDivan = false;
           closingReason = undefined;
@@ -1050,11 +1067,6 @@ export function deriveTaxCaseState(
         } else {
           stageId = 'closed';
           closingReason = 'رأی نهایی صادر شد';
-          nextDeadline = {
-            date: null,
-            kind: 'none',
-            label: 'پرونده مختومه شده است',
-          };
         }
         break;
       }
@@ -1081,15 +1093,22 @@ export function deriveTaxCaseState(
 
       case 'art251_verdict': {
         if (evt.verdictOutcome === 'adjust') {
-          // تعدیل مالیات: پرونده در انتظار صدور برگ تشخیص یا مطالبه اصلاحی می‌ماند
-          stageId = 'awaiting_amended_assessment';
+          if (evt.boardLevel === 'parallel') {
+            // هیئت همعرض: تعدیل → برگ قطعی اصلاحی
+            stageId = 'awaiting_final_sheet';
+          } else {
+            // هیئت بدوی/تجدیدنظر: تعدیل → برگ تشخیص اصلاحی
+            stageId = 'awaiting_amended_assessment';
+          }
           hasArt251Visited = true;
           hasActiveArt251 = false;
           isArt251SuspendedForDivan = false;
           nextDeadline = {
             date: null,
             kind: 'none',
-            label: 'در انتظار صدور برگ تشخیص یا مطالبه اصلاحی',
+            label: evt.boardLevel === 'parallel'
+              ? 'منتظر صدور برگ قطعی اصلاحی'
+              : 'در انتظار صدور برگ تشخیص یا مطالبه اصلاحی',
           };
         } else {
           // تأیید عین: پرونده مختومه می‌شود
