@@ -111,6 +111,8 @@ interface CaseRowDraft {
   notes: string;
   selectedFile: File | null;
   existingAttachment?: AttachmentMeta;
+  /** ریز مبالغ ارزش افزوده برای همین سطر (فصل) */
+  vatInputs: VatInputsState;
 }
 
 type WithholdingCategoryKey =
@@ -287,6 +289,27 @@ function buildVatInputs(source?: Partial<TaxCase> | null): VatInputsState {
     purchaseTax: numToInput(s?.paidTaxRials),
     penalty2636,
     penalty37: numToInput(s?.vatBreakdown?.penalty37Rials),
+  };
+}
+
+function computeVatTotals(inputs: VatInputsState) {
+  const taxBase = parseGroupedNumber(inputs.taxBase) ?? 0;
+  const salesTax = parseGroupedNumber(inputs.salesTax) ?? 0;
+  const purchaseTax = parseGroupedNumber(inputs.purchaseTax) ?? 0;
+  const penalty2636 = parseGroupedNumber(inputs.penalty2636) ?? 0;
+  const penalty37 = parseGroupedNumber(inputs.penalty37) ?? 0;
+  const difference = salesTax - purchaseTax;
+  const totalPenalties = penalty2636 + penalty37;
+  const total = difference + totalPenalties;
+  return {
+    taxBase,
+    salesTax,
+    purchaseTax,
+    difference,
+    penalty2636,
+    penalty37,
+    totalPenalties,
+    total,
   };
 }
 
@@ -473,6 +496,7 @@ function createRowDraft(source?: Partial<TaxCase> | null): CaseRowDraft {
     notes: source?.notes ?? '',
     selectedFile: null,
     existingAttachment: source?.attachment,
+    vatInputs: buildVatInputs(source),
   };
 }
 
@@ -530,6 +554,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   const [formStep, setFormStep] = useState<'basic' | 'details'>(
     initialCase ? 'details' : 'basic',
   );
+  const [activeSeasonTab, setActiveSeasonTab] = useState<TaxSeason>('بهار');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Section 1 - Row 1: Shared Specifications (سال مالی، نوع مالیات، نوع برگه، نوع ابلاغ)
@@ -614,10 +639,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
       buildArticle169Inputs(initialCase ?? draftTemplate),
   );
 
-  // ارزش افزوده: ماخذ فروش، مالیات و عوارض فروش، خرید، جرائم مواد ۲۶، ۳۶ و ۳۷
-  const [vatInputs, setVatInputs] = useState(
-    (): VatInputsState => buildVatInputs(initialCase ?? draftTemplate),
-  );
+  // ارزش افزوده: ریز مبالغ هر فصل در row.vatInputs همان سطر نگهداری می‌شود.
 
   const [isPenaltyBreakdownOpen, setIsPenaltyBreakdownOpen] =
     useState<boolean>(false);
@@ -635,8 +657,14 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   const isWithholdingTax = taxType === 'مالیات تکلیفی';
   const isArticle169Tax = taxType === 'ماده ۱۶۹ مکرر';
   const isVatTax = taxType === 'مالیات بر ارزش افزوده';
+  const isTerminalTax = taxType === 'قانون پایانه‌های فروشگاهی';
+  const isFourSeasonTax = isVatTax || isTerminalTax;
   const isCompactDetailsTax =
-    isSalaryTax || isWithholdingTax || isArticle169Tax || isVatTax;
+    isSalaryTax ||
+    isWithholdingTax ||
+    isArticle169Tax ||
+    isVatTax ||
+    isTerminalTax;
   const article169Totals = useMemo(() => {
     let amounts = 0;
     let penalties = 0;
@@ -662,26 +690,6 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     }
     return {payments, tax, penalties, total: tax + penalties};
   }, [withholdingInputs]);
-  const vatTotals = useMemo(() => {
-    const taxBase = parseGroupedNumber(vatInputs.taxBase) ?? 0;
-    const salesTax = parseGroupedNumber(vatInputs.salesTax) ?? 0;
-    const purchaseTax = parseGroupedNumber(vatInputs.purchaseTax) ?? 0;
-    const penalty2636 = parseGroupedNumber(vatInputs.penalty2636) ?? 0;
-    const penalty37 = parseGroupedNumber(vatInputs.penalty37) ?? 0;
-    const difference = salesTax - purchaseTax;
-    const totalPenalties = penalty2636 + penalty37;
-    const total = difference + totalPenalties;
-    return {
-      taxBase,
-      salesTax,
-      purchaseTax,
-      difference,
-      penalty2636,
-      penalty37,
-      totalPenalties,
-      total,
-    };
-  }, [vatInputs]);
   const objectionDays =
     activeConfig?.objectionDeadlineDays ?? DEFAULT_OBJECTION_DEADLINE_DAYS;
 
@@ -930,8 +938,30 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     const nextConfig = getTaxTypeFormConfig(nextType);
     if (nextConfig) {
       setRows((prev) => {
-        let baseRows =
-          nextConfig.periodType === 'annual' ? [prev[0]] : [...prev];
+        let baseRows: CaseRowDraft[];
+        if (
+          !initialCase &&
+          (nextType === 'مالیات بر ارزش افزوده' ||
+            nextType === 'قانون پایانه‌های فروشگاهی')
+        ) {
+          const existingBySeason = new Map<TaxSeason, CaseRowDraft>();
+          for (const r of prev) {
+            if (r.season && !existingBySeason.has(r.season)) {
+              existingBySeason.set(r.season, r);
+            }
+          }
+          const seedRow =
+            prev.length === 1 && !prev[0].season ? prev[0] : null;
+          baseRows = TAX_SEASONS.map((season) => {
+            const existing = existingBySeason.get(season);
+            if (existing) return existing;
+            const seed = seedRow ?? createRowDraft();
+            return {...seed, rowId: createRowId(), season};
+          });
+        } else {
+          baseRows =
+            nextConfig.periodType === 'annual' ? [prev[0]] : [...prev];
+        }
         baseRows = baseRows.map((r) => {
           const nextFieldInputs = {...r.fieldInputs};
           if (activeConfig) {
@@ -1086,6 +1116,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     if (!taxType || !activeConfig) {
       errors.taxType = 'انتخاب نوع مالیات الزامی است.';
     }
+    if (isFourSeasonTax) {
+      // شماره برگه، تاریخ‌ها و نوع ابلاغ برای ارزش افزوده و پایانه فروشگاهی در مرحله ۲ وارد می‌شوند.
+      return errors;
+    }
     if (!notificationType) {
       errors.notificationType =
         'انتخاب نوع ابلاغ (واقعی یا قانونی) الزامی است.';
@@ -1238,12 +1272,13 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         } else if (!isSeasonalTax || row.season !== '' || initialCase) {
           const hideMovedFields = activeConfig.periodType !== 'seasonal';
           if (isVatTax) {
-            parsedFinancialValues.taxableIncomeRials = vatTotals.taxBase;
+            const rowVat = computeVatTotals(row.vatInputs);
+            parsedFinancialValues.taxableIncomeRials = rowVat.taxBase;
             parsedFinancialValues.article105IncentiveRials = 0;
-            parsedFinancialValues.assessedTaxRials = vatTotals.salesTax;
-            parsedFinancialValues.taxPenaltiesRials = vatTotals.totalPenalties;
+            parsedFinancialValues.assessedTaxRials = rowVat.salesTax;
+            parsedFinancialValues.taxPenaltiesRials = rowVat.totalPenalties;
             parsedFinancialValues.taxExemptionRials = 0;
-            parsedFinancialValues.paidTaxRials = vatTotals.purchaseTax;
+            parsedFinancialValues.paidTaxRials = rowVat.purchaseTax;
             parsedFinancialValues.goodComplianceRewardRials = 0;
           } else if (isArticle169Tax) {
             parsedFinancialValues.taxableIncomeRials = article169Totals.amounts;
@@ -1327,6 +1362,13 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
+      const firstErrRowId = Object.keys(errors)
+        .find((k) => k.includes(':'))
+        ?.split(':')[0];
+      const errRow = firstErrRowId
+        ? rows.find((r) => r.rowId === firstErrRowId)
+        : undefined;
+      if (errRow?.season) setActiveSeasonTab(errRow.season);
       requestAnimationFrame(() => {
         const firstErr = formRef.current?.querySelector(
           '[data-field-error="true"]',
@@ -1831,8 +1873,9 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           vatBreakdown: isVatTax
             ? {
                 penalty2636Rials:
-                  parseGroupedNumber(vatInputs.penalty2636) ?? 0,
-                penalty37Rials: parseGroupedNumber(vatInputs.penalty37) ?? 0,
+                  parseGroupedNumber(row.vatInputs.penalty2636) ?? 0,
+                penalty37Rials:
+                  parseGroupedNumber(row.vatInputs.penalty37) ?? 0,
               }
             : initialCase?.vatBreakdown,
           taxExemptionRials: isSalaryTax
@@ -2318,19 +2361,21 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     }
   };
 
-  const setVatField = (field: VatFieldKey, value: string) => {
-    const next: VatInputsState = {...vatInputs, [field]: value};
-    setVatInputs(next);
-    const taxBase = parseGroupedNumber(next.taxBase) ?? 0;
-    const salesTax = parseGroupedNumber(next.salesTax) ?? 0;
-    const purchaseTax = parseGroupedNumber(next.purchaseTax) ?? 0;
-    const penalties =
-      (parseGroupedNumber(next.penalty2636) ?? 0) +
-      (parseGroupedNumber(next.penalty37) ?? 0);
-    const firstRow = rows[0];
-    if (firstRow) {
-      updateRow(firstRow.rowId, (r) => ({
+  const setVatField = (rowId: string, field: VatFieldKey, value: string) => {
+    updateRow(rowId, (r) => {
+      const next: VatInputsState = {
+        ...(r.vatInputs ?? buildVatInputs(null)),
+        [field]: value,
+      };
+      const taxBase = parseGroupedNumber(next.taxBase) ?? 0;
+      const salesTax = parseGroupedNumber(next.salesTax) ?? 0;
+      const purchaseTax = parseGroupedNumber(next.purchaseTax) ?? 0;
+      const penalties =
+        (parseGroupedNumber(next.penalty2636) ?? 0) +
+        (parseGroupedNumber(next.penalty37) ?? 0);
+      return {
         ...r,
+        vatInputs: next,
         fieldInputs: {
           ...r.fieldInputs,
           taxableIncomeRials: String(taxBase),
@@ -2338,13 +2383,13 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           taxPenaltiesRials: String(penalties),
           paidTaxRials: String(purchaseTax),
         },
-      }));
-    }
+      };
+    });
   };
 
-  const renderVatFinancialSection = () => {
-    const firstRow = rows[0];
-    const seasonErrKey = firstRow ? rowErrKey(firstRow.rowId, 'season') : '';
+  const renderVatFinancialSection = (row: CaseRowDraft) => {
+    const rowVatInputs = row.vatInputs ?? buildVatInputs(null);
+    const rowVatTotals = computeVatTotals(rowVatInputs);
     const readOnlyBoxClass =
       'w-full min-h-[42px] rounded-xl border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] px-2.5 flex items-center justify-between gap-2';
     const creditBadge = (
@@ -2365,44 +2410,15 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         <FormattedNumberInput
           compact
           unitLabel=""
-          value={vatInputs[field]}
+          value={rowVatInputs[field]}
           disabled={!isEditing}
-          onChange={(val) => setVatField(field, val)}
+          onChange={(val) => setVatField(row.rowId, field, val)}
           ariaLabel={label}
         />
       </div>
     );
     return (
       <div className="w-full max-w-5xl mx-auto flex flex-col gap-3">
-        {isSeasonalTax && isNewCaseDetailsStep && firstRow && (
-          <div className="max-w-xs">
-            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-              فصل <span className="text-[var(--p-error)]">*</span>
-            </label>
-            <select
-              value={firstRow.season}
-              disabled={!isEditing}
-              onChange={(e) => {
-                const nextSeason = e.target.value as TaxSeason | '';
-                updateRow(firstRow.rowId, (r) => ({...r, season: nextSeason}));
-                clearFieldError(seasonErrKey);
-              }}
-              className={`w-full h-9 rounded-xl border bg-[var(--p-surface-low)] px-2.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 disabled:opacity-60 ${
-                fieldErrors[seasonErrKey]
-                  ? 'border-[var(--p-error)]'
-                  : 'border-[var(--p-border)]'
-              }`}
-            >
-              <option value="">انتخاب فصل...</option>
-              {TAX_SEASONS.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-            {renderFieldError(seasonErrKey)}
-          </div>
-        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 items-start">
           {renderVatInput('taxBase', 'مأخذ مشمول مالیات و عوارض / فروش', true)}
           {renderVatInput('salesTax', 'جمع مالیات و عوارض فروش', true)}
@@ -2416,9 +2432,9 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
             </label>
             <div className={readOnlyBoxClass}>
               <span className="font-mono-num text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
-                {formatRials(Math.abs(vatTotals.difference))}
+                {formatRials(Math.abs(rowVatTotals.difference))}
               </span>
-              {vatTotals.difference < 0 ? (
+              {rowVatTotals.difference < 0 ? (
                 creditBadge
               ) : (
                 <Lock
@@ -2437,9 +2453,9 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           </label>
           <div className="w-full min-h-[46px] rounded-xl border border-[var(--p-primary)]/35 bg-[var(--p-surface-container)] px-3 flex items-center justify-between gap-2">
             <span className="font-mono-num text-sm font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
-              {formatRials(Math.abs(vatTotals.total))}
+              {formatRials(Math.abs(rowVatTotals.total))}
             </span>
-            {vatTotals.total < 0 ? (
+            {rowVatTotals.total < 0 ? (
               creditBadge
             ) : (
               <span className="px-1.5 py-0.5 rounded-md bg-[var(--p-surface-low)] text-[var(--p-text-muted)] text-[10px] font-bold shrink-0">
@@ -2497,16 +2513,16 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 <th className="py-2 px-2 min-w-[220px]">
                   مصادیق عدم رعایت ضوابط
                 </th>
-                <th className="py-2 px-2 whitespace-nowrap min-w-[110px]">
+                <th className="py-2 px-2 whitespace-nowrap w-[1%]">
                   تعداد صورتحساب
                 </th>
-                <th className="py-2 px-2 min-w-[170px]">
+                <th className="py-2 px-2 min-w-[180px]">
                   مبلغ مورد معامله / صورتحساب مشمول جریمه
                 </th>
-                <th className="py-2 px-2 whitespace-nowrap min-w-[76px]">
+                <th className="py-2 px-2 whitespace-nowrap w-[1%]">
                   درصد جریمه
                 </th>
-                <th className="py-2 px-2 whitespace-nowrap min-w-[140px]">
+                <th className="py-2 px-2 whitespace-nowrap w-[24%] min-w-[180px]">
                   مبلغ جریمه
                 </th>
               </tr>
@@ -2524,17 +2540,19 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     <td className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)] leading-snug">
                       {cat.title}
                     </td>
-                    <td className="py-1.5 px-1.5">
-                      <FormattedNumberInput
-                        compact
-                        unitLabel=""
-                        value={inputs.invoicesCount}
-                        disabled={!isEditing}
-                        onChange={(val) =>
-                          setArticle169Field(cat.key, 'invoicesCount', val)
-                        }
-                        ariaLabel={`تعداد صورتحساب - ${cat.title}`}
-                      />
+                    <td className="py-1.5 px-1.5 w-[1%]">
+                      <div className="w-[96px]">
+                        <FormattedNumberInput
+                          compact
+                          unitLabel=""
+                          value={inputs.invoicesCount}
+                          disabled={!isEditing}
+                          onChange={(val) =>
+                            setArticle169Field(cat.key, 'invoicesCount', val)
+                          }
+                          ariaLabel={`تعداد صورتحساب - ${cat.title}`}
+                        />
+                      </div>
                     </td>
                     <td className="py-1.5 px-1.5">
                       <FormattedNumberInput
@@ -2548,12 +2566,12 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                         ariaLabel={`مبلغ مورد معامله - ${cat.title}`}
                       />
                     </td>
-                    <td className="py-1.5 px-2 text-center font-mono-num text-xs font-bold text-[var(--p-text)] tabular-nums whitespace-nowrap">
+                    <td className="py-1.5 px-2 w-[1%] text-center font-mono-num text-xs font-bold text-[var(--p-text)] tabular-nums whitespace-nowrap">
                       {toPersianDigits(cat.percent)}٪
                     </td>
                     <td className="py-1.5 px-2">
                       <div className="min-h-[36px] rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2 flex items-center justify-between gap-1">
-                        <span className="font-mono-num text-[11px] font-bold text-[var(--p-text)] tabular-nums truncate">
+                        <span className="font-mono-num text-xs font-bold text-[var(--p-text)] tabular-nums truncate">
                           {formatRials(penalty)}
                         </span>
                       </div>
@@ -2922,7 +2940,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     }
 
     if (isVatTax) {
-      return renderVatFinancialSection();
+      return renderVatFinancialSection(row);
     }
 
     if (isArticle169Tax) {
@@ -3384,6 +3402,194 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     return renderFieldError(uniqErrKey);
   };
 
+  const renderFourSeasonTabsSection = () => {
+    const activeRow =
+      rows.find((r) => r.season === activeSeasonTab) ?? rows[0];
+    if (!activeRow) return null;
+    const docNumErrKey = rowErrKey(activeRow.rowId, 'documentNumber');
+    const issueErrKey = rowErrKey(activeRow.rowId, 'issueDate');
+    const notifErrKey = rowErrKey(activeRow.rowId, 'notificationDate');
+    const isDupDoc = getRowDuplicateDocWarning(activeRow);
+    const rowHasError = (row: CaseRowDraft) =>
+      Object.keys(fieldErrors).some((k) => k.startsWith(`${row.rowId}:`));
+    return (
+      <div className="w-full max-w-5xl mx-auto flex flex-col gap-3">
+        {/* نوع ابلاغ (مشترک بین چهار فصل) */}
+        <div className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2">
+          <label className="text-xs font-semibold text-[var(--p-text)] shrink-0">
+            نوع ابلاغ <span className="text-[var(--p-error)]">*</span>
+          </label>
+          <div className="grid grid-cols-2 gap-2 flex-1 max-w-md">
+            {NOTIFICATION_TYPES.map((nt) => {
+              const active = notificationType === nt;
+              const label =
+                nt === 'واقعی'
+                  ? 'ابلاغ واقعی / الکترونیک'
+                  : 'ابلاغ قانونی';
+              return (
+                <button
+                  key={nt}
+                  type="button"
+                  onClick={() => {
+                    setNotificationType(nt);
+                    clearFieldError('notificationType');
+                  }}
+                  className={`rounded-xl border px-2.5 h-9 text-xs font-bold transition-colors ${
+                    active
+                      ? 'border-[var(--p-primary)] bg-[var(--p-surface-container)] text-[var(--p-primary-text)]'
+                      : 'border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text-muted)] hover:bg-[var(--p-surface-container)]/70'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          {renderFieldError('notificationType')}
+        </div>
+
+        {/* چهار تب فصل */}
+        <div
+          role="tablist"
+          aria-label="فصل‌ها"
+          className="grid grid-cols-4 gap-1.5 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] p-1.5"
+        >
+          {TAX_SEASONS.map((s) => {
+            const isActive = s === activeSeasonTab;
+            const row = rows.find((r) => r.season === s);
+            const hasErr = row ? rowHasError(row) : false;
+            return (
+              <button
+                key={s}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveSeasonTab(s)}
+                className={`relative rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
+                  isActive
+                    ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)] shadow-sm'
+                    : 'bg-[var(--p-surface-card)] text-[var(--p-text-muted)] border border-[var(--p-border)] hover:text-[var(--p-text)]'
+                }`}
+              >
+                {s}
+                {hasErr && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -top-1 -left-1 w-2.5 h-2.5 rounded-full ${
+                      isActive ? 'bg-white' : 'bg-[var(--p-error)]'
+                    }`}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div role="tabpanel" className="flex flex-col gap-3">
+          {/* مشخصات برگ همین فصل */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-start">
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+                شماره برگه <span className="text-[var(--p-error)]">*</span>
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                value={activeRow.documentNumber}
+                onChange={(e) => {
+                  updateRow(activeRow.rowId, (r) => ({
+                    ...r,
+                    documentNumber: e.target.value,
+                  }));
+                  clearFieldError(docNumErrKey);
+                }}
+                placeholder="402/9814"
+                aria-label="شماره برگه"
+                className={`w-full h-9 rounded-xl border bg-[var(--p-surface-low)] px-2.5 text-xs font-mono-num text-left text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)] ${
+                  fieldErrors[docNumErrKey]
+                    ? 'border-[var(--p-error)]'
+                    : isDupDoc
+                      ? 'border-[var(--p-warning)]'
+                      : 'border-[var(--p-border)]'
+                }`}
+              />
+              {renderFieldError(docNumErrKey)}
+              {isDupDoc && (
+                <p className="mt-1 flex items-start gap-1 text-[10px] font-medium text-[var(--p-warning-text)]">
+                  <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
+                  <span>شماره برگ تکراری است.</span>
+                </p>
+              )}
+            </div>
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+                تاریخ صدور <span className="text-[var(--p-error)]">*</span>
+              </label>
+              <JalaliDatePicker
+                compact
+                value={activeRow.issueDate}
+                placeholder="1403/08/25"
+                onChange={(nextIssue) => {
+                  updateRow(activeRow.rowId, (r) => ({
+                    ...r,
+                    issueDate: nextIssue,
+                  }));
+                  clearFieldError(issueErrKey);
+                  if (activeRow.notificationDate) {
+                    const err = validateNotificationDateValue(
+                      activeRow.notificationDate,
+                      nextIssue,
+                    );
+                    setFieldErrors((prev) => {
+                      const next = {...prev};
+                      if (err) next[notifErrKey] = err;
+                      else delete next[notifErrKey];
+                      return next;
+                    });
+                  }
+                }}
+                ariaLabel="انتخاب تاریخ صدور شمسی"
+              />
+              {renderFieldError(issueErrKey)}
+            </div>
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+                تاریخ ابلاغ <span className="text-[var(--p-error)]">*</span>
+              </label>
+              <JalaliDatePicker
+                compact
+                value={activeRow.notificationDate}
+                placeholder="1403/08/28"
+                onChange={(nextNotif) => {
+                  updateRow(activeRow.rowId, (r) => ({
+                    ...r,
+                    notificationDate: nextNotif,
+                  }));
+                  const err = validateNotificationDateValue(
+                    nextNotif,
+                    activeRow.issueDate,
+                  );
+                  setFieldErrors((prev) => {
+                    const next = {...prev};
+                    if (err) next[notifErrKey] = err;
+                    else delete next[notifErrKey];
+                    return next;
+                  });
+                }}
+                ariaLabel="انتخاب تاریخ ابلاغ شمسی"
+              />
+              {renderFieldError(notifErrKey)}
+            </div>
+          </div>
+
+          {isVatTax
+            ? renderVatFinancialSection(activeRow)
+            : renderSingleRowFinancialSection(activeRow)}
+        </div>
+      </div>
+    );
+  };
+
   const renderBasicStep = () => {
     const row = rows[0];
     if (!row) return null;
@@ -3486,6 +3692,8 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
               {renderFieldError('fiscalYear')}
             </div>
 
+            {!isFourSeasonTax && (
+              <>
             {/* شماره برگ */}
             <div className="min-w-0">
               <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
@@ -3617,7 +3825,16 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
               </div>
               {renderFieldError('notificationType')}
             </div>
+              </>
+            )}
           </div>
+
+          {isFourSeasonTax && (
+            <p className="text-[11px] font-medium text-[var(--p-text-muted)]">
+              شماره برگه، تاریخ صدور، تاریخ ابلاغ و نوع ابلاغ در مرحله ۲ (کنار
+              تب‌های چهار فصل) وارد می‌شوند.
+            </p>
+          )}
 
           {notificationType === 'قانونی' && (
             <p className="flex items-center gap-1 text-[11px] font-medium text-[var(--p-warning-text)]">
@@ -3980,7 +4197,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                   renderUniquenessFeedback(rows[0])}
 
                 {/* ==================== CARD 1: مشخصات پایه و تاریخ‌های ابلاغ (edit/view; new-case seasonal keeps فصل‌بندی) ==================== */}
-                {(!isNewCaseDetailsStep || (isSeasonalTax && !isVatTax)) && (
+                {(!isNewCaseDetailsStep || (isSeasonalTax && !isFourSeasonTax)) && (
                 <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--p-border)]/70">
                     <div className="flex items-center gap-2 min-w-0">
@@ -4488,8 +4705,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     <p className="text-xs text-[var(--p-text-muted)] py-2">
                       پس از انتخاب نوع مالیات و سال مالی، محاسبهٔ زنده بدهی و ذخیره پرونده فعال می‌شود.
                     </p>
+                  ) : !initialCase && isFourSeasonTax ? (
+                    renderFourSeasonTabsSection()
                   ) : isVatTax && !isLegacySimpleDoc ? (
-                    renderVatFinancialSection()
+                    renderVatFinancialSection(rows[0])
                   ) : isSeasonalTax && !isLegacySimpleDoc ? (
                     renderSeasonalTableSection()
                   ) : (
