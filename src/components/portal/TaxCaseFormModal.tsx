@@ -351,6 +351,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   const [isEditing, setIsEditing] = useState<boolean>(
     initialCase ? initialEditMode : true,
   );
+  // New case registration is a 2-step flow: basic fields first, then amounts and the rest.
+  const [formStep, setFormStep] = useState<'basic' | 'details'>(
+    initialCase ? 'details' : 'basic',
+  );
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Section 1 - Row 1: Shared Specifications (سال مالی، نوع مالیات، نوع برگه، نوع ابلاغ)
@@ -837,9 +841,69 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     updateRow(rowId, (r) => ({...r, selectedFile: file}));
   };
 
+  const validateBasicStep = (): FieldErrorMap => {
+    const errors: FieldErrorMap = {};
+    if (
+      fiscalYear === null ||
+      fiscalYear < JALALI_YEAR_MIN ||
+      fiscalYear > JALALI_YEAR_MAX
+    ) {
+      errors.fiscalYear = 'انتخاب سال مالی معتبر الزامی است.';
+    }
+    if (!taxType || !activeConfig) {
+      errors.taxType = 'انتخاب نوع مالیات الزامی است.';
+    }
+    if (!notificationType) {
+      errors.notificationType =
+        'انتخاب نوع ابلاغ (واقعی یا قانونی) الزامی است.';
+    }
+    const row = rows[0];
+    if (row) {
+      if (!toEnglishDigits(row.documentNumber).trim()) {
+        errors[rowErrKey(row.rowId, 'documentNumber')] =
+          'وارد کردن شماره برگه الزامی است.';
+      }
+      if (!row.issueDate) {
+        errors[rowErrKey(row.rowId, 'issueDate')] =
+          'انتخاب تاریخ صدور الزامی است.';
+      } else if (!parseJalaliString(row.issueDate)) {
+        errors[rowErrKey(row.rowId, 'issueDate')] = 'تاریخ صدور معتبر نیست.';
+      }
+      const notifErr = validateNotificationDateValue(
+        row.notificationDate,
+        row.issueDate,
+      );
+      if (notifErr) {
+        errors[rowErrKey(row.rowId, 'notificationDate')] = notifErr;
+      }
+    }
+    return errors;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isEditing || saving || pendingSavePayload) return;
+
+    // Step 1 of new-case registration: validate basic fields, then reveal step 2.
+    if (!initialCase && formStep === 'basic') {
+      const basicErrors = validateBasicStep();
+      if (Object.keys(basicErrors).length > 0) {
+        setFieldErrors(basicErrors);
+        requestAnimationFrame(() => {
+          const firstErr = formRef.current?.querySelector(
+            '[data-field-error="true"]',
+          );
+          firstErr?.scrollIntoView({behavior: 'smooth', block: 'center'});
+        });
+        return;
+      }
+      setFieldErrors({});
+      setFormStep('details');
+      requestAnimationFrame(() => {
+        formRef.current?.scrollTo({top: 0});
+      });
+      return;
+    }
 
     const errors: FieldErrorMap = {};
 
@@ -2260,6 +2324,282 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     );
   };
 
+  const isNewCaseDetailsStep = !initialCase && formStep === 'details';
+
+  const renderBasicStep = () => {
+    const row = rows[0];
+    if (!row) return null;
+    const docNumErrKey = rowErrKey(row.rowId, 'documentNumber');
+    const issueErrKey = rowErrKey(row.rowId, 'issueDate');
+    const notifErrKey = rowErrKey(row.rowId, 'notificationDate');
+    const isDupDoc = getRowDuplicateDocWarning(row);
+
+    return (
+      <div className="max-w-3xl w-full mx-auto px-4 lg:px-6 py-5 flex flex-col gap-4">
+        {Object.keys(fieldErrors).length > 0 && (
+          <div className="rounded-xl bg-[var(--p-error-bg)] border border-[var(--p-error)]/25 px-3.5 py-2 flex items-center gap-2 text-xs font-semibold text-[var(--p-error-text)]">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>
+              {fieldErrors.form ||
+                'لطفاً خطاهای مشخص‌شده در فرم را بررسی و برطرف کنید.'}
+            </span>
+          </div>
+        )}
+
+        {pendingTaxTypeSwitch && (
+          <div className="rounded-2xl bg-[var(--p-warning-bg)] border border-[var(--p-warning)]/35 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[var(--p-warning-text)]">
+              تغییر نوع مالیات به «{pendingTaxTypeSwitch}»؛ اطلاعات فصل و
+              فیلدهای ناسازگار پاک می‌شود. ادامه می‌دهید؟
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => applyTaxTypeSwitch(pendingTaxTypeSwitch)}
+                className="rounded-lg bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-3 py-1.5 text-xs font-bold"
+              >
+                تأیید و تغییر نوع
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingTaxTypeSwitch(null)}
+                className="rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs font-semibold text-[var(--p-text)]"
+              >
+                انصراف
+              </button>
+            </div>
+          </div>
+        )}
+
+        <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--p-border)]/70">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-6 h-6 rounded-md bg-[var(--p-surface-container)] text-[var(--p-primary-text)] text-xs font-bold inline-flex items-center justify-center tabular-nums shrink-0">
+                ۱
+              </span>
+              <h2 className="text-[15px] font-bold text-[var(--p-text)] truncate">
+                مشخصات پایه برگ مالیاتی
+              </h2>
+            </div>
+            <span className="px-2 py-0.5 rounded-lg bg-[var(--p-surface-container)] text-[var(--p-primary-text)] text-[11px] font-bold shrink-0">
+              مرحله ۱ از ۲
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+            {/* نوع مالیات */}
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+                نوع مالیات <span className="text-[var(--p-error)]">*</span>
+              </label>
+              <select
+                value={taxType}
+                onChange={(e) => handleTaxTypeSelect(e.target.value)}
+                className={`w-full h-9 rounded-xl border bg-[var(--p-surface-low)] px-2.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)] ${
+                  fieldErrors.taxType
+                    ? 'border-[var(--p-error)]'
+                    : 'border-[var(--p-border)]'
+                }`}
+              >
+                <option value="">انتخاب نوع مالیات...</option>
+                {TAX_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+              {renderFieldError('taxType')}
+            </div>
+
+            {/* سال مالی */}
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+                سال مالی <span className="text-[var(--p-error)]">*</span>
+              </label>
+              <FiscalYearCombobox
+                compact
+                value={fiscalYear}
+                placeholder="انتخاب سال مالی..."
+                onChange={(yr) => {
+                  setFiscalYear(yr);
+                  clearFieldError('fiscalYear');
+                  if (!deadlineManuallyEdited) {
+                    setDeclarationDeadlineDate(
+                      getDefaultDeclarationDeadline(yr, businessEntityType),
+                    );
+                  }
+                }}
+              />
+              {renderFieldError('fiscalYear')}
+            </div>
+
+            {/* شماره برگ */}
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+                شماره برگه <span className="text-[var(--p-error)]">*</span>
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                value={row.documentNumber}
+                onChange={(e) => {
+                  updateRow(row.rowId, (r) => ({
+                    ...r,
+                    documentNumber: e.target.value,
+                  }));
+                  clearFieldError(docNumErrKey);
+                }}
+                placeholder="402/9814"
+                aria-label="شماره برگه"
+                className={`w-full h-9 rounded-xl border bg-[var(--p-surface-low)] px-2.5 text-xs font-mono-num text-left text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)] ${
+                  fieldErrors[docNumErrKey]
+                    ? 'border-[var(--p-error)]'
+                    : isDupDoc
+                      ? 'border-[var(--p-warning)]'
+                      : 'border-[var(--p-border)]'
+                }`}
+              />
+              {renderFieldError(docNumErrKey)}
+              {isDupDoc && (
+                <p className="mt-1 flex items-start gap-1 text-[10px] font-medium text-[var(--p-warning-text)]">
+                  <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
+                  <span>شماره برگ تکراری است.</span>
+                </p>
+              )}
+            </div>
+
+            {/* تاریخ صدور */}
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+                تاریخ صدور <span className="text-[var(--p-error)]">*</span>
+              </label>
+              <JalaliDatePicker
+                compact
+                value={row.issueDate}
+                placeholder="1403/08/25"
+                onChange={(nextIssue) => {
+                  updateRow(row.rowId, (r) => ({
+                    ...r,
+                    issueDate: nextIssue,
+                  }));
+                  clearFieldError(issueErrKey);
+                  if (row.notificationDate) {
+                    const err = validateNotificationDateValue(
+                      row.notificationDate,
+                      nextIssue,
+                    );
+                    setFieldErrors((prev) => {
+                      const next = {...prev};
+                      if (err) next[notifErrKey] = err;
+                      else delete next[notifErrKey];
+                      return next;
+                    });
+                  }
+                }}
+                ariaLabel="انتخاب تاریخ صدور شمسی"
+              />
+              {renderFieldError(issueErrKey)}
+            </div>
+
+            {/* تاریخ ابلاغ */}
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+                تاریخ ابلاغ <span className="text-[var(--p-error)]">*</span>
+              </label>
+              <JalaliDatePicker
+                compact
+                value={row.notificationDate}
+                placeholder="1403/08/28"
+                onChange={(nextNotif) => {
+                  updateRow(row.rowId, (r) => ({
+                    ...r,
+                    notificationDate: nextNotif,
+                  }));
+                  const err = validateNotificationDateValue(
+                    nextNotif,
+                    row.issueDate,
+                  );
+                  setFieldErrors((prev) => {
+                    const next = {...prev};
+                    if (err) next[notifErrKey] = err;
+                    else delete next[notifErrKey];
+                    return next;
+                  });
+                }}
+                ariaLabel="انتخاب تاریخ ابلاغ شمسی"
+              />
+              {renderFieldError(notifErrKey)}
+            </div>
+
+            {/* نوع ابلاغ */}
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+                نوع ابلاغ <span className="text-[var(--p-error)]">*</span>
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {NOTIFICATION_TYPES.map((nt) => {
+                  const active = notificationType === nt;
+                  const label =
+                    nt === 'واقعی'
+                      ? 'ابلاغ واقعی / الکترونیک'
+                      : 'ابلاغ قانونی';
+                  return (
+                    <button
+                      key={nt}
+                      type="button"
+                      onClick={() => {
+                        setNotificationType(nt);
+                        clearFieldError('notificationType');
+                      }}
+                      className={`rounded-xl border px-2.5 h-9 text-xs font-bold transition-colors ${
+                        active
+                          ? 'border-[var(--p-primary)] bg-[var(--p-surface-container)] text-[var(--p-primary-text)]'
+                          : 'border-[var(--p-border)] bg-[var(--p-surface-low)] text-[var(--p-text-muted)] hover:bg-[var(--p-surface-container)]/70'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              {renderFieldError('notificationType')}
+            </div>
+          </div>
+
+          {notificationType === 'قانونی' && (
+            <p className="flex items-center gap-1 text-[11px] font-medium text-[var(--p-warning-text)]">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span>آثار ابلاغ قانونی بر مهلت و قطعیت بررسی شود.</span>
+            </p>
+          )}
+
+          <p className="text-[11px] text-[var(--p-text-muted)]">
+            با زدن دکمه «ثبت»، فرم ارقام مالیاتی و بقیه موارد نمایش داده
+            می‌شود.
+          </p>
+
+          <div className="flex items-center justify-end gap-2 pt-1 border-t border-[var(--p-border)]/60">
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3.5 h-9 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors mt-2"
+            >
+              انصراف
+            </button>
+            <button
+              type="submit"
+              form="full-screen-tax-case-form"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-4 h-9 text-xs sm:text-[13px] font-bold transition-colors mt-2"
+            >
+              <Check className="w-4 h-4" />
+              <span>ثبت</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  };
+
   const singleRowForChrome = rows[0];
   const headerSingleDue = singleRowForChrome
     ? computeDueDate(singleRowForChrome.notificationDate, objectionDays) ||
@@ -2398,9 +2738,11 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                         ? 'در حال ذخیره...'
                         : initialCase
                           ? 'ذخیره تغییرات'
-                          : rows.length > 1
-                            ? `ذخیره ${toPersianDigits(rows.length)} پرونده`
-                            : 'ذخیره پرونده'}
+                          : formStep === 'basic'
+                            ? 'ثبت'
+                            : rows.length > 1
+                              ? `ذخیره ${toPersianDigits(rows.length)} پرونده`
+                              : 'ذخیره پرونده'}
                     </span>
                   </button>
                 </div>
@@ -2418,7 +2760,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         noValidate
         className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
       >
-        {(() => {
+        {!initialCase && formStep === 'basic' ? renderBasicStep() : (() => {
           const singleRow = rows[0];
           const singleDebt = singleRow
             ? (rowDebtMap[singleRow.rowId] ?? {
@@ -2630,8 +2972,59 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     </span>
                   </div>
 
+                  {isNewCaseDetailsStep && rows[0] && (
+                    <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--p-text)]">
+                        <span>
+                          <span className="text-[var(--p-text-muted)]">نوع مالیات: </span>
+                          <strong>{taxType || '—'}</strong>
+                        </span>
+                        <span>
+                          <span className="text-[var(--p-text-muted)]">سال مالی: </span>
+                          <strong className="font-mono-num tabular-nums">
+                            {fiscalYear !== null
+                              ? toPersianDigits(fiscalYear)
+                              : '—'}
+                          </strong>
+                        </span>
+                        <span>
+                          <span className="text-[var(--p-text-muted)]">شماره برگه: </span>
+                          <strong className="font-mono-num tabular-nums">
+                            {toPersianDigits(rows[0].documentNumber) || '—'}
+                          </strong>
+                        </span>
+                        <span>
+                          <span className="text-[var(--p-text-muted)]">تاریخ صدور: </span>
+                          <strong className="font-mono-num tabular-nums">
+                            {toPersianDigits(rows[0].issueDate) || '—'}
+                          </strong>
+                        </span>
+                        <span>
+                          <span className="text-[var(--p-text-muted)]">تاریخ ابلاغ: </span>
+                          <strong className="font-mono-num tabular-nums">
+                            {toPersianDigits(rows[0].notificationDate) || '—'}
+                          </strong>
+                        </span>
+                        <span>
+                          <span className="text-[var(--p-text-muted)]">نوع ابلاغ: </span>
+                          <strong>{notificationType || '—'}</strong>
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setFormStep('basic')}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1 text-[11px] font-bold text-[var(--p-primary-text)] hover:bg-[var(--p-surface-container)]"
+                      >
+                        <Edit3 className="w-3 h-3" />
+                        <span>ویرایش مشخصات</span>
+                      </button>
+                    </div>
+                  )}
+
                   {/* 3-Column Core Identity Row: نوع مالیات | سال مالی | نوع برگ مالیاتی */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-start">
+                    {!isNewCaseDetailsStep && (
+                      <>
                     {/* 1) Tax Type */}
                     <div className="min-w-0">
                       <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
@@ -2683,6 +3076,8 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                       />
                       {renderFieldError('fiscalYear')}
                     </div>
+                      </>
+                    )}
 
                     {/* 3) Document Type (read-only derived from tax type) */}
                     <div className="min-w-0">
@@ -2779,6 +3174,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                       );
                       const rowLocked = Boolean(lockedRowIds[row.rowId]);
                       const rowActivelyEditing = isEditing && !rowLocked;
+                      const hideRowBasicFields = isNewCaseDetailsStep && idx === 0;
 
                       return (
                         <div
@@ -2870,6 +3266,8 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                             )}
 
                             {/* Document Number */}
+                            {!hideRowBasicFields && (
+                              <>
                             <div
                               className={`min-w-0 ${isSeasonalTax ? 'lg:col-span-3' : ''}`}
                             >
@@ -2975,6 +3373,8 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                               />
                               {renderFieldError(notifErrKey)}
                             </div>
+                              </>
+                            )}
 
                             {/* Seasonal Row Due Date & Controls */}
                             {isSeasonalTax && (
@@ -3153,6 +3553,8 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                   </div>
 
                   {/* Compact Notification Type Segmented Toggle Row */}
+                  {!isNewCaseDetailsStep && (
+                    <>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1.5">
                     <span className="text-xs font-semibold text-[var(--p-text-muted)]">
                       نحوه ابلاغ برگ مالیاتی:
@@ -3191,6 +3593,8 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                       <span>آثار ابلاغ قانونی بر مهلت و قطعیت بررسی شود.</span>
                     </p>
+                  )}
+                    </>
                   )}
 
                   {/* Conditional: Declaration Filing Status (Article 190 QMM for عملکرد) */}
