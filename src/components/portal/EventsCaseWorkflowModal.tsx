@@ -714,12 +714,11 @@ function buildStageSpec(
           {
             id: 'board_adjust',
             title: 'رأی بر تعدیل ارقام صادر شد',
-            subtitle: 'ارقام جدید مطابق رأی هیأت وارد می‌شوند',
+            subtitle: 'ثبت شماره رأی، تاریخ صدور و ابلاغ',
             eventType: 'board_verdict',
             verdictOutcome: 'adjust',
-            previewText: isPrimary
-              ? 'با ثبت، بدهی با ارقام جدید محاسبه و مهلت ۲۰ روزهٔ اعتراض فعال می‌شود.'
-              : 'با ثبت، بدهی با ارقام جدید محاسبه و پرونده به «منتظر برگ قطعی» می‌رود.',
+            previewText:
+              'با ثبت، پرونده در انتظار صدور برگ تشخیص یا مطالبه اصلاحی قرار می‌گیرد.',
           },
           {
             id: 'board_expert_order',
@@ -1045,6 +1044,12 @@ function buildStageSpec(
         options: opts,
       };
     }
+
+    case 'awaiting_amended_assessment':
+      return {
+        question: 'پرونده در انتظار صدور برگ تشخیص یا مطالبه اصلاحی است',
+        options: [],
+      };
 
     case 'closed':
     default:
@@ -1612,6 +1617,9 @@ export const EventsCaseWorkflowModal: React.FC<
     return calculateFiguresWithFormula(taxCase, vals);
   }, [figuresInputs, taxCase]);
 
+  const isBoardVerdictAdjust =
+    selectedType === 'board_verdict' && verdictOutcome === 'adjust';
+
   const usesFiguresEditor = useMemo(() => {
     if (!selectedType) return false;
     if (selectedType === 'art238_result') {
@@ -1620,15 +1628,12 @@ export const EventsCaseWorkflowModal: React.FC<
         art238Outcome === 'agreement_referral'
       );
     }
-    if (selectedType === 'board_verdict') {
-      return verdictOutcome === 'adjust';
-    }
     return (
       selectedType === 'final_sheet_issued' ||
       selectedType === 'divan_final_verdict' ||
       selectedType === 'art251_verdict'
     );
-  }, [selectedType, art238Outcome, verdictOutcome]);
+  }, [selectedType, art238Outcome]);
 
   const isWithholdingFinalSheet =
     selectedType === 'final_sheet_issued' &&
@@ -1884,14 +1889,14 @@ export const EventsCaseWorkflowModal: React.FC<
           محاسبه مالیات تکلیفی
         </div>
         <div className="p-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
             {field('payments', 'پرداختی مشمول مالیات تکلیفی')}
             {field('tax', 'مالیات تکلیفی')}
           </div>
           <div className="mt-3 mb-2 text-[11px] font-bold text-[var(--p-text)] border-b border-[var(--p-border)]/60 pb-1">
             اضافه می‌شود :
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
             {field('p104', 'جمع جرایم موضوع ماده ۱۰۴ ق.م.م')}
             {field('p53', 'جمع جرایم موضوع ماده ۵۳ ق.م.م')}
             {field('p107', 'جمع جرایم موضوع ماده ۱۰۷ ق.م.م')}
@@ -1901,7 +1906,7 @@ export const EventsCaseWorkflowModal: React.FC<
             {field('paidPrincipal', 'پرداختی بابت اصل مالیات')}
             {field('paidPenalty', 'پرداختی بابت جریمه')}
           </div>
-          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {renderFinalAutoBox(
               'totalPaid',
               'کسـر می‌شود جمع پرداختی',
@@ -1942,14 +1947,14 @@ export const EventsCaseWorkflowModal: React.FC<
           محاسبه مالیات حقوق
         </div>
         <div className="p-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
             {field('taxBase', 'مأخذ محاسبه مالیات')}
             {field('assessedTax', 'مالیات متعلق')}
           </div>
           <div className="mt-3 mb-2 text-[11px] font-bold text-[var(--p-text)] border-b border-[var(--p-border)]/60 pb-1">
             اضافه می‌شود :
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
             {field('p197', 'جریمه موضوع ماده ۱۹۷')}
             {field('p199', 'جریمه موضوع ماده ۱۹۹')}
             {field('p199Delay', 'جریمه موضوع ماده ۱۹۹ - تأخیر در پرداخت')}
@@ -1958,7 +1963,7 @@ export const EventsCaseWorkflowModal: React.FC<
             {field('paidPenalty', 'پرداختی بابت جریمه')}
             {field('paidTax', 'کسـر می‌شود مالیات پرداخت شده')}
           </div>
-          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {renderFinalAutoBox(
               'debt',
               'جمع بدهی مالیاتی',
@@ -2001,7 +2006,7 @@ export const EventsCaseWorkflowModal: React.FC<
           جرائم عدم رعایت ضوابط ماده ۱۶۹ مکرر
         </div>
         <div className="p-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
             {ARTICLE169_FINAL_ROWS.map((row, idx) =>
               field(
                 row.key,
@@ -2016,13 +2021,13 @@ export const EventsCaseWorkflowModal: React.FC<
             formatRials(calc.penaltiesTotal),
             {className: 'mt-3'},
           )}
-          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
             {field('courtCost', 'اضافه می‌شود هزینه دادرسی', 'اضافه می‌شود هزینه دادرسی')}
             {field('discount', 'کسـر می‌شود بخشودگی جرائم', 'کسـر می‌شود بخشودگی جرائم')}
             {field('paidPrincipal', 'پرداختی بابت اصل مالیات', 'پرداختی بابت اصل مالیات')}
             {field('paidPenalty', 'پرداختی بابت جریمه', 'پرداختی بابت جریمه')}
           </div>
-          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {renderFinalAutoBox(
               'totalPaid',
               'کسـر می‌شود جمع پرداختی',
@@ -2038,7 +2043,7 @@ export const EventsCaseWorkflowModal: React.FC<
               'words',
               'جمع (بحروف)',
               formatRialsInWords(calc.debt),
-              {words: true, className: 'sm:col-span-2'},
+              {words: true, className: 'sm:col-span-2 lg:col-span-3'},
             )}
           </div>
           {renderFinalNotes()}
@@ -2074,13 +2079,13 @@ export const EventsCaseWorkflowModal: React.FC<
             محاسبه مالیات بر عملکرد
           </div>
           <div className="p-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
               {field('regionalTax', 'مالیات منطقه', 'مالیات منطقه')}
               {field('exemptions', 'کسـر می‌شود معافیت‌ها و بخشودگی مالیاتی', 'کسـر می‌شود معافیت‌ها و بخشودگی مالیاتی')}
               {field('rateDiscount', 'تخفیف در نرخ مالیات منطقه', 'تخفیف در نرخ مالیات منطقه')}
               {field('returnPayments', 'کسـر می‌شود پرداختی مرتبط با این اظهارنامه', 'کسـر می‌شود پرداختی مرتبط با این اظهارنامه')}
             </div>
-            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {renderFinalAutoBox(
                 'netTax',
                 'مانده مالیات متعلقه',
@@ -2095,7 +2100,7 @@ export const EventsCaseWorkflowModal: React.FC<
                 'fines',
                 'اضافه می‌شود مبلغ جرایم مالیاتی تا تاریخ صدور این برگ قطعی (به نقل از جدول محاسبه جرایم مالیاتی)',
                 formatRials(calc.totalFines),
-                {className: 'sm:col-span-2'},
+                {className: 'sm:col-span-2 lg:col-span-3'},
               )}
               {renderFinalAutoBox(
                 'debt',
@@ -2118,7 +2123,7 @@ export const EventsCaseWorkflowModal: React.FC<
             جدول محاسبه جرایم مالیاتی
           </div>
           <div className="p-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
               {field(
                 'pen190',
                 '۱. ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها',
@@ -2140,7 +2145,7 @@ export const EventsCaseWorkflowModal: React.FC<
             جدول محاسبه جوایز خوش حسابی
           </div>
           <div className="p-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
               {field(
                 'reward',
                 '۱. ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها',
@@ -2172,14 +2177,10 @@ export const EventsCaseWorkflowModal: React.FC<
     );
   };
 
-  // تعدیل ارقام پیش از صدور برگ قطعی، برگ تشخیص جدید را در همان مراحل اعتراض ثبت می‌کند
-  // از مرحلهٔ هیأت تجدیدنظر به بعد دیگر برگ تشخیص صادر نمی‌شود و فقط برگ قطعی اصلاحی صادر می‌شود
+  // توافق ماده ۲۳۸ پیش از صدور برگ قطعی، برگ تشخیص جدید را در همان مراحل اعتراض ثبت می‌کند
   const producesNewAssessment =
-    (selectedType === 'art238_result' &&
-      (art238Outcome === 'agreement' || art238Outcome === 'agreement_referral')) ||
-    (selectedType === 'board_verdict' &&
-      verdictOutcome === 'adjust' &&
-      (derived.boardLevel ?? 'primary') === 'primary');
+    selectedType === 'art238_result' &&
+    (art238Outcome === 'agreement' || art238Outcome === 'agreement_referral');
 
   const newAssessmentDueDate = useMemo(() => {
     if (!producesNewAssessment) return '';
@@ -2838,8 +2839,6 @@ export const EventsCaseWorkflowModal: React.FC<
 
   // Financial fields split: primary fields (درآمد مشمول و مالیات متعلق؛ در تعدیل رأی هیأت به همراه بخشودگی مالیاتی) upfront, rest expandable
   const allFormFields = formConfig?.fields ?? [];
-  const isBoardVerdictAdjust =
-    selectedType === 'board_verdict' && verdictOutcome === 'adjust';
   const primaryFieldKeys = new Set<FinancialFieldKey>(
     isBoardVerdictAdjust
       ? ['taxableIncomeRials', 'assessedTaxRials', 'taxExemptionRials']
@@ -2855,7 +2854,8 @@ export const EventsCaseWorkflowModal: React.FC<
   // Whether an explicit documentNumber field is mandatory right now
   const requiresDocumentNumber =
     selectedType === 'final_sheet_issued' ||
-    selectedType === 'supreme_complaint';
+    selectedType === 'supreme_complaint' ||
+    isBoardVerdictAdjust;
 
   // Preview message above submit buttons
   const activePreviewText = activeOption?.previewText ?? '';
@@ -3069,9 +3069,12 @@ export const EventsCaseWorkflowModal: React.FC<
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--p-surface-card)] border border-[var(--p-border)] px-3 py-1 font-bold text-[var(--p-text)]">
               {tipActiveEvents.length === 0
                 ? 'ثبت رویداد · مرحلهٔ ۱ (نخستین اقدام روی برگ)'
-                : derived.stageId === 'closed' &&
+                : (derived.stageId === 'closed' ||
+                      derived.stageId === 'awaiting_amended_assessment') &&
                     derived.allowedActions.length === 0
-                  ? `وضعیت نهایی پرونده (مختومه) · ${toPersianDigits(tipActiveEvents.length)} مرحله ثبت‌شده`
+                  ? derived.stageId === 'awaiting_amended_assessment'
+                    ? `در انتظار صدور برگ تشخیص یا مطالبه اصلاحی · ${toPersianDigits(tipActiveEvents.length)} مرحله ثبت‌شده`
+                    : `وضعیت نهایی پرونده (مختومه) · ${toPersianDigits(tipActiveEvents.length)} مرحله ثبت‌شده`
                   : `ثبت رویداد جدید (مرحلهٔ ${toPersianDigits(tipActiveEvents.length + 1)})`}
             </span>
           )}
@@ -3224,7 +3227,7 @@ export const EventsCaseWorkflowModal: React.FC<
           )}
 
           {/* Closed Stage or Active Two-Column / Full-Width Stage Body */}
-          {derived.stageId === 'closed' && derived.allowedActions.length === 0 ? (
+          {(derived.stageId === 'closed' || derived.stageId === 'awaiting_amended_assessment') && derived.allowedActions.length === 0 ? (
             <div className="my-auto flex items-center justify-center py-2">
               <div className="w-full max-w-2xl rounded-2xl border border-[var(--p-border)] bg-[var(--p-surface-card)] p-8 text-center space-y-4 shadow-sm">
                 <h3 className="text-lg font-extrabold text-[var(--p-text)]">
@@ -3686,7 +3689,7 @@ export const EventsCaseWorkflowModal: React.FC<
                         <p className="text-[11px] font-bold text-[var(--p-text)]">
                           جرایم به تفکیک (اختیاری)
                         </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                           {[
                             {label: 'ماده ۱۹۰ (دیرکرد)', val: fsArt190, set: setFsArt190},
                             {label: 'ماده ۱۹۲', val: fsArt192, set: setFsArt192},
@@ -3937,7 +3940,8 @@ export const EventsCaseWorkflowModal: React.FC<
 
                   {/* Supreme Complaint Document Number */}
                   {requiresDocumentNumber &&
-                    selectedType !== 'final_sheet_issued' && (
+                    selectedType !== 'final_sheet_issued' &&
+                    selectedType !== 'board_verdict' && (
                       <div>
                         <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                           شماره ثبت شکایت شورای عالی *
@@ -3963,11 +3967,34 @@ export const EventsCaseWorkflowModal: React.FC<
                     selectedType !== 'final_sheet_issued' && (
                       <div
                         className={
-                          selectedType === 'board_verdict'
-                            ? 'grid grid-cols-1 sm:grid-cols-2 gap-3'
-                            : ''
+                          isBoardVerdictAdjust
+                            ? 'grid grid-cols-1 sm:grid-cols-3 gap-3'
+                            : selectedType === 'board_verdict'
+                              ? 'grid grid-cols-1 sm:grid-cols-2 gap-3'
+                              : ''
                         }
                       >
+                        {isBoardVerdictAdjust && (
+                          <div>
+                            <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                              شماره رای *
+                            </label>
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={documentNumber}
+                              onChange={(e) => setDocumentNumber(e.target.value)}
+                              placeholder="مثلاً 1403-9201"
+                              className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+                            />
+                            {showErrors &&
+                              validationResult.fieldErrors.documentNumber && (
+                                <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
+                                  {validationResult.fieldErrors.documentNumber}
+                                </p>
+                              )}
+                          </div>
+                        )}
                         <div>
                           <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                             {selectedType === 'art238_expert_order' ||
@@ -4192,9 +4219,15 @@ export const EventsCaseWorkflowModal: React.FC<
                   {/* Always-Visible Optional Meta: Letter Number, Description, Attachment */}
                   <div className="space-y-1.5">
                     <p className="text-[11px] font-bold text-[var(--p-text-muted)]">
-                      شماره نامه، توضیح یا پیوست سند (اختیاری)
+                      {isBoardVerdictAdjust
+                        ? 'ضمیمه رأی (اختیاری)'
+                        : 'شماره نامه، توضیح یا پیوست سند (اختیاری)'}
                     </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] p-2.5">
+                    <div
+                      className={`grid grid-cols-1 ${
+                        isBoardVerdictAdjust ? '' : 'sm:grid-cols-3'
+                      } gap-2.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] p-2.5`}
+                    >
                       {!requiresDocumentNumber && (
                         <input
                           type="text"
@@ -4205,13 +4238,15 @@ export const EventsCaseWorkflowModal: React.FC<
                           className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[36px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                         />
                       )}
-                      <input
-                        type="text"
-                        value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                        placeholder="توضیح کوتاه (اختیاری)..."
-                        className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text)] min-h-[36px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
-                      />
+                      {!isBoardVerdictAdjust && (
+                        <input
+                          type="text"
+                          value={description}
+                          onChange={(e) => setDescription(e.target.value)}
+                          placeholder="توضیح کوتاه (اختیاری)..."
+                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text)] min-h-[36px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+                        />
+                      )}
                       <div className="flex items-center gap-1.5 min-w-0">
                         <label className="flex-1 min-w-0 flex items-center justify-between gap-2 rounded-xl border border-dashed border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text-muted)] cursor-pointer hover:border-[var(--p-primary)] min-h-[36px] transition-colors">
                           <span className="inline-flex items-center gap-1.5 truncate">
@@ -4309,7 +4344,7 @@ export const EventsCaseWorkflowModal: React.FC<
 
         {/* Full-Width Compact Footer */}
         <footer className="shrink-0 bg-[var(--p-surface-card)] border-t border-[var(--p-border)] px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
-          {derived.stageId === 'closed' && derived.allowedActions.length === 0 ? (
+          {(derived.stageId === 'closed' || derived.stageId === 'awaiting_amended_assessment') && derived.allowedActions.length === 0 ? (
             <div className="w-full flex items-center justify-between gap-2">
               {tipActiveEvents.length > 0 ? (
                 <button

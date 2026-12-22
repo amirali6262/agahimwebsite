@@ -669,7 +669,15 @@ export function deriveTaxCaseState(
         isPostExpertHearingPending = false;
         isCurrentBoardSessionHearing = false;
         informationalDeadline = undefined;
-        if (lvl === 'primary') {
+        if (evt.verdictOutcome === 'adjust') {
+          // رأی بر تعدیل ارقام: پرونده در انتظار صدور برگ تشخیص یا مطالبه اصلاحی می‌ماند
+          stageId = 'awaiting_amended_assessment';
+          nextDeadline = {
+            date: null,
+            kind: 'none',
+            label: 'در انتظار صدور برگ تشخیص یا مطالبه اصلاحی',
+          };
+        } else if (lvl === 'primary') {
           stageId = 'board_primary_verdict_issued';
           const verdictNotif = evt.notificationDate || evt.eventDate;
           nextDeadline = {
@@ -1408,20 +1416,21 @@ export function validateCaseEventInput(
     if (!input.notificationDate || !parseJalaliString(input.notificationDate)) {
       fieldErrors.notificationDate = 'تاریخ ابلاغ رأی الزامی است.';
     }
-    if (!input.figures) {
+    if (input.verdictOutcome === 'adjust') {
+      // رأی بر تعدیل ارقام: فقط شماره رأی، تاریخ صدور، تاریخ ابلاغ و ضمیمه ثبت می‌شود
+      if (!input.documentNumber?.trim()) {
+        fieldErrors.documentNumber = 'شماره رأی الزامی است.';
+      }
+    } else if (!input.figures) {
       fieldErrors.figures = 'ثبت ارقام رأی هیأت الزامی است.';
     }
   }
 
-  // در هر تعدیل ارقام پیش از صدور برگ قطعی، برگ تشخیص جدید صادر می‌شود
-  // از مرحلهٔ هیأت تجدیدنظر به بعد دیگر برگ تشخیص صادر نمی‌شود و فقط برگ قطعی اصلاحی صادر می‌شود
+  // در توافق ماده ۲۳۸ پیش از صدور برگ قطعی، برگ تشخیص جدید صادر می‌شود
   const producesNewAssessment =
-    (input.type === 'art238_result' &&
-      (input.art238Outcome === 'agreement' ||
-        input.art238Outcome === 'agreement_referral')) ||
-    (input.type === 'board_verdict' &&
-      input.verdictOutcome === 'adjust' &&
-      (state.boardLevel ?? 'primary') === 'primary');
+    input.type === 'art238_result' &&
+    (input.art238Outcome === 'agreement' ||
+      input.art238Outcome === 'agreement_referral');
   if (producesNewAssessment) {
     if (!input.newAssessmentIssueDate || !parseJalaliString(input.newAssessmentIssueDate)) {
       fieldErrors.newAssessmentIssueDate = 'تاریخ صدور برگ تشخیص جدید الزامی است.';

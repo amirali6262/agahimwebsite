@@ -140,6 +140,15 @@ export const STAGE_DEFINITIONS: Record<CaseStageStateId, StageDefinition> = {
     isFinalized: false,
     isClosed: false,
   },
+  awaiting_amended_assessment: {
+    id: 'awaiting_amended_assessment',
+    label: 'در انتظار صدور برگ تشخیص یا مطالبه اصلاحی',
+    shortLabel: 'در انتظار برگ اصلاحی',
+    stepIndex: 3,
+    isDispute: false,
+    isFinalized: false,
+    isClosed: false,
+  },
   board_primary_waiting_invite: {
     id: 'board_primary_waiting_invite',
     label: 'هیأت بدوی · منتظر دعوت',
@@ -351,7 +360,7 @@ export const EVENT_ACTION_CATALOG: Record<CaseEventType, StageActionConfig> = {
   board_verdict: {
     eventType: 'board_verdict',
     title: 'ثبت رأی هیأت',
-    subtitle: 'تأیید عین برگ یا تعدیل با ثبت ارقام جدید و تاریخ ابلاغ رأی',
+    subtitle: 'تأیید عین برگ یا تعدیل ارقام با ثبت شماره، تاریخ صدور و ابلاغ رأی',
   },
   board_primary_post_verdict: {
     eventType: 'board_primary_post_verdict',
@@ -455,6 +464,9 @@ export function getAllowedActionsForStage(
 
     case 'awaiting_final_sheet':
       return [EVENT_ACTION_CATALOG.final_sheet_issued];
+
+    case 'awaiting_amended_assessment':
+      return [];
 
     case 'board_primary_waiting_invite':
     case 'board_appeal_waiting_invite':

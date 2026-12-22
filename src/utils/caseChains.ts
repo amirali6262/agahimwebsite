@@ -122,6 +122,7 @@ export function getWorkflowBadgeInfo(item: TaxCase): {
 
     if (
       st === 'art238_pending' ||
+      st === 'awaiting_amended_assessment' ||
       st.endsWith('_waiting_invite') ||
       st.endsWith('_invited') ||
       st === 'divan_official_expert_pending'

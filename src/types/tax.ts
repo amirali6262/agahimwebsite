@@ -223,6 +223,7 @@ export type CaseStageStateId =
   | 'assessment_notified'
   | 'art238_pending'
   | 'awaiting_final_sheet'
+  | 'awaiting_amended_assessment'
   | 'board_primary_waiting_invite'
   | 'board_primary_invited'
   | 'board_primary_verdict_issued'

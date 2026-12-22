@@ -1160,6 +1160,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           return 'ثبت نتیجهٔ ۲۳۸';
         case 'awaiting_final_sheet':
           return 'ثبت برگ قطعی';
+        case 'awaiting_amended_assessment':
+          return null;
         case 'board_primary_waiting_invite':
         case 'board_appeal_waiting_invite':
         case 'board_parallel_waiting_invite':
@@ -1300,9 +1302,12 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
               const isOverdueForStatus =
                 daysLeftForStatus !== null && daysLeftForStatus <= 0;
               const statusLabel = !finalIssued
-                ? isOverdueForStatus
-                  ? 'ناقص'
-                  : 'پرونده جاری'
+                ? isEvents &&
+                  derived?.stageId === 'awaiting_amended_assessment'
+                  ? derived.statusLabel
+                  : isOverdueForStatus
+                    ? 'ناقص'
+                    : 'پرونده جاری'
                 : statusInfo.label;
               const statusBadgeClass = !finalIssued
                 ? isOverdueForStatus
