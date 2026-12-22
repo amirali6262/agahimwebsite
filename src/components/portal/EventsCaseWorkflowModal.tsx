@@ -608,7 +608,7 @@ function buildStageSpec(
             eventType: 'art238_result',
             art238Outcome: 'agreement',
             previewText:
-              'با ثبت، پرونده به مرحلهٔ «منتظر برگ قطعی» می‌رود و بدهی با ارقام جدید محاسبه می‌شود.',
+              'با ثبت، پرونده به مرحلهٔ «در انتظار صدور برگ تشخیص یا مطالبه اصلاحی» می‌رود.',
           },
           {
             id: 'art238_agreement_referral',
@@ -617,7 +617,7 @@ function buildStageSpec(
             eventType: 'art238_result',
             art238Outcome: 'agreement_referral',
             previewText:
-              'با ثبت، ارقام تعدیل‌شده روی پرونده ثبت می‌شود و پرونده به «هیات بدوی (منتظر دعوت)» می‌رود.',
+              'با ثبت، ارقام تعدیل‌شده روی پرونده ثبت می‌شود و پرونده به «در انتظار صدور برگ تشخیص یا مطالبه اصلاحی» می‌رود (و سپس ارجاع به هیأت بدوی).',
           },
           {
             id: 'art238_compliance',
@@ -1047,8 +1047,17 @@ function buildStageSpec(
 
     case 'awaiting_amended_assessment':
       return {
-        question: 'پرونده در انتظار صدور برگ تشخیص یا مطالبه اصلاحی است',
-        options: [],
+        question: 'مشخصات برگ تشخیص یا مطالبه اصلاحی صادرشده را ثبت کنید',
+        options: [
+          {
+            id: 'amended_assessment_issued',
+            title: 'ثبت برگ تشخیص جدید (اصلاحی)',
+            subtitle: 'شماره، تاریخ صدور، تاریخ ابلاغ و ارقام برگ تشخیص جدید',
+            eventType: 'amended_assessment_issued',
+            previewText:
+              'با ثبت، برگ تشخیص اصلاحی روی پرونده ثبت می‌شود.',
+          },
+        ],
       };
 
     case 'closed':
@@ -2202,7 +2211,8 @@ export const EventsCaseWorkflowModal: React.FC<
     const effectiveEvtDate =
       selectedType === 'board_invite'
         ? notificationDate || eventDate
-        : selectedType === 'final_sheet_issued'
+        : selectedType === 'final_sheet_issued' ||
+            selectedType === 'amended_assessment_issued'
           ? notificationDate || issueDate || eventDate
           : eventDate;
 
@@ -3828,8 +3838,8 @@ export const EventsCaseWorkflowModal: React.FC<
                             <div>
                               <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                                 {isHearingLabel
-                                  ? 'مکان جلسه استماع *'
-                                  : 'مکان جلسهٔ هیأت *'}
+                                  ? 'مکان جلسه استماع (اختیاری)'
+                                  : 'مکان جلسهٔ هیأت (اختیاری)'}
                               </label>
                               <input
                                 type="text"
@@ -3888,8 +3898,8 @@ export const EventsCaseWorkflowModal: React.FC<
                       <div>
                         <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                           {selectedType === 'divan_official_expert'
-                            ? 'نام کارشناس رسمی دادگستری *'
-                            : 'نام کارشناس / مجری قرار *'}
+                            ? 'نام کارشناس رسمی دادگستری (اختیاری)'
+                            : 'نام کارشناس / مجری قرار (اختیاری)'}
                         </label>
                         <input
                           type="text"
@@ -4054,9 +4064,9 @@ export const EventsCaseWorkflowModal: React.FC<
                           <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                             {selectedType === 'art238_expert_order' ||
                             selectedType === 'board_expert_order'
-                              ? 'تاریخ قرار کارشناسی *'
+                              ? 'تاریخ قرار کارشناسی (اختیاری)'
                               : selectedType === 'divan_official_expert'
-                                ? 'تاریخ ارجاع به کارشناس رسمی *'
+                                ? 'تاریخ ارجاع به کارشناس رسمی (اختیاری)'
                                 : selectedType === 'board_verdict'
                                   ? 'تاریخ صدور رأی *'
                                   : 'تاریخ'}

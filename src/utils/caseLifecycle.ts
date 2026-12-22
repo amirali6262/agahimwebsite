@@ -477,16 +477,18 @@ export function deriveTaxCaseState(
   };
 
   let informationalDeadline: DerivedDeadlineInfo | undefined;
-  let minActionDate = rootBaseDate || '';
+  let minActionDate = '';
 
   for (const evt of activeEvents) {
-    if (evt.eventDate) {
+    // Use the best available chronological date for the event (notificationDate > issueDate > eventDate)
+    const evtDate = evt.notificationDate || evt.issueDate || evt.eventDate;
+    if (evtDate) {
       if (!minActionDate) {
-        minActionDate = evt.eventDate;
+        minActionDate = evtDate;
       } else {
-        const cmp = compareJalaliDates(evt.eventDate, minActionDate);
+        const cmp = compareJalaliDates(evtDate, minActionDate);
         if (cmp !== null && cmp > 0) {
-          minActionDate = evt.eventDate;
+          minActionDate = evtDate;
         }
       }
     }
@@ -585,10 +587,25 @@ export function deriveTaxCaseState(
 
       case 'art238_result': {
         informationalDeadline = undefined;
-        if (
-          evt.art238Outcome === 'agreement' ||
-          evt.art238Outcome === 'compliance'
-        ) {
+        if (evt.art238Outcome === 'agreement') {
+          stageId = 'awaiting_amended_assessment';
+          boardLevel = undefined;
+          nextDeadline = {
+            date: null,
+            kind: 'none',
+            label: 'در انتظار صدور برگ تشخیص یا مطالبه اصلاحی',
+          };
+        } else if (evt.art238Outcome === 'agreement_referral') {
+          stageId = 'awaiting_amended_assessment';
+          boardLevel = 'primary';
+          isPostExpertHearingPending = false;
+          isCurrentBoardSessionHearing = false;
+          nextDeadline = {
+            date: null,
+            kind: 'none',
+            label: 'در انتظار صدور برگ تشخیص یا مطالبه اصلاحی',
+          };
+        } else if (evt.art238Outcome === 'compliance') {
           stageId = 'awaiting_final_sheet';
           boardLevel = undefined;
           nextDeadline = {
@@ -733,8 +750,25 @@ export function deriveTaxCaseState(
       }
 
       case 'amended_assessment_issued': {
-        // ثبت برگ تشخیص جدید (اصلاحی) — پرونده همچنان منتظر برگ قطعی می‌ماند
-        stageId = 'awaiting_final_sheet';
+        // ثبت برگ تشخیص جدید (اصلاحی)
+        if (boardLevel === 'primary') {
+          // در صورت ارجاع به هیأت (توافق نهایی نشد): پس از صدور برگ تشخیص اصلاحی → منتظر دعوت هیأت بدوی
+          stageId = 'board_primary_waiting_invite';
+          isPostExpertHearingPending = false;
+          isCurrentBoardSessionHearing = false;
+          nextDeadline = {
+            date: null,
+            kind: 'none',
+            label: `در انتظار ابلاغ دعوت ${BOARD_LEVEL_LABELS.primary}`,
+          };
+        } else {
+          stageId = 'awaiting_final_sheet';
+          nextDeadline = {
+            date: null,
+            kind: 'none',
+            label: 'منتظر صدور برگ قطعی',
+          };
+        }
         informationalDeadline = undefined;
         break;
       }
@@ -1066,6 +1100,10 @@ export function deriveTaxCaseState(
     }
   }
 
+  if (!minActionDate && rootBaseDate) {
+    minActionDate = rootBaseDate;
+  }
+
   const canFileArt251AfterClosed = !hasArt251Visited && !closedByManualAction;
   const stageDef = STAGE_DEFINITIONS[stageId];
   const allowedActions = getAllowedActionsForStage(
@@ -1264,9 +1302,16 @@ export function validateCaseEventInput(
   }
 
   // 1. Validate eventDate format, non-future (except board hearingDate), and >= minActionDate
-  if (!parseJalaliString(input.eventDate)) {
-    fieldErrors.eventDate = 'لطفاً تاریخ معتبر شمسی وارد کنید.';
-  } else {
+  // برای قرار کارشناسی، تاریخ قرار اختیاری شده است
+  const isExpertOrderType =
+    input.type === 'art238_expert_order' ||
+    input.type === 'board_expert_order' ||
+    input.type === 'divan_official_expert';
+  if (input.eventDate && !parseJalaliString(input.eventDate)) {
+    if (!isExpertOrderType) {
+      fieldErrors.eventDate = 'لطفاً تاریخ معتبر شمسی وارد کنید.';
+    }
+  } else if (input.eventDate) {
     const cmpFuture = compareJalaliDates(input.eventDate, todayStr);
     if (cmpFuture !== null && cmpFuture > 0) {
       fieldErrors.eventDate = 'تاریخ رویداد نمی‌تواند در آینده باشد.';
@@ -1360,9 +1405,7 @@ export function validateCaseEventInput(
     if (!input.hearingTime?.trim()) {
       fieldErrors.hearingTime = 'ساعت جلسهٔ هیأت را وارد کنید.';
     }
-    if (!input.hearingLocation?.trim()) {
-      fieldErrors.hearingLocation = 'مکان جلسهٔ هیأت را وارد کنید.';
-    }
+    // مکان جلسهٔ هیأت اختیاری است
     if (
       input.reinviteReasonKind === 'taxpayer_request' &&
       !input.taxAdministrationApproved
@@ -1373,9 +1416,7 @@ export function validateCaseEventInput(
   }
 
   if (input.type === 'art238_expert_order') {
-    if (!input.expertName?.trim()) {
-      fieldErrors.expertName = 'نام کارشناس الزامی است.';
-    }
+    // نام کارشناس / مجری قرار اختیاری شد
     if (input.expertExecutionDate && !parseJalaliString(input.expertExecutionDate)) {
       fieldErrors.expertExecutionDate = 'تاریخ اجرای قرار معتبر نیست.';
     } else if (input.expertExecutionDate) {
@@ -1398,9 +1439,7 @@ export function validateCaseEventInput(
   }
 
   if (input.type === 'board_expert_order' || input.type === 'divan_official_expert') {
-    if (!input.expertName?.trim()) {
-      fieldErrors.expertName = 'نام کارشناس الزامی است.';
-    }
+    // نام کارشناس / مجری قرار اختیاری شد
   }
 
   if (input.type === 'art238_result') {

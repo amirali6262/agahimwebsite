@@ -1161,7 +1161,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         case 'awaiting_final_sheet':
           return 'ثبت برگ قطعی';
         case 'awaiting_amended_assessment':
-          return null;
+          return 'ثبت برگ تشخیص اصلاحی';
         case 'board_primary_waiting_invite':
         case 'board_appeal_waiting_invite':
         case 'board_parallel_waiting_invite':
@@ -1262,12 +1262,12 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   };
 
   const renderChainsTable = (items: TaxCaseChain[]) => (
-    <div className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] overflow-hidden">
-      <div className="overflow-x-auto">
+          <div className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] overflow-hidden">
+      <div className="overflow-x-auto ml-[38px]">
         <table className="w-full text-right border-collapse">
           <thead>
             <tr className="border-b border-[var(--p-border)] bg-[var(--p-surface-low)] text-[11px] font-semibold text-[var(--p-text-muted)]">
-              <th className="py-2.5 px-4">پرونده</th>
+              <th className="py-1.5 px-3">پرونده</th>
               <th className="py-2.5 px-4">مبلغ کل بدهی</th>
               <th className="py-2.5 px-4">وضعیت پرونده</th>
               <th className="py-2.5 px-4">مهلت اقدام</th>
@@ -1343,36 +1343,28 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   }}
                   className="hover:bg-[var(--p-surface-low)]/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-primary)] transition-colors cursor-pointer"
                 >
-                  {/* Col 1: Title + clean unboxed metadata */}
-                  <td className="py-2 px-4">
-                    <div className="flex items-center gap-2">
-                      <p className="font-bold text-[var(--p-text)]">
+                  {/* Col 1: Title + clean unboxed metadata (single line, max ~1cm row) */}
+                  <td className="py-1 px-3">
+                    <div className="flex items-center gap-1.5 flex-wrap leading-tight">
+                      <p className="font-bold text-[12px] text-[var(--p-text)] truncate max-w-[180px]">
                         {formatDocumentTitle(latest)}
                       </p>
                       {chain.nodes.length > 1 && (
-                        <span className="px-1.5 py-0.5 rounded bg-[var(--p-surface-container)] text-[var(--p-primary-text)] text-[10px] font-semibold">
-                          · {toPersianDigits(chain.nodes.length)} مرحله
+                        <span className="px-1 py-0 rounded bg-[var(--p-surface-container)] text-[var(--p-primary-text)] text-[9px] font-semibold">
+                          {toPersianDigits(chain.nodes.length)} مرحله
                         </span>
                       )}
                       {totalAttachments > 0 && (
-                        <span className="text-[10px] font-semibold text-[var(--p-text-muted)]">
-                          · {toPersianDigits(totalAttachments)} سند
+                        <span className="text-[9px] font-semibold text-[var(--p-text-muted)]">
+                          {toPersianDigits(totalAttachments)} سند
                         </span>
                       )}
-                    </div>
-                    <p className="text-[11px] text-[var(--p-text-muted)] mt-0.5">
-                      <span>{latest.taxType}</span>
-                      {latest.season && (
-                        <>
-                          {' · '}
-                          <span>فصل {latest.season}</span>
-                        </>
-                      )}
-                      {' · '}
-                      <span className="font-mono-num">
-                        سال {toPersianDigits(latest.fiscalYear)}
+                      <span className="text-[9px] text-[var(--p-text-muted)] truncate">
+                        {latest.taxType}
+                        {latest.season ? ` · فصل ${latest.season}` : ''}
+                        {' · سال '}{toPersianDigits(latest.fiscalYear)}
                       </span>
-                    </p>
+                    </div>
                   </td>
 
                   {/* Col 2: Total Debt */}
@@ -1636,13 +1628,13 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
     },
     {
       id: 'cases',
-      label: 'لیست پرونده‌ها و داده‌ها',
+      label: 'لیست پرونده ها',
       icon: <List className="w-4 h-4 shrink-0" />,
       meta: toPersianDigits(chains.length),
     },
     {
       id: 'calendar',
-      label: 'تقویم سررسید و هشدارها',
+      label: 'تقویم مالیاتی',
       icon: <CalendarDays className="w-4 h-4 shrink-0" />,
       meta:
         upcomingCalendarAlerts.length > 0
@@ -1652,7 +1644,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
     },
     {
       id: 'reports',
-      label: 'گزارش‌ها و نمودارها',
+      label: 'گزارشات',
       icon: <BarChart3 className="w-4 h-4 shrink-0" />,
     },
   ];
@@ -1736,7 +1728,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         <aside
           aria-label="منوی عمودی پرتال مشتریان"
           className={`no-print w-full shrink-0 lg:sticky lg:top-[72px] rounded-2xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] flex flex-col gap-4 transition-[width] duration-150 ${
-            sidebarCompact ? 'p-4 lg:p-3 lg:w-[72px]' : 'p-4 lg:w-[260px]'
+            sidebarCompact ? 'p-4 lg:p-3 lg:w-fit' : 'p-4 lg:w-fit'
           }`}
         >
           {/* Business Identity & Manual Collapse Toggle */}

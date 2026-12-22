@@ -474,7 +474,7 @@ export function getAllowedActionsForStage(
       ];
 
     case 'awaiting_amended_assessment':
-      return [];
+      return [EVENT_ACTION_CATALOG.amended_assessment_issued];
 
     case 'board_primary_waiting_invite':
     case 'board_appeal_waiting_invite':
