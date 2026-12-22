@@ -732,6 +732,13 @@ export function deriveTaxCaseState(
         break;
       }
 
+      case 'amended_assessment_issued': {
+        // ثبت برگ تشخیص جدید (اصلاحی) — پرونده همچنان منتظر برگ قطعی می‌ماند
+        stageId = 'awaiting_final_sheet';
+        informationalDeadline = undefined;
+        break;
+      }
+
       case 'final_sheet_issued': {
         stageId = 'final_sheet_issued';
         boardLevel = undefined;
@@ -1399,13 +1406,6 @@ export function validateCaseEventInput(
   if (input.type === 'art238_result') {
     if (!input.art238Outcome) {
       fieldErrors.art238Outcome = 'انتخاب نتیجهٔ ماده ۲۳۸ الزامی است.';
-    } else if (
-      (input.art238Outcome === 'agreement' ||
-        input.art238Outcome === 'agreement_referral') &&
-      !input.figures
-    ) {
-      fieldErrors.figures =
-        'در حالت توافق یا تعدیل ارقام ماده ۲۳۸، ثبت ارقام جدید الزامی است.';
     }
   }
 
@@ -1426,42 +1426,7 @@ export function validateCaseEventInput(
     }
   }
 
-  // در توافق ماده ۲۳۸ پیش از صدور برگ قطعی، برگ تشخیص جدید صادر می‌شود
-  const producesNewAssessment =
-    input.type === 'art238_result' &&
-    (input.art238Outcome === 'agreement' ||
-      input.art238Outcome === 'agreement_referral');
-  if (producesNewAssessment) {
-    if (!input.newAssessmentIssueDate || !parseJalaliString(input.newAssessmentIssueDate)) {
-      fieldErrors.newAssessmentIssueDate = 'تاریخ صدور برگ تشخیص جدید الزامی است.';
-    } else {
-      const cmpFuture = compareJalaliDates(input.newAssessmentIssueDate, todayStr);
-      if (cmpFuture !== null && cmpFuture > 0) {
-        fieldErrors.newAssessmentIssueDate = 'تاریخ صدور برگ تشخیص جدید نمی‌تواند در آینده باشد.';
-      }
-    }
-    if (
-      !input.newAssessmentNotificationDate ||
-      !parseJalaliString(input.newAssessmentNotificationDate)
-    ) {
-      fieldErrors.newAssessmentNotificationDate = 'تاریخ ابلاغ برگ تشخیص جدید الزامی است.';
-    } else {
-      const cmpFuture = compareJalaliDates(input.newAssessmentNotificationDate, todayStr);
-      if (cmpFuture !== null && cmpFuture > 0) {
-        fieldErrors.newAssessmentNotificationDate = 'تاریخ ابلاغ برگ تشخیص جدید نمی‌تواند در آینده باشد.';
-      }
-      const newSheetIssue = input.newAssessmentIssueDate;
-      if (newSheetIssue && parseJalaliString(newSheetIssue)) {
-        const cmpIssue = compareJalaliDates(
-          input.newAssessmentNotificationDate,
-          newSheetIssue,
-        );
-        if (cmpIssue !== null && cmpIssue < 0) {
-          fieldErrors.newAssessmentNotificationDate = 'تاریخ ابلاغ برگ تشخیص جدید نمی‌تواند قبل از تاریخ صدور آن باشد.';
-        }
-      }
-    }
-  }
+  // برگ تشخیص جدید اکنون به‌صورت رویداد جداگانه ثبت می‌شود
 
   if (input.type === 'board_primary_post_verdict') {
     if (!input.primaryPostVerdictChoice) {
@@ -1494,6 +1459,21 @@ export function validateCaseEventInput(
     }
   }
 
+  if (input.type === 'amended_assessment_issued') {
+    if (!input.documentNumber?.trim()) {
+      fieldErrors.documentNumber = 'شمارهٔ برگ تشخیص جدید الزامی است.';
+    }
+    if (!input.issueDate || !parseJalaliString(input.issueDate)) {
+      fieldErrors.issueDate = 'تاریخ صدور برگ تشخیص جدید الزامی است.';
+    }
+    if (!input.notificationDate || !parseJalaliString(input.notificationDate)) {
+      fieldErrors.notificationDate = 'تاریخ ابلاغ برگ تشخیص جدید الزامی است.';
+    }
+    if (!input.figures) {
+      fieldErrors.figures = 'ثبت ارقام برگ تشخیص جدید الزامی است.';
+    }
+  }
+
   if (input.type === 'supreme_complaint') {
     if (!input.documentNumber?.trim()) {
       fieldErrors.documentNumber = 'شمارهٔ ثبت شکایت شورای عالی الزامی است.';
@@ -1517,9 +1497,7 @@ export function validateCaseEventInput(
     input.type === 'divan_final_verdict' ||
     input.type === 'art251_verdict'
   ) {
-    if (!input.figures) {
-      fieldErrors.figures = 'ثبت ارقام رأی نهایی الزامی است.';
-    }
+    // ارقام در این مراحل ثبت نمی‌شود؛ برگ قطعی جدید جداگانه ثبت می‌شود
   }
 
   if (input.type === 'case_closed' && !input.closingReason) {

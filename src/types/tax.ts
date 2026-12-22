@@ -247,6 +247,7 @@ export type CaseEventType =
   | 'deadline_expired_no_action'
   | 'art238_expert_order'
   | 'art238_result'
+  | 'amended_assessment_issued'
   | 'board_invite'
   | 'board_expert_order'
   | 'board_verdict'

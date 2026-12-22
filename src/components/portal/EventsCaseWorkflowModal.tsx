@@ -1622,17 +1622,8 @@ export const EventsCaseWorkflowModal: React.FC<
 
   const usesFiguresEditor = useMemo(() => {
     if (!selectedType) return false;
-    if (selectedType === 'art238_result') {
-      return (
-        art238Outcome === 'agreement' ||
-        art238Outcome === 'agreement_referral'
-      );
-    }
-    return (
-      selectedType === 'final_sheet_issued' ||
-      selectedType === 'divan_final_verdict' ||
-      selectedType === 'art251_verdict'
-    );
+    if (selectedType === 'amended_assessment_issued') return true;
+    return selectedType === 'final_sheet_issued';
   }, [selectedType, art238Outcome]);
 
   const isWithholdingFinalSheet =
@@ -2240,12 +2231,14 @@ export const EventsCaseWorkflowModal: React.FC<
         return {
           ...baseInput,
           art238Outcome,
-          ...newAssessmentFields,
-          figures:
-            art238Outcome === 'agreement' ||
-            art238Outcome === 'agreement_referral'
-              ? effectiveEventFigures
-              : undefined,
+        };
+      case 'amended_assessment_issued':
+        return {
+          ...baseInput,
+          documentNumber: toEnglishDigits(documentNumber).trim() || undefined,
+          issueDate,
+          notificationDate,
+          figures: effectiveEventFigures,
         };
       case 'board_invite':
         return {
@@ -2835,7 +2828,6 @@ export const EventsCaseWorkflowModal: React.FC<
     : derived.nextDeadline.date
       ? `مهلت: ${toPersianDigits(derived.nextDeadline.date)}`
       : derived.nextDeadline.label;
-  const debtChipText = `بدهی فعلی: ${formatRials(derived.effectiveDebtRials)} · اصل مالیات: ${formatRials(derived.effectiveFigures.assessedTaxRials ?? 0)} · اصل بدهی مالیاتی: ${formatRials(Math.max(0, (derived.effectiveFigures.assessedTaxRials ?? 0) - (derived.effectiveFigures.article105IncentiveRials ?? 0) - (derived.effectiveFigures.paidTaxRials ?? 0)))} · جمع کل جرایم: ${formatRials(derived.effectiveFigures.taxPenaltiesRials ?? 0)} · جمع کل بدهی اصل و جرایم: ${formatRials(Math.max(0, (derived.effectiveFigures.assessedTaxRials ?? 0) - (derived.effectiveFigures.article105IncentiveRials ?? 0) - (derived.effectiveFigures.paidTaxRials ?? 0)) + (derived.effectiveFigures.taxPenaltiesRials ?? 0))}`;
 
   // Financial fields split: primary fields (درآمد مشمول و مالیات متعلق؛ در تعدیل رأی هیأت به همراه بخشودگی مالیاتی) upfront, rest expandable
   const allFormFields = formConfig?.fields ?? [];
@@ -2855,6 +2847,7 @@ export const EventsCaseWorkflowModal: React.FC<
   const requiresDocumentNumber =
     selectedType === 'final_sheet_issued' ||
     selectedType === 'supreme_complaint' ||
+    selectedType === 'amended_assessment_issued' ||
     isBoardVerdictAdjust;
 
   // Preview message above submit buttons
@@ -2901,9 +2894,6 @@ export const EventsCaseWorkflowModal: React.FC<
             </span>
             <span className="inline-flex items-center rounded-lg bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3 py-1 text-[11px] font-mono-num text-[var(--p-text-muted)]">
               {timingChipText}
-            </span>
-            <span className="inline-flex items-center rounded-lg bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3 py-1 text-[11px] font-bold tabular-nums text-[var(--p-text)]">
-              {debtChipText}
             </span>
 
             {/* "..." Overflow Menu */}
@@ -3941,7 +3931,8 @@ export const EventsCaseWorkflowModal: React.FC<
                   {/* Supreme Complaint Document Number */}
                   {requiresDocumentNumber &&
                     selectedType !== 'final_sheet_issued' &&
-                    selectedType !== 'board_verdict' && (
+                    selectedType !== 'board_verdict' &&
+                    selectedType !== 'amended_assessment_issued' && (
                       <div>
                         <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                           شماره ثبت شکایت شورای عالی *
@@ -3962,9 +3953,73 @@ export const EventsCaseWorkflowModal: React.FC<
                       </div>
                     )}
 
+                  {/* Amended Assessment Document Number */}
+                  {selectedType === 'amended_assessment_issued' && (
+                    <div>
+                      <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                        شمارهٔ برگ تشخیص جدید *
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={documentNumber}
+                        onChange={(e) => setDocumentNumber(e.target.value)}
+                        placeholder="مثلاً 1403-9201"
+                        className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+                      />
+                      {showErrors &&
+                        validationResult.fieldErrors.documentNumber && (
+                          <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
+                            {validationResult.fieldErrors.documentNumber}
+                          </p>
+                        )}
+                    </div>
+                  )}
+
+                  {/* Amended Assessment Dates */}
+                  {selectedType === 'amended_assessment_issued' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                          تاریخ صدور برگ تشخیص جدید *
+                        </label>
+                        <JalaliDatePicker
+                          compact
+                          value={issueDate}
+                          onChange={setIssueDate}
+                          ariaLabel="تاریخ صدور برگ تشخیص جدید"
+                        />
+                        {showErrors &&
+                          validationResult.fieldErrors.issueDate && (
+                            <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
+                              {validationResult.fieldErrors.issueDate}
+                            </p>
+                          )}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                          تاریخ ابلاغ برگ تشخیص جدید *
+                        </label>
+                        <JalaliDatePicker
+                          compact
+                          value={notificationDate}
+                          onChange={setNotificationDate}
+                          ariaLabel="تاریخ ابلاغ برگ تشخیص جدید"
+                        />
+                        {showErrors &&
+                          validationResult.fieldErrors.notificationDate && (
+                            <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
+                              {validationResult.fieldErrors.notificationDate}
+                            </p>
+                          )}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Date Field */}
                   {selectedType !== 'board_invite' &&
-                    selectedType !== 'final_sheet_issued' && (
+                    selectedType !== 'final_sheet_issued' &&
+                    selectedType !== 'amended_assessment_issued' && (
                       <div
                         className={
                           isBoardVerdictAdjust
@@ -4041,80 +4096,7 @@ export const EventsCaseWorkflowModal: React.FC<
                       </div>
                     )}
 
-                  {/* برگ تشخیص جدید پس از تعدیل ارقام — جزئی از مراحل اعتراض همین پرونده */}
-                  {producesNewAssessment && (
-                    <div className="rounded-2xl border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] p-3.5 space-y-2.5">
-                      <div className="space-y-0.5">
-                        <p className="text-xs font-extrabold text-[var(--p-primary-text)]">
-                          برگ تشخیص جدید صادر شد (جزئی از مراحل اعتراض همین پرونده)
-                        </p>
-                        <p className="text-[11px] text-[var(--p-text-muted)] leading-relaxed">
-                          با تعدیل ارقام، برگ تشخیص جدید با مشخصات زیر در همین پرونده ثبت
-                          می‌شود و پرونده جدیدی ساخته نمی‌شود.
-                        </p>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
-                            شماره برگ تشخیص جدید
-                          </label>
-                          <input
-                            type="text"
-                            dir="ltr"
-                            value={newAssessmentNumber}
-                            onChange={(e) => setNewAssessmentNumber(e.target.value)}
-                            placeholder="مثال: 1400-1234"
-                            className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
-                            تاریخ صدور برگ تشخیص جدید *
-                          </label>
-                          <JalaliDatePicker
-                            compact
-                            value={newAssessmentIssueDate}
-                            onChange={setNewAssessmentIssueDate}
-                            ariaLabel="تاریخ صدور برگ تشخیص جدید"
-                          />
-                          {showErrors &&
-                            validationResult.fieldErrors.newAssessmentIssueDate && (
-                              <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
-                                {validationResult.fieldErrors.newAssessmentIssueDate}
-                              </p>
-                            )}
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
-                            تاریخ ابلاغ برگ تشخیص جدید *
-                          </label>
-                          <JalaliDatePicker
-                            compact
-                            value={newAssessmentNotificationDate}
-                            onChange={setNewAssessmentNotificationDate}
-                            ariaLabel="تاریخ ابلاغ برگ تشخیص جدید"
-                          />
-                          {showErrors &&
-                            validationResult.fieldErrors
-                              .newAssessmentNotificationDate && (
-                              <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
-                                {
-                                  validationResult.fieldErrors
-                                    .newAssessmentNotificationDate
-                                }
-                              </p>
-                            )}
-                        </div>
-                      </div>
-                      {newAssessmentDueDate && (
-                        <p className="text-[11px] font-semibold text-[var(--p-text)] tabular-nums">
-                          مهلت اعتراض به برگ تشخیص جدید (
-                          {toPersianDigits(DEADLINE_CONFIG.assessmentObjectionDays)}{' '}
-                          روز از ابلاغ): {toPersianDigits(newAssessmentDueDate)}
-                        </p>
-                      )}
-                    </div>
-                  )}
+
 
                   {/* Auto-Paired Follow-up Board Re-Invite Section when inserting board_expert_order before board_verdict */}
                   {requiresPairedBoardReinvite && (

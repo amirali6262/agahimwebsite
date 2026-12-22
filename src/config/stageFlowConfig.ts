@@ -347,6 +347,11 @@ export const EVENT_ACTION_CATALOG: Record<CaseEventType, StageActionConfig> = {
     title: 'ثبت نتیجه ماده ۲۳۸',
     subtitle: 'توافق (ارقام جدید)، تمکین یا عدم توافق و ارجاع به هیأت بدوی',
   },
+  amended_assessment_issued: {
+    eventType: 'amended_assessment_issued',
+    title: 'ثبت برگ تشخیص جدید (اصلاحی)',
+    subtitle: 'شماره، تاریخ صدور، تاریخ ابلاغ و ارقام برگ تشخیص جدید',
+  },
   board_invite: {
     eventType: 'board_invite',
     title: 'ثبت دعوت به هیأت',
@@ -463,7 +468,10 @@ export function getAllowedActionsForStage(
       ];
 
     case 'awaiting_final_sheet':
-      return [EVENT_ACTION_CATALOG.final_sheet_issued];
+      return [
+        EVENT_ACTION_CATALOG.amended_assessment_issued,
+        EVENT_ACTION_CATALOG.final_sheet_issued,
+      ];
 
     case 'awaiting_amended_assessment':
       return [];
