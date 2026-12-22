@@ -3104,8 +3104,8 @@ export const EventsCaseWorkflowModal: React.FC<
         onSubmit={handleSubmit}
         className="flex-1 min-h-0 flex flex-col overflow-hidden"
       >
-        <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable] px-4 sm:px-8 py-4 sm:py-5">
-          <div className="min-h-full flex flex-col gap-3">
+        <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable] px-3 sm:px-6 py-3 sm:py-4">
+          <div className="min-h-full flex flex-col gap-2.5">
           {/* Optional Floating Drawers from "..." menu */}
           {(voidPanelOpen || historyOpen) && (
             <div className="shrink-0 space-y-2">
@@ -3255,26 +3255,26 @@ export const EventsCaseWorkflowModal: React.FC<
             <div
               className={`w-full my-auto ${
                 showMultipleChoiceCards
-                  ? 'grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start'
-                  : 'flex flex-col gap-4'
+                  ? 'grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-start'
+                  : 'flex flex-col gap-3'
               }`}
             >
               {/* RIGHT COLUMN (or Top Heading when single option): Question + Radio Options */}
               <div
                 className={
                   showMultipleChoiceCards
-                    ? 'lg:col-span-5 space-y-3'
-                    : 'w-full space-y-2'
+                    ? 'lg:col-span-5 space-y-2'
+                    : 'w-full space-y-1.5'
                 }
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-base sm:text-xl font-extrabold text-[var(--p-text)]">
+                  <h3 className="text-sm sm:text-base font-extrabold text-[var(--p-text)]">
                     {displayQuestion}
                   </h3>
                 </div>
 
                 {(derived.pendingNoActionProposal || derived.notes.length > 0) && (
-                  <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3 py-2 space-y-1 text-[11px] text-[var(--p-text)]">
+                  <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-2.5 py-1.5 space-y-0.5 text-[10px] text-[var(--p-text)]">
                     {derived.pendingNoActionProposal && (
                       <p className="flex items-center gap-1.5 font-bold text-[var(--p-warning-text)]">
                         <BellRing className="w-3.5 h-3.5 shrink-0" />
@@ -3295,7 +3295,7 @@ export const EventsCaseWorkflowModal: React.FC<
 
                 {showMultipleChoiceCards && (
                   <div
-                    className="space-y-2.5"
+                    className="space-y-1.5"
                     role="radiogroup"
                     aria-label={displayQuestion}
                   >
@@ -3308,38 +3308,38 @@ export const EventsCaseWorkflowModal: React.FC<
                           role="radio"
                           aria-checked={selected}
                           onClick={() => handleSelectOption(opt)}
-                          className={`w-full text-right rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 transition-all ${
+                          className={`w-full text-right rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all ${
                             selected
                               ? 'border-[var(--p-primary)] bg-[var(--p-surface-container)] ring-1 ring-[var(--p-primary)]'
                               : 'border-[var(--p-border)] bg-[var(--p-surface-card)] hover:border-[var(--p-primary)]/60 hover:bg-[var(--p-surface-low)]'
                           }`}
                         >
-                          <div className="min-w-0 space-y-0.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className={`text-sm font-extrabold ${selected ? 'text-[var(--p-primary-text)]' : 'text-[var(--p-text)]'}`}>
+                          <div className="min-w-0 space-y-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className={`text-xs font-extrabold ${selected ? 'text-[var(--p-primary-text)]' : 'text-[var(--p-text)]'}`}>
                                 {opt.title}
                               </span>
                               {opt.badgeText && (
-                                <span className="rounded-md bg-[var(--p-primary)] text-[var(--p-on-primary)] px-1.5 py-0.5 text-[10px] font-bold">
+                                <span className="rounded-md bg-[var(--p-primary)] text-[var(--p-on-primary)] px-1 py-0.5 text-[9px] font-bold">
                                   {opt.badgeText}
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-[var(--p-text-muted)]">
+                            <p className="text-[10px] text-[var(--p-text-muted)]">
                               {opt.subtitle}
                             </p>
                           </div>
 
                           <span
                             aria-hidden="true"
-                            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
                               selected
                                 ? 'border-[var(--p-primary)] bg-[var(--p-primary)]'
                                 : 'border-[var(--p-border)] bg-transparent'
                             }`}
                           >
                             {selected && (
-                              <span className="w-2 h-2 rounded-full bg-[var(--p-on-primary)]" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--p-on-primary)]" />
                             )}
                           </span>
                         </button>
@@ -3354,7 +3354,7 @@ export const EventsCaseWorkflowModal: React.FC<
                 <div
                   className={`${
                     showMultipleChoiceCards ? 'lg:col-span-7' : 'w-full'
-                  } rounded-2xl border border-[var(--p-border)] bg-[var(--p-surface-card)] p-4 sm:p-5 space-y-3.5 shadow-sm`}
+                  } rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] p-3 sm:p-4 space-y-2.5 shadow-sm`}
                 >
                   {/* Out-of-deadline warning */}
                   {validationResult.warnings.length > 0 && (
