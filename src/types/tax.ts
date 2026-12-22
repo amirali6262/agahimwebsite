@@ -328,6 +328,7 @@ export interface TaxCaseEvent {
   finalSheetWithholdingBreakdown?: WithholdingFinalSheetBreakdown;
   finalSheetSalaryBreakdown?: SalaryFinalSheetBreakdown;
   finalSheetArticle169Breakdown?: Article169FinalSheetBreakdown;
+  finalSheetPerformanceBreakdown?: PerformanceFinalSheetBreakdown;
   residency?: DivanResidencyType;
   supremeOutcome?: 'remand' | 'affirm';
   divanOutcome?: 'remand' | 'reject';
@@ -472,6 +473,16 @@ export interface SalaryFinalSheetBreakdown {
   paidPrincipalRials?: number; // پرداختی بابت اصل مالیات
   paidPenaltyRials?: number; // پرداختی بابت جریمه
   paidTaxRials?: number; // کسر می‌شود مالیات پرداخت شده
+}
+
+export interface PerformanceFinalSheetBreakdown {
+  regionalTaxRials?: number; // مالیات منطقه
+  exemptionsRials?: number; // کسر می‌شود معافیت‌ها و بخشودگی مالیاتی
+  regionalRateDiscountRials?: number; // تخفیف در نرخ مالیات منطقه
+  returnPaymentsRials?: number; // کسر می‌شود پرداختی مرتبط با این اظهارنامه
+  article190PenaltyRials?: number; // جدول جرائم ردیف ۱: ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها
+  concealedIncomePenaltyRials?: number; // جدول جرائم ردیف ۲: درآمدهای کتمان شده از عملکرد
+  goodComplianceRewardRials?: number; // جدول جوایز خوش حسابی ردیف ۱
 }
 
 export interface PerformancePenaltyBreakdown {

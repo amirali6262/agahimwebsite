@@ -41,6 +41,7 @@ import {
   TaxCase,
   TaxCaseEvent,
   Article169FinalSheetBreakdown,
+  PerformanceFinalSheetBreakdown,
   SalaryFinalSheetBreakdown,
   TaxCaseNumbersSnapshot,
   WithholdingFinalSheetBreakdown,
@@ -475,6 +476,78 @@ function computeArticle169Final(inputs: Article169FinalInputs) {
     paidPrincipal,
     paidPenalty,
     totalPaid,
+    debt,
+  };
+}
+
+type PerformanceFinalFieldKey =
+  | 'regionalTax'
+  | 'exemptions'
+  | 'rateDiscount'
+  | 'returnPayments'
+  | 'pen190'
+  | 'penConcealed'
+  | 'reward';
+
+type PerformanceFinalInputs = Record<PerformanceFinalFieldKey, string>;
+
+function buildPerformanceFinalInputs(
+  breakdown?: PerformanceFinalSheetBreakdown,
+  fallbackFigures?: TaxCaseNumbersSnapshot,
+  fallbackCase?: TaxCase,
+): PerformanceFinalInputs {
+  const str = (v: number | undefined) =>
+    v !== undefined && v !== 0 ? String(v) : '';
+  if (breakdown) {
+    return {
+      regionalTax: str(breakdown.regionalTaxRials),
+      exemptions: str(breakdown.exemptionsRials),
+      rateDiscount: str(breakdown.regionalRateDiscountRials),
+      returnPayments: str(breakdown.returnPaymentsRials),
+      pen190: str(breakdown.article190PenaltyRials),
+      penConcealed: str(breakdown.concealedIncomePenaltyRials),
+      reward: str(breakdown.goodComplianceRewardRials),
+    };
+  }
+  const pb = fallbackCase?.penaltyBreakdown;
+  return {
+    regionalTax: str(fallbackFigures?.assessedTaxRials),
+    exemptions: str(fallbackFigures?.taxExemptionRials),
+    rateDiscount: str(fallbackFigures?.article105IncentiveRials),
+    returnPayments: str(fallbackFigures?.paidTaxRials),
+    pen190: str(pb?.article190Rials),
+    penConcealed: str(pb?.article192Rials),
+    reward: str(fallbackFigures?.goodComplianceRewardRials),
+  };
+}
+
+function computePerformanceFinal(inputs: PerformanceFinalInputs) {
+  const num = (v: string) => parseGroupedNumber(v) ?? 0;
+  const regionalTax = num(inputs.regionalTax);
+  const exemptions = num(inputs.exemptions);
+  const rateDiscount = num(inputs.rateDiscount);
+  const returnPayments = num(inputs.returnPayments);
+  const pen190 = num(inputs.pen190);
+  const penConcealed = num(inputs.penConcealed);
+  const reward = num(inputs.reward);
+  const netTax = Math.max(
+    0,
+    regionalTax - exemptions - rateDiscount - returnPayments,
+  );
+  const totalFines = pen190 + penConcealed;
+  const totalRewards = reward;
+  const debt = Math.max(0, netTax + totalFines - totalRewards);
+  return {
+    regionalTax,
+    exemptions,
+    rateDiscount,
+    returnPayments,
+    pen190,
+    penConcealed,
+    reward,
+    netTax,
+    totalFines,
+    totalRewards,
     debt,
   };
 }
@@ -1237,6 +1310,15 @@ export const EventsCaseWorkflowModal: React.FC<
         editingEvent?.figures ?? derived.effectiveFigures,
       ),
     );
+  // برگ قطعی مالیات بر عملکرد: جدول محاسبه مالیات، جدول جرائم مالیاتی و جدول جوایز خوش حسابی
+  const [performanceFinalInputs, setPerformanceFinalInputs] =
+    useState<PerformanceFinalInputs>(() =>
+      buildPerformanceFinalInputs(
+        editingEvent?.finalSheetPerformanceBreakdown,
+        editingEvent?.figures ?? derived.effectiveFigures,
+        taxCase,
+      ),
+    );
   // برگ قطعی ماده ۱۶۹ مکرر: جدول جرائم هفت‌گانه + هزینه دادرسی، بخشودگی و پرداختی‌ها
   const [article169FinalInputs, setArticle169FinalInputs] =
     useState<Article169FinalInputs>(() =>
@@ -1428,6 +1510,13 @@ export const EventsCaseWorkflowModal: React.FC<
         taxCase,
       ),
     );
+    setPerformanceFinalInputs(
+      buildPerformanceFinalInputs(
+        targetEvt?.finalSheetPerformanceBreakdown,
+        targetEvt?.figures ?? targetDerived.effectiveFigures,
+        taxCase,
+      ),
+    );
     setSubmitError('');
     setSaveSuccessMsg('');
     setPendingBranchVoidCount(0);
@@ -1550,6 +1639,9 @@ export const EventsCaseWorkflowModal: React.FC<
   const isArticle169FinalSheet =
     selectedType === 'final_sheet_issued' &&
     taxCase.taxType === 'ماده ۱۶۹ مکرر';
+  const isPerformanceFinalSheet =
+    selectedType === 'final_sheet_issued' &&
+    taxCase.taxType === 'مالیات بر عملکرد';
 
   const effectiveEventFigures = useMemo<TaxCaseNumbersSnapshot | undefined>(() => {
     if (!selectedType) return undefined;
@@ -1593,6 +1685,18 @@ export const EventsCaseWorkflowModal: React.FC<
         goodComplianceRewardRials: 0,
       });
     }
+    if (isPerformanceFinalSheet) {
+      const calc = computePerformanceFinal(performanceFinalInputs);
+      return calculateFiguresWithFormula(taxCase, {
+        taxableIncomeRials: 0,
+        assessedTaxRials: calc.regionalTax,
+        taxPenaltiesRials: calc.totalFines,
+        article105IncentiveRials: calc.rateDiscount,
+        taxExemptionRials: calc.exemptions,
+        paidTaxRials: calc.returnPayments,
+        goodComplianceRewardRials: calc.totalRewards,
+      });
+    }
     return computedFiguresSnapshot;
   }, [
     selectedType,
@@ -1601,6 +1705,8 @@ export const EventsCaseWorkflowModal: React.FC<
     isWithholdingFinalSheet,
     isSalaryFinalSheet,
     isArticle169FinalSheet,
+    performanceFinalInputs,
+    isPerformanceFinalSheet,
     withholdingFinalInputs,
     salaryFinalInputs,
     article169FinalInputs,
@@ -2028,6 +2134,245 @@ export const EventsCaseWorkflowModal: React.FC<
     );
   };
 
+  const handlePerformanceFinalChange = (
+    key: PerformanceFinalFieldKey,
+    val: string,
+  ) => {
+    setPerformanceFinalInputs((prev) => ({...prev, [key]: val}));
+  };
+
+  const renderPerformanceFinalSheetTable = () => {
+    const calc = computePerformanceFinal(performanceFinalInputs);
+    const fieldInput = (key: PerformanceFinalFieldKey, ariaLabel: string) => (
+      <FormattedNumberInput
+        compact
+        unitLabel=""
+        value={performanceFinalInputs[key]}
+        onChange={(val) => handlePerformanceFinalChange(key, val)}
+        ariaLabel={ariaLabel}
+        className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[34px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+      />
+    );
+    const autoValue = (value: number, highlight = false) => (
+      <div
+        className={`min-h-[34px] rounded-lg border px-2.5 flex items-center ${
+          highlight
+            ? 'border-[var(--p-primary)]/40 bg-[var(--p-surface-card)]'
+            : 'border-[var(--p-border)] bg-[var(--p-surface-low)]'
+        }`}
+      >
+        <span
+          className={`font-mono-num tabular-nums truncate font-extrabold ${
+            highlight
+              ? 'text-sm text-[var(--p-primary-text)]'
+              : 'text-xs text-[var(--p-text)]'
+          }`}
+        >
+          {formatRials(value)}
+        </span>
+      </div>
+    );
+    const mainInputRow = (key: PerformanceFinalFieldKey, label: string) => (
+      <tr key={key}>
+        <td className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)] leading-snug">
+          {label}
+        </td>
+        <td className="py-1 px-1.5 w-[190px]">
+          {fieldInput(key, label)}
+        </td>
+      </tr>
+    );
+    const mainAutoRow = (
+      label: string,
+      value: number | string,
+      opts?: {highlight?: boolean; words?: boolean},
+    ) => (
+      <tr
+        key={label}
+        className={opts?.highlight ? 'bg-[var(--p-surface-container)]' : undefined}
+      >
+        <td
+          className={`py-1.5 px-2 leading-snug ${
+            opts?.words
+              ? 'text-[11px] font-bold text-[var(--p-text)]'
+              : opts?.highlight
+                ? 'text-xs font-extrabold text-[var(--p-text)]'
+                : 'text-[11px] font-semibold text-[var(--p-text)]'
+          }`}
+        >
+          {label}
+        </td>
+        <td className="py-1.5 px-1.5 w-[190px]">
+          {opts?.words ? (
+            <span className="text-[11px] font-bold text-[var(--p-primary-text)] leading-snug">
+              {value}
+            </span>
+          ) : (
+            autoValue(value as number, opts?.highlight)
+          )}
+        </td>
+      </tr>
+    );
+    const fineRow = (key: PerformanceFinalFieldKey, desc: string) => (
+      <tr key={key}>
+        <td className="py-1.5 px-2 w-[40px] text-center font-mono-num text-xs font-bold text-[var(--p-text-muted)] tabular-nums">
+          {key === 'pen190' ? toPersianDigits(1) : toPersianDigits(2)}
+        </td>
+        <td className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)] leading-snug">
+          {desc}
+        </td>
+        <td className="py-1 px-1.5 w-[190px]">
+          {fieldInput(key, `مبلغ - ${desc}`)}
+        </td>
+      </tr>
+    );
+    const concealedLabel = `درآمدهای کتمان شده از عملکرد ${toPersianDigits(
+      taxCase.fiscalYear,
+    )}`;
+    const tableHead = (descTitle: string) => (
+      <thead>
+        <tr className="bg-[var(--p-surface-low)] border-b border-[var(--p-border)] text-[11px] font-bold text-[var(--p-text)]">
+          <th className="py-1.5 px-2 w-[40px] whitespace-nowrap">ردیف</th>
+          <th className="py-1.5 px-2">{descTitle}</th>
+          <th className="py-1.5 px-2 w-[190px] whitespace-nowrap">
+            مبلغ (ریال)
+          </th>
+        </tr>
+      </thead>
+    );
+    return (
+      <div className="space-y-3">
+        <div className="rounded-xl border border-[var(--p-border)] overflow-hidden">
+          <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
+            محاسبه مالیات بر عملکرد
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-right border-collapse text-xs">
+              <thead>
+                <tr className="bg-[var(--p-surface-low)]/70 border-b border-[var(--p-border)] text-[11px] font-bold text-[var(--p-text-muted)]">
+                  <th className="py-1.5 px-2">شرح</th>
+                  <th className="py-1.5 px-2 w-[190px]">مبلغ (ریال)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--p-border)]/50">
+                {mainInputRow('regionalTax', 'مالیات منطقه')}
+                {mainInputRow(
+                  'exemptions',
+                  'کسـر می‌شود معافیت‌ها و بخشودگی مالیاتی',
+                )}
+                {mainInputRow(
+                  'rateDiscount',
+                  'تخفیف در نرخ مالیات منطقه',
+                )}
+                {mainInputRow(
+                  'returnPayments',
+                  'کسـر می‌شود پرداختی مرتبط با این اظهارنامه',
+                )}
+                {mainAutoRow('مانده مالیات متعلقه', calc.netTax)}
+                {mainAutoRow(
+                  'اضافه می‌شود مبلغ جرایم مالیاتی تا تاریخ صدور این برگ قطعی (به نقل از جدول محاسبه جرایم مالیاتی)',
+                  calc.totalFines,
+                )}
+                {mainAutoRow(
+                  'کسـر می‌شود جوایز خوش حسابی',
+                  calc.totalRewards,
+                )}
+                {mainAutoRow('جمع بدهی مالیاتی به عدد', calc.debt, {
+                  highlight: true,
+                })}
+                {mainAutoRow(
+                  'جمع بدهی مالیاتی به حروف',
+                  formatRialsInWords(calc.debt),
+                  {words: true},
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[var(--p-border)] overflow-hidden">
+          <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
+            جدول محاسبه جرایم مالیاتی
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-right border-collapse text-xs">
+              {tableHead('شرح جریمه')}
+              <tbody className="divide-y divide-[var(--p-border)]/50">
+                {fineRow(
+                  'pen190',
+                  'ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها',
+                )}
+                {fineRow('penConcealed', concealedLabel)}
+                <tr className="bg-[var(--p-surface-low)]/50">
+                  <td
+                    colSpan={2}
+                    className="py-1.5 px-2 text-[11px] font-extrabold text-[var(--p-text)]"
+                  >
+                    مجموع جرائم
+                  </td>
+                  <td className="py-1.5 px-1.5 w-[190px]">
+                    {autoValue(calc.totalFines)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[var(--p-border)] overflow-hidden">
+          <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
+            جدول محاسبه جوایز خوش حسابی
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-right border-collapse text-xs">
+              {tableHead('شرح جایزه')}
+              <tbody className="divide-y divide-[var(--p-border)]/50">
+                <tr>
+                  <td className="py-1.5 px-2 w-[40px] text-center font-mono-num text-xs font-bold text-[var(--p-text-muted)] tabular-nums">
+                    {toPersianDigits(1)}
+                  </td>
+                  <td className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)] leading-snug">
+                    ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها
+                  </td>
+                  <td className="py-1 px-1.5 w-[190px]">
+                    {fieldInput(
+                      'reward',
+                      'مبلغ - ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها',
+                    )}
+                  </td>
+                </tr>
+                <tr className="bg-[var(--p-surface-low)]/50">
+                  <td
+                    colSpan={2}
+                    className="py-1.5 px-2 text-[11px] font-extrabold text-[var(--p-text)]"
+                  >
+                    مجموع
+                  </td>
+                  <td className="py-1.5 px-1.5 w-[190px]">
+                    {autoValue(calc.totalRewards)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[var(--p-border)] p-2">
+          <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
+            توضیحات :
+          </label>
+          <textarea
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            aria-label="توضیحات"
+            className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 resize-none"
+          />
+        </div>
+      </div>
+    );
+  };
+
   // تعدیل ارقام پیش از صدور برگ قطعی، برگ تشخیص جدید را در همان مراحل اعتراض ثبت می‌کند
   // از مرحلهٔ هیأت تجدیدنظر به بعد دیگر برگ تشخیص صادر نمی‌شود و فقط برگ قطعی اصلاحی صادر می‌شود
   const producesNewAssessment =
@@ -2270,6 +2615,24 @@ export const EventsCaseWorkflowModal: React.FC<
                   parseGroupedNumber(article169FinalInputs.paidPenalty) ?? 0,
               }
             : undefined,
+          finalSheetPerformanceBreakdown: isPerformanceFinalSheet
+            ? {
+                regionalTaxRials:
+                  parseGroupedNumber(performanceFinalInputs.regionalTax) ?? 0,
+                exemptionsRials:
+                  parseGroupedNumber(performanceFinalInputs.exemptions) ?? 0,
+                regionalRateDiscountRials:
+                  parseGroupedNumber(performanceFinalInputs.rateDiscount) ?? 0,
+                returnPaymentsRials:
+                  parseGroupedNumber(performanceFinalInputs.returnPayments) ?? 0,
+                article190PenaltyRials:
+                  parseGroupedNumber(performanceFinalInputs.pen190) ?? 0,
+                concealedIncomePenaltyRials:
+                  parseGroupedNumber(performanceFinalInputs.penConcealed) ?? 0,
+                goodComplianceRewardRials:
+                  parseGroupedNumber(performanceFinalInputs.reward) ?? 0,
+              }
+            : undefined,
         };
       case 'supreme_complaint':
         return {
@@ -2366,6 +2729,8 @@ export const EventsCaseWorkflowModal: React.FC<
     salaryFinalInputs,
     isArticle169FinalSheet,
     article169FinalInputs,
+    isPerformanceFinalSheet,
+    performanceFinalInputs,
   ]);
 
   const requiresPairedBoardReinvite =
@@ -2561,6 +2926,8 @@ export const EventsCaseWorkflowModal: React.FC<
         finalSheetSalaryBreakdown: validationInput.finalSheetSalaryBreakdown,
         finalSheetArticle169Breakdown:
           validationInput.finalSheetArticle169Breakdown,
+        finalSheetPerformanceBreakdown:
+          validationInput.finalSheetPerformanceBreakdown,
         residency: validationInput.residency,
         supremeOutcome: validationInput.supremeOutcome,
         divanOutcome: validationInput.divanOutcome,
@@ -3324,7 +3691,8 @@ export const EventsCaseWorkflowModal: React.FC<
                     formConfig &&
                     !isWithholdingFinalSheet &&
                     !isSalaryFinalSheet &&
-                    !isArticle169FinalSheet && (
+                    !isArticle169FinalSheet &&
+                    !isPerformanceFinalSheet && (
                     <div className="space-y-2.5">
                       <div
                         className={`grid grid-cols-1 gap-3 ${
@@ -3492,9 +3860,13 @@ export const EventsCaseWorkflowModal: React.FC<
                       {isArticle169FinalSheet &&
                         renderArticle169FinalSheetTable()}
 
+                      {isPerformanceFinalSheet &&
+                        renderPerformanceFinalSheetTable()}
+
                       {!isWithholdingFinalSheet &&
                         !isSalaryFinalSheet &&
-                        !isArticle169FinalSheet && (
+                        !isArticle169FinalSheet &&
+                        !isPerformanceFinalSheet && (
                         <>
                       <div>
                         <label className="block text-xs font-bold text-[var(--p-text)] mb-1">

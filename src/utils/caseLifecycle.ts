@@ -24,6 +24,7 @@ import {
   isAssessmentDocument,
   NotificationType,
   Article169FinalSheetBreakdown,
+  PerformanceFinalSheetBreakdown,
   PerformancePenaltyBreakdown,
   SalaryFinalSheetBreakdown,
   WithholdingFinalSheetBreakdown,
@@ -1205,6 +1206,7 @@ export interface CaseEventValidationInput {
   finalSheetWithholdingBreakdown?: WithholdingFinalSheetBreakdown;
   finalSheetSalaryBreakdown?: SalaryFinalSheetBreakdown;
   finalSheetArticle169Breakdown?: Article169FinalSheetBreakdown;
+  finalSheetPerformanceBreakdown?: PerformanceFinalSheetBreakdown;
   figures?: TaxCaseNumbersSnapshot;
   residency?: DivanResidencyType;
   supremeOutcome?: 'remand' | 'affirm';
