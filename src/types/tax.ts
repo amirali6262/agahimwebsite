@@ -454,6 +454,21 @@ export interface WithholdingTaxBreakdown {
   other?: WithholdingCategoryAmounts; // سایر مواد قانونی و احکام بودجه
 }
 
+export interface Article169ViolationAmounts {
+  invoicesCount?: number; // تعداد صورتحساب
+  amountRials?: number; // مبلغ مورد معامله / صورتحساب مشمول جریمه
+}
+
+export interface Article169Breakdown {
+  noInvoiceIssued?: Article169ViolationAmounts; // عدم صدور صورتحساب فروش
+  noEconomicCodeOnSaleInvoices?: Article169ViolationAmounts; // عدم درج شماره اقتصادی روی صورتحساب فروش
+  noEconomicCodeOnPurchaseInvoices?: Article169ViolationAmounts; // عدم درج شماره اقتصادی روی صورتحساب خرید
+  noEconomicCodeOnContracts?: Article169ViolationAmounts; // عدم درج شماره اقتصادی روی قراردادها و اوراق
+  usingOthersEconomicCode?: Article169ViolationAmounts; // استفاده از شماره اقتصادی دیگران
+  othersUsingOwnEconomicCode?: Article169ViolationAmounts; // استفاده دیگران از شماره اقتصادی مودی
+  noTransactionListSubmitted?: Article169ViolationAmounts; // عدم ارائه فهرست معاملات در موعد مقرر
+}
+
 export interface TaxCase {
   id: string;
   businessId: string;
@@ -520,6 +535,8 @@ export interface TaxCase {
   article199PenaltyRials?: number;
   // تفکیک مالیات‌های تکلیفی (تبصره ۹ ماده ۵۳، مواد ۱۰۴، ۱۰۷ و سایر)
   withholdingBreakdown?: WithholdingTaxBreakdown;
+  // ریز جرائم ماده ۱۶۹ مکرر ق.م.م
+  article169Breakdown?: Article169Breakdown;
   createdAt: string;
   updatedAt: string;
 }

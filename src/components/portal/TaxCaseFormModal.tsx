@@ -192,6 +192,78 @@ function buildWithholdingInputs(
   };
 }
 
+type Article169CategoryKey =
+  | 'noInvoiceIssued'
+  | 'noEconomicCodeOnSaleInvoices'
+  | 'noEconomicCodeOnPurchaseInvoices'
+  | 'noEconomicCodeOnContracts'
+  | 'usingOthersEconomicCode'
+  | 'othersUsingOwnEconomicCode'
+  | 'noTransactionListSubmitted';
+
+type Article169FieldKey = 'invoicesCount' | 'amount';
+
+type Article169InputsState = Record<
+  Article169CategoryKey,
+  Record<Article169FieldKey, string>
+>;
+
+const ARTICLE169_CATEGORIES: readonly {
+  key: Article169CategoryKey;
+  title: string;
+  percent: number;
+}[] = [
+  {key: 'noInvoiceIssued', title: 'عدم صدور صورتحساب فروش', percent: 2},
+  {
+    key: 'noEconomicCodeOnSaleInvoices',
+    title:
+      'عدم درج شماره اقتصادی مودی یا طرف معامله بر روی صورتحساب‌های فروش',
+    percent: 2,
+  },
+  {
+    key: 'noEconomicCodeOnPurchaseInvoices',
+    title:
+      'عدم درج شماره اقتصادی مودی یا طرف معامله بر روی صورتحساب‌های خرید',
+    percent: 2,
+  },
+  {
+    key: 'noEconomicCodeOnContracts',
+    title: 'عدم درج شماره اقتصادی مودی بر روی قراردادها، اوراق و فرم‌ها',
+    percent: 2,
+  },
+  {
+    key: 'usingOthersEconomicCode',
+    title: 'استفاده از شماره اقتصادی دیگران برای معاملات مودی',
+    percent: 2,
+  },
+  {
+    key: 'othersUsingOwnEconomicCode',
+    title: 'استفاده از شماره اقتصادی مودی برای معاملات دیگران',
+    percent: 2,
+  },
+  {
+    key: 'noTransactionListSubmitted',
+    title: 'عدم ارائه فهرست معاملات در موعد مقرر',
+    percent: 1,
+  },
+];
+
+function buildArticle169Inputs(
+  source?: Partial<TaxCase> | null,
+): Article169InputsState {
+  const bd = source?.article169Breakdown;
+  const out = {} as Article169InputsState;
+  for (const def of ARTICLE169_CATEGORIES) {
+    const cat = bd?.[def.key];
+    out[def.key] = {
+      invoicesCount:
+        cat?.invoicesCount !== undefined ? String(cat.invoicesCount) : '',
+      amount: cat?.amountRials !== undefined ? String(cat.amountRials) : '',
+    };
+  }
+  return out;
+}
+
 interface AdvancedStageOption {
   stage: WorkflowStageId;
   label: string;
@@ -510,6 +582,12 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
       buildWithholdingInputs(initialCase ?? draftTemplate),
   );
 
+  // ماده ۱۶۹ مکرر: ریز جرائم هفت‌گانه (تعداد صورتحساب و مبلغ مورد معامله)
+  const [article169Inputs, setArticle169Inputs] = useState(
+    (): Article169InputsState =>
+      buildArticle169Inputs(initialCase ?? draftTemplate),
+  );
+
   const [isPenaltyBreakdownOpen, setIsPenaltyBreakdownOpen] =
     useState<boolean>(false);
 
@@ -524,6 +602,22 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   const isSeasonalTax = activeConfig?.periodType === 'seasonal';
   const isSalaryTax = taxType === 'مالیات بر حقوق';
   const isWithholdingTax = taxType === 'مالیات تکلیفی';
+  const isArticle169Tax = taxType === 'ماده ۱۶۹ مکرر';
+  const isCompactDetailsTax =
+    isSalaryTax || isWithholdingTax || isArticle169Tax;
+  const article169Totals = useMemo(() => {
+    let amounts = 0;
+    let penalties = 0;
+    let invoicesCount = 0;
+    for (const def of ARTICLE169_CATEGORIES) {
+      const entry = article169Inputs[def.key];
+      invoicesCount += parseGroupedNumber(entry.invoicesCount) ?? 0;
+      const amount = parseGroupedNumber(entry.amount) ?? 0;
+      amounts += amount;
+      penalties += Math.round((amount * def.percent) / 100);
+    }
+    return {amounts, penalties, invoicesCount};
+  }, [article169Inputs]);
   const withholdingTotals = useMemo(() => {
     let payments = 0;
     let tax = 0;
@@ -1091,7 +1185,15 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           }
         } else if (!isSeasonalTax || row.season !== '' || initialCase) {
           const hideMovedFields = activeConfig.periodType !== 'seasonal';
-          if (isWithholdingTax) {
+          if (isArticle169Tax) {
+            parsedFinancialValues.taxableIncomeRials = article169Totals.amounts;
+            parsedFinancialValues.article105IncentiveRials = 0;
+            parsedFinancialValues.assessedTaxRials = 0;
+            parsedFinancialValues.taxPenaltiesRials = article169Totals.penalties;
+            parsedFinancialValues.taxExemptionRials = 0;
+            parsedFinancialValues.paidTaxRials = 0;
+            parsedFinancialValues.goodComplianceRewardRials = 0;
+          } else if (isWithholdingTax) {
             parsedFinancialValues.taxableIncomeRials = withholdingTotals.payments;
             parsedFinancialValues.article105IncentiveRials = 0;
             parsedFinancialValues.assessedTaxRials = withholdingTotals.tax;
@@ -1589,6 +1691,83 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 },
               }
             : initialCase?.withholdingBreakdown,
+          article169Breakdown: isArticle169Tax
+            ? {
+                noInvoiceIssued: {
+                  invoicesCount:
+                    parseGroupedNumber(
+                      article169Inputs.noInvoiceIssued.invoicesCount,
+                    ) ?? 0,
+                  amountRials:
+                    parseGroupedNumber(article169Inputs.noInvoiceIssued.amount) ??
+                    0,
+                },
+                noEconomicCodeOnSaleInvoices: {
+                  invoicesCount:
+                    parseGroupedNumber(
+                      article169Inputs.noEconomicCodeOnSaleInvoices
+                        .invoicesCount,
+                    ) ?? 0,
+                  amountRials:
+                    parseGroupedNumber(
+                      article169Inputs.noEconomicCodeOnSaleInvoices.amount,
+                    ) ?? 0,
+                },
+                noEconomicCodeOnPurchaseInvoices: {
+                  invoicesCount:
+                    parseGroupedNumber(
+                      article169Inputs.noEconomicCodeOnPurchaseInvoices
+                        .invoicesCount,
+                    ) ?? 0,
+                  amountRials:
+                    parseGroupedNumber(
+                      article169Inputs.noEconomicCodeOnPurchaseInvoices.amount,
+                    ) ?? 0,
+                },
+                noEconomicCodeOnContracts: {
+                  invoicesCount:
+                    parseGroupedNumber(
+                      article169Inputs.noEconomicCodeOnContracts.invoicesCount,
+                    ) ?? 0,
+                  amountRials:
+                    parseGroupedNumber(
+                      article169Inputs.noEconomicCodeOnContracts.amount,
+                    ) ?? 0,
+                },
+                usingOthersEconomicCode: {
+                  invoicesCount:
+                    parseGroupedNumber(
+                      article169Inputs.usingOthersEconomicCode.invoicesCount,
+                    ) ?? 0,
+                  amountRials:
+                    parseGroupedNumber(
+                      article169Inputs.usingOthersEconomicCode.amount,
+                    ) ?? 0,
+                },
+                othersUsingOwnEconomicCode: {
+                  invoicesCount:
+                    parseGroupedNumber(
+                      article169Inputs.othersUsingOwnEconomicCode
+                        .invoicesCount,
+                    ) ?? 0,
+                  amountRials:
+                    parseGroupedNumber(
+                      article169Inputs.othersUsingOwnEconomicCode.amount,
+                    ) ?? 0,
+                },
+                noTransactionListSubmitted: {
+                  invoicesCount:
+                    parseGroupedNumber(
+                      article169Inputs.noTransactionListSubmitted
+                        .invoicesCount,
+                    ) ?? 0,
+                  amountRials:
+                    parseGroupedNumber(
+                      article169Inputs.noTransactionListSubmitted.amount,
+                    ) ?? 0,
+                },
+              }
+            : initialCase?.article169Breakdown,
           taxExemptionRials: isSalaryTax
             ? 0
             : isLegacySimpleDoc
@@ -2072,6 +2251,149 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     }
   };
 
+  const setArticle169Field = (
+    category: Article169CategoryKey,
+    field: Article169FieldKey,
+    value: string,
+  ) => {
+    const next: Article169InputsState = {
+      ...article169Inputs,
+      [category]: {...article169Inputs[category], [field]: value},
+    };
+    setArticle169Inputs(next);
+    let amounts = 0;
+    let penalties = 0;
+    for (const def of ARTICLE169_CATEGORIES) {
+      const amount = parseGroupedNumber(next[def.key].amount) ?? 0;
+      amounts += amount;
+      penalties += Math.round((amount * def.percent) / 100);
+    }
+    const firstRow = rows[0];
+    if (firstRow) {
+      updateRow(firstRow.rowId, (r) => ({
+        ...r,
+        fieldInputs: {
+          ...r.fieldInputs,
+          taxableIncomeRials: String(amounts),
+          assessedTaxRials: '0',
+          taxPenaltiesRials: String(penalties),
+        },
+      }));
+    }
+  };
+
+  const renderArticle169FinancialSection = () => {
+    const totalPenalties = article169Totals.penalties;
+    const readOnlyBoxClass =
+      'w-full min-h-[42px] rounded-xl border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] px-2.5 flex items-center justify-between gap-2';
+    return (
+      <div className="w-full max-w-6xl mx-auto flex flex-col gap-2.5">
+        <div className="overflow-x-auto rounded-xl border border-[var(--p-border)]">
+          <table className="w-full text-right border-collapse min-w-[760px]">
+            <thead>
+              <tr className="bg-[var(--p-surface-low)] border-b border-[var(--p-border)] text-[11px] font-bold text-[var(--p-text)]">
+                <th className="py-2 px-2 whitespace-nowrap w-12">ردیف</th>
+                <th className="py-2 px-2 min-w-[220px]">
+                  مصادیق عدم رعایت ضوابط
+                </th>
+                <th className="py-2 px-2 whitespace-nowrap min-w-[110px]">
+                  تعداد صورتحساب
+                </th>
+                <th className="py-2 px-2 min-w-[170px]">
+                  مبلغ مورد معامله / صورتحساب مشمول جریمه
+                </th>
+                <th className="py-2 px-2 whitespace-nowrap min-w-[76px]">
+                  درصد جریمه
+                </th>
+                <th className="py-2 px-2 whitespace-nowrap min-w-[140px]">
+                  مبلغ جریمه
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--p-border)]/60 text-xs">
+              {ARTICLE169_CATEGORIES.map((cat, idx) => {
+                const inputs = article169Inputs[cat.key];
+                const amount = parseGroupedNumber(inputs.amount) ?? 0;
+                const penalty = Math.round((amount * cat.percent) / 100);
+                return (
+                  <tr key={cat.key} className="align-middle">
+                    <td className="py-1.5 px-2 text-center font-mono-num font-bold text-[var(--p-text-muted)] tabular-nums">
+                      {toPersianDigits(idx + 1)}
+                    </td>
+                    <td className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)] leading-snug">
+                      {cat.title}
+                    </td>
+                    <td className="py-1.5 px-1.5">
+                      <FormattedNumberInput
+                        compact
+                        unitLabel=""
+                        value={inputs.invoicesCount}
+                        disabled={!isEditing}
+                        onChange={(val) =>
+                          setArticle169Field(cat.key, 'invoicesCount', val)
+                        }
+                        ariaLabel={`تعداد صورتحساب - ${cat.title}`}
+                      />
+                    </td>
+                    <td className="py-1.5 px-1.5">
+                      <FormattedNumberInput
+                        compact
+                        unitLabel=""
+                        value={inputs.amount}
+                        disabled={!isEditing}
+                        onChange={(val) =>
+                          setArticle169Field(cat.key, 'amount', val)
+                        }
+                        ariaLabel={`مبلغ مورد معامله - ${cat.title}`}
+                      />
+                    </td>
+                    <td className="py-1.5 px-2 text-center font-mono-num text-xs font-bold text-[var(--p-text)] tabular-nums whitespace-nowrap">
+                      {toPersianDigits(cat.percent)}٪
+                    </td>
+                    <td className="py-1.5 px-2">
+                      <div className="min-h-[36px] rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2 flex items-center justify-between gap-1">
+                        <span className="font-mono-num text-[11px] font-bold text-[var(--p-text)] tabular-nums truncate">
+                          {formatRials(penalty)}
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-start">
+          <div className="min-w-0">
+            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+              جمع کل جرائم (عدد)
+            </label>
+            <div className={readOnlyBoxClass}>
+              <span className="font-mono-num text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
+                {formatRials(totalPenalties)}
+              </span>
+              <Lock
+                className="w-3 h-3 text-[var(--p-primary-text)] shrink-0"
+                aria-hidden="true"
+              />
+            </div>
+          </div>
+          <div className="min-w-0">
+            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+              جمع (بحروف)
+            </label>
+            <div className={readOnlyBoxClass}>
+              <span className="text-xs font-bold text-[var(--p-primary-text)] leading-snug">
+                {formatRialsInWords(totalPenalties)}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const renderWithholdingFinancialSection = (row: CaseRowDraft) => {
     const total = withholdingTotals.total;
     const readOnlyBoxClass =
@@ -2396,6 +2718,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           </div>
         </div>
       );
+    }
+
+    if (isArticle169Tax) {
+      return renderArticle169FinancialSection();
     }
 
     if (isWithholdingTax) {
@@ -3314,7 +3640,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
               {/* ==================== RIGHT COLUMN (8 cols): Identity, Deadlines & Financial Inputs ==================== */}
               <div
                 className={`${
-                  isNewCaseDetailsStep && (isSalaryTax || isWithholdingTax)
+                  isNewCaseDetailsStep && isCompactDetailsTax
                     ? 'lg:col-span-12'
                     : 'lg:col-span-8'
                 } min-w-0 flex flex-col gap-3`}
@@ -3944,8 +4270,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                         ? 'مالیات متعلق − مالیات پرداخت شده + جریمه‌های مواد ۱۹۷ و ۱۹۹'
                         : isWithholdingTax
                           ? 'مالیات کل = مالیات‌های تکلیفی + جمع جرائم متعلقه'
-                          : (activeConfig?.formulaDescription ??
-                            'مالیات متعلق + جرائم − (مشوق ۱۰۵ + بخشودگی + پرداختی + جوائز)')}
+                          : isArticle169Tax
+                            ? 'مبلغ جریمه = مبلغ مورد معامله × درصد جریمه'
+                            : (activeConfig?.formulaDescription ??
+                              'مالیات متعلق + جرائم − (مشوق ۱۰۵ + بخشودگی + پرداختی + جوائز)')}
                     </span>
                   </div>
 
@@ -3964,7 +4292,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 {isSection2Visible &&
                   !initialCase &&
                   !isLegacySimpleDoc &&
-                  !(isSalaryTax || isWithholdingTax) && (
+                  !isCompactDetailsTax && (
                   <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-4 py-2.5 space-y-3">
                     <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--p-text)] cursor-pointer select-none">
                       <input
@@ -4223,10 +4551,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
               </div>
 
               {/* ==================== LEFT COLUMN (4 cols): Attachment & Notes ==================== */}
-              {!(
-                isNewCaseDetailsStep &&
-                (isSalaryTax || isWithholdingTax)
-              ) && (
+              {!(isNewCaseDetailsStep && isCompactDetailsTax) && (
               <aside
                 aria-label="پیوست و یادداشت"
                 className="lg:col-span-4 min-w-0 flex flex-col gap-3"
