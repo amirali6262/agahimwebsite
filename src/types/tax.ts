@@ -326,6 +326,7 @@ export interface TaxCaseEvent {
   finalSheetPenaltiesRials?: number;
   finalSheetPenaltyBreakdown?: PerformancePenaltyBreakdown;
   finalSheetWithholdingBreakdown?: WithholdingFinalSheetBreakdown;
+  finalSheetSalaryBreakdown?: SalaryFinalSheetBreakdown;
   residency?: DivanResidencyType;
   supremeOutcome?: 'remand' | 'affirm';
   divanOutcome?: 'remand' | 'reject';
@@ -444,6 +445,18 @@ export interface WithholdingFinalSheetBreakdown {
   courtCostRials?: number; // هزینه دادرسی
   paidPrincipalRials?: number; // پرداختی بابت اصل مالیات
   paidPenaltyRials?: number; // پرداختی بابت جریمه
+}
+
+export interface SalaryFinalSheetBreakdown {
+  taxBaseRials?: number; // مأخذ محاسبه مالیات
+  assessedTaxRials?: number; // مالیات متعلق
+  article197PenaltyRials?: number; // جریمه موضوع ماده ۱۹۷
+  article199PenaltyRials?: number; // جریمه موضوع ماده ۱۹۹
+  article199DelayPenaltyRials?: number; // جریمه موضوع ماده ۱۹۹ - تأخیر در پرداخت
+  courtCostRials?: number; // هزینه دادرسی
+  paidPrincipalRials?: number; // پرداختی بابت اصل مالیات
+  paidPenaltyRials?: number; // پرداختی بابت جریمه
+  paidTaxRials?: number; // کسر می‌شود مالیات پرداخت شده
 }
 
 export interface PerformancePenaltyBreakdown {
