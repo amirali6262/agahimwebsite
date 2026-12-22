@@ -327,6 +327,7 @@ export interface TaxCaseEvent {
   finalSheetPenaltyBreakdown?: PerformancePenaltyBreakdown;
   finalSheetWithholdingBreakdown?: WithholdingFinalSheetBreakdown;
   finalSheetSalaryBreakdown?: SalaryFinalSheetBreakdown;
+  finalSheetArticle169Breakdown?: Article169FinalSheetBreakdown;
   residency?: DivanResidencyType;
   supremeOutcome?: 'remand' | 'affirm';
   divanOutcome?: 'remand' | 'reject';
@@ -443,6 +444,20 @@ export interface WithholdingFinalSheetBreakdown {
   otherPenaltiesRials?: number; // جمع جرایم سایر مواد قانونی و احکام بودجه
   article199PenaltyRials?: number; // جریمه موضوع ماده ۱۹۹ - تأخیر در پرداخت
   courtCostRials?: number; // هزینه دادرسی
+  paidPrincipalRials?: number; // پرداختی بابت اصل مالیات
+  paidPenaltyRials?: number; // پرداختی بابت جریمه
+}
+
+export interface Article169FinalSheetBreakdown {
+  noInvoiceIssuedRials?: number; // ردیف ۱: عدم صدور صورتحساب فروش
+  noEconomicCodeOnSaleInvoicesRials?: number; // ردیف ۲
+  noEconomicCodeOnPurchaseInvoicesRials?: number; // ردیف ۳
+  noEconomicCodeOnContractsRials?: number; // ردیف ۴
+  usingOthersEconomicCodeRials?: number; // ردیف ۵
+  othersUsingOwnEconomicCodeRials?: number; // ردیف ۶
+  noTransactionListSubmittedRials?: number; // ردیف ۷
+  courtCostRials?: number; // اضافه می‌شود هزینه دادرسی
+  discountRials?: number; // کسر می‌شود بخشودگی جرایم
   paidPrincipalRials?: number; // پرداختی بابت اصل مالیات
   paidPenaltyRials?: number; // پرداختی بابت جریمه
 }

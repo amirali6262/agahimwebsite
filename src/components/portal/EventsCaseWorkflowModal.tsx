@@ -40,6 +40,7 @@ import {
   EntityType,
   TaxCase,
   TaxCaseEvent,
+  Article169FinalSheetBreakdown,
   SalaryFinalSheetBreakdown,
   TaxCaseNumbersSnapshot,
   WithholdingFinalSheetBreakdown,
@@ -335,6 +336,144 @@ function computeSalaryFinal(inputs: SalaryFinalInputs) {
     paidPenalty,
     paidTax,
     totalAdditions,
+    totalPaid,
+    debt,
+  };
+}
+
+type Article169FinalRowKey =
+  | 'noInvoiceIssued'
+  | 'noEconomicCodeOnSaleInvoices'
+  | 'noEconomicCodeOnPurchaseInvoices'
+  | 'noEconomicCodeOnContracts'
+  | 'usingOthersEconomicCode'
+  | 'othersUsingOwnEconomicCode'
+  | 'noTransactionListSubmitted';
+
+type Article169FinalFieldKey =
+  | Article169FinalRowKey
+  | 'courtCost'
+  | 'discount'
+  | 'paidPrincipal'
+  | 'paidPenalty';
+
+type Article169FinalInputs = Record<Article169FinalFieldKey, string>;
+
+const ARTICLE169_FINAL_ROWS: readonly {
+  key: Article169FinalRowKey;
+  label: string;
+  percent: number;
+}[] = [
+  {key: 'noInvoiceIssued', label: 'عدم صدور صورتحساب فروش', percent: 2},
+  {
+    key: 'noEconomicCodeOnSaleInvoices',
+    label:
+      'عدم درج شماره اقتصادی مودی یا طرف معامله بر روی صورتحساب‌های فروش',
+    percent: 2,
+  },
+  {
+    key: 'noEconomicCodeOnPurchaseInvoices',
+    label:
+      'عدم درج شماره اقتصادی مودی یا طرف معامله بر روی صورتحساب‌های خرید',
+    percent: 2,
+  },
+  {
+    key: 'noEconomicCodeOnContracts',
+    label: 'عدم درج شماره اقتصادی مودی بر روی قراردادها، اوراق و فرم‌ها',
+    percent: 2,
+  },
+  {
+    key: 'usingOthersEconomicCode',
+    label: 'استفاده از شماره اقتصادی دیگران برای معاملات مودی',
+    percent: 2,
+  },
+  {
+    key: 'othersUsingOwnEconomicCode',
+    label: 'استفاده از شماره اقتصادی مودی برای معاملات دیگران',
+    percent: 2,
+  },
+  {
+    key: 'noTransactionListSubmitted',
+    label: 'عدم ارائه فهرست معاملات در موعد مقرر',
+    percent: 1,
+  },
+];
+
+function buildArticle169FinalInputs(
+  breakdown?: Article169FinalSheetBreakdown,
+  fallbackCase?: TaxCase,
+): Article169FinalInputs {
+  const str = (v: number | undefined) =>
+    v !== undefined && v !== 0 ? String(v) : '';
+  const empty = {} as Article169FinalInputs;
+  for (const row of ARTICLE169_FINAL_ROWS) empty[row.key] = '';
+  empty.courtCost = '';
+  empty.discount = '';
+  empty.paidPrincipal = '';
+  empty.paidPenalty = '';
+  if (breakdown) {
+    empty.noInvoiceIssued = str(breakdown.noInvoiceIssuedRials);
+    empty.noEconomicCodeOnSaleInvoices = str(
+      breakdown.noEconomicCodeOnSaleInvoicesRials,
+    );
+    empty.noEconomicCodeOnPurchaseInvoices = str(
+      breakdown.noEconomicCodeOnPurchaseInvoicesRials,
+    );
+    empty.noEconomicCodeOnContracts = str(
+      breakdown.noEconomicCodeOnContractsRials,
+    );
+    empty.usingOthersEconomicCode = str(
+      breakdown.usingOthersEconomicCodeRials,
+    );
+    empty.othersUsingOwnEconomicCode = str(
+      breakdown.othersUsingOwnEconomicCodeRials,
+    );
+    empty.noTransactionListSubmitted = str(
+      breakdown.noTransactionListSubmittedRials,
+    );
+    empty.courtCost = str(breakdown.courtCostRials);
+    empty.discount = str(breakdown.discountRials);
+    empty.paidPrincipal = str(breakdown.paidPrincipalRials);
+    empty.paidPenalty = str(breakdown.paidPenaltyRials);
+    return empty;
+  }
+  // پیش‌پر کردن از ریز برگ تشخیص (مبلغ معامله × درصد جریمه)
+  const bd = fallbackCase?.article169Breakdown;
+  if (bd) {
+    for (const row of ARTICLE169_FINAL_ROWS) {
+      const amount = bd[row.key]?.amountRials ?? 0;
+      const penalty = Math.round((amount * row.percent) / 100);
+      if (penalty > 0) empty[row.key] = String(penalty);
+    }
+  }
+  return empty;
+}
+
+function computeArticle169Final(inputs: Article169FinalInputs) {
+  const num = (v: string) => parseGroupedNumber(v) ?? 0;
+  let penaltiesTotal = 0;
+  const rowPenalties = {} as Record<Article169FinalRowKey, number>;
+  for (const row of ARTICLE169_FINAL_ROWS) {
+    const val = num(inputs[row.key]);
+    rowPenalties[row.key] = val;
+    penaltiesTotal += val;
+  }
+  const courtCost = num(inputs.courtCost);
+  const discount = num(inputs.discount);
+  const paidPrincipal = num(inputs.paidPrincipal);
+  const paidPenalty = num(inputs.paidPenalty);
+  const totalPaid = paidPrincipal + paidPenalty;
+  const debt = Math.max(
+    0,
+    penaltiesTotal + courtCost - discount - totalPaid,
+  );
+  return {
+    rowPenalties,
+    penaltiesTotal,
+    courtCost,
+    discount,
+    paidPrincipal,
+    paidPenalty,
     totalPaid,
     debt,
   };
@@ -1098,6 +1237,14 @@ export const EventsCaseWorkflowModal: React.FC<
         editingEvent?.figures ?? derived.effectiveFigures,
       ),
     );
+  // برگ قطعی ماده ۱۶۹ مکرر: جدول جرائم هفت‌گانه + هزینه دادرسی، بخشودگی و پرداختی‌ها
+  const [article169FinalInputs, setArticle169FinalInputs] =
+    useState<Article169FinalInputs>(() =>
+      buildArticle169FinalInputs(
+        editingEvent?.finalSheetArticle169Breakdown,
+        taxCase,
+      ),
+    );
   // برگ قطعی مالیات حقوق: جدول «محاسبه مالیات حقوق»
   const [salaryFinalInputs, setSalaryFinalInputs] = useState<SalaryFinalInputs>(
     () =>
@@ -1275,6 +1422,12 @@ export const EventsCaseWorkflowModal: React.FC<
         taxCase,
       ),
     );
+    setArticle169FinalInputs(
+      buildArticle169FinalInputs(
+        targetEvt?.finalSheetArticle169Breakdown,
+        taxCase,
+      ),
+    );
     setSubmitError('');
     setSaveSuccessMsg('');
     setPendingBranchVoidCount(0);
@@ -1394,6 +1547,9 @@ export const EventsCaseWorkflowModal: React.FC<
   const isSalaryFinalSheet =
     selectedType === 'final_sheet_issued' &&
     taxCase.taxType === 'مالیات بر حقوق';
+  const isArticle169FinalSheet =
+    selectedType === 'final_sheet_issued' &&
+    taxCase.taxType === 'ماده ۱۶۹ مکرر';
 
   const effectiveEventFigures = useMemo<TaxCaseNumbersSnapshot | undefined>(() => {
     if (!selectedType) return undefined;
@@ -1425,6 +1581,18 @@ export const EventsCaseWorkflowModal: React.FC<
         goodComplianceRewardRials: 0,
       });
     }
+    if (isArticle169FinalSheet) {
+      const calc = computeArticle169Final(article169FinalInputs);
+      return calculateFiguresWithFormula(taxCase, {
+        taxableIncomeRials: 0,
+        assessedTaxRials: 0,
+        taxPenaltiesRials: calc.penaltiesTotal + calc.courtCost,
+        taxExemptionRials: calc.discount,
+        paidTaxRials: calc.totalPaid,
+        article105IncentiveRials: 0,
+        goodComplianceRewardRials: 0,
+      });
+    }
     return computedFiguresSnapshot;
   }, [
     selectedType,
@@ -1432,8 +1600,10 @@ export const EventsCaseWorkflowModal: React.FC<
     usesFiguresEditor,
     isWithholdingFinalSheet,
     isSalaryFinalSheet,
+    isArticle169FinalSheet,
     withholdingFinalInputs,
     salaryFinalInputs,
+    article169FinalInputs,
     taxCase,
     derived.effectiveFigures,
     computedFiguresSnapshot,
@@ -1711,6 +1881,153 @@ export const EventsCaseWorkflowModal: React.FC<
     );
   };
 
+  const handleArticle169FinalChange = (
+    key: Article169FinalFieldKey,
+    val: string,
+  ) => {
+    setArticle169FinalInputs((prev) => ({...prev, [key]: val}));
+  };
+
+  const renderArticle169FinalSheetTable = () => {
+    const calc = computeArticle169Final(article169FinalInputs);
+    const fieldInput = (key: Article169FinalFieldKey, label: string) => (
+      <FormattedNumberInput
+        compact
+        unitLabel=""
+        value={article169FinalInputs[key]}
+        onChange={(val) => handleArticle169FinalChange(key, val)}
+        ariaLabel={label}
+        className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[34px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+      />
+    );
+    const autoValue = (value: number, highlight = false) => (
+      <div
+        className={`min-h-[34px] rounded-lg border px-2.5 flex items-center ${
+          highlight
+            ? 'border-[var(--p-primary)]/40 bg-[var(--p-surface-card)]'
+            : 'border-[var(--p-border)] bg-[var(--p-surface-low)]'
+        }`}
+      >
+        <span
+          className={`font-mono-num tabular-nums truncate font-extrabold ${
+            highlight
+              ? 'text-sm text-[var(--p-primary-text)]'
+              : 'text-xs text-[var(--p-text)]'
+          }`}
+        >
+          {formatRials(value)}
+        </span>
+      </div>
+    );
+    const summaryInputRow = (key: Article169FinalFieldKey, label: string) => (
+      <tr key={key}>
+        <td
+          colSpan={2}
+          className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)]"
+        >
+          {label}
+        </td>
+        <td className="py-1 px-1.5 w-[190px]">
+          {fieldInput(key, label)}
+        </td>
+      </tr>
+    );
+    return (
+      <div className="rounded-xl border border-[var(--p-border)] overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-right border-collapse text-xs">
+            <thead>
+              <tr className="bg-[var(--p-surface-low)] border-b border-[var(--p-border)] text-[11px] font-bold text-[var(--p-text)]">
+                <th className="py-1.5 px-2 w-[1%] whitespace-nowrap">ردیف</th>
+                <th className="py-1.5 px-2">مصادیق عدم رعایت ضوابط</th>
+                <th className="py-1.5 px-2 w-[190px] whitespace-nowrap">
+                  مبلغ جریمه
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--p-border)]/50">
+              {ARTICLE169_FINAL_ROWS.map((row, idx) => (
+                <tr key={row.key}>
+                  <td className="py-1.5 px-2 text-center font-mono-num text-xs font-bold text-[var(--p-text-muted)] tabular-nums">
+                    {toPersianDigits(idx + 1)}
+                  </td>
+                  <td className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)] leading-snug">
+                    {row.label}
+                  </td>
+                  <td className="py-1 px-1.5">
+                    {fieldInput(row.key, `مبلغ جریمه - ${row.label}`)}
+                  </td>
+                </tr>
+              ))}
+              <tr className="bg-[var(--p-surface-low)]/50">
+                <td
+                  colSpan={2}
+                  className="py-1.5 px-2 text-[11px] font-extrabold text-[var(--p-text)]"
+                >
+                  جمع کل جرائم (بعدد)
+                </td>
+                <td className="py-1.5 px-1.5">
+                  {autoValue(calc.penaltiesTotal)}
+                </td>
+              </tr>
+              {summaryInputRow('courtCost', 'اضافه می‌شود هزینه دادرسی')}
+              {summaryInputRow('discount', 'کسـر می‌شود بخشودگی جرائم')}
+              {summaryInputRow('paidPrincipal', 'پرداختی بابت اصل مالیات')}
+              {summaryInputRow('paidPenalty', 'پرداختی بابت جریمه')}
+              <tr>
+                <td
+                  colSpan={2}
+                  className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)]"
+                >
+                  کسـر می‌شود جمع پرداختی
+                </td>
+                <td className="py-1.5 px-1.5">
+                  {autoValue(calc.totalPaid)}
+                </td>
+              </tr>
+              <tr className="bg-[var(--p-surface-container)]">
+                <td
+                  colSpan={2}
+                  className="py-2 px-2 text-xs font-extrabold text-[var(--p-text)]"
+                >
+                  جمع بدهی مالیاتی (بعدد)
+                </td>
+                <td className="py-1.5 px-1.5">
+                  {autoValue(calc.debt, true)}
+                </td>
+              </tr>
+              <tr>
+                <td
+                  colSpan={2}
+                  className="py-1.5 px-2 text-[11px] font-bold text-[var(--p-text)]"
+                >
+                  جمع (بحروف)
+                </td>
+                <td className="py-1.5 px-2 text-[11px] font-bold text-[var(--p-primary-text)] leading-snug">
+                  {formatRialsInWords(calc.debt)}
+                </td>
+              </tr>
+              <tr>
+                <td className="py-1.5 px-2" colSpan={3}>
+                  <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
+                    توضیحات :
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    aria-label="توضیحات"
+                    className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 resize-none"
+                  />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
+
   // تعدیل ارقام پیش از صدور برگ قطعی، برگ تشخیص جدید را در همان مراحل اعتراض ثبت می‌کند
   // از مرحلهٔ هیأت تجدیدنظر به بعد دیگر برگ تشخیص صادر نمی‌شود و فقط برگ قطعی اصلاحی صادر می‌شود
   const producesNewAssessment =
@@ -1913,6 +2230,46 @@ export const EventsCaseWorkflowModal: React.FC<
                   parseGroupedNumber(salaryFinalInputs.paidTax) ?? 0,
               }
             : undefined,
+          finalSheetArticle169Breakdown: isArticle169FinalSheet
+            ? {
+                noInvoiceIssuedRials:
+                  parseGroupedNumber(
+                    article169FinalInputs.noInvoiceIssued,
+                  ) ?? 0,
+                noEconomicCodeOnSaleInvoicesRials:
+                  parseGroupedNumber(
+                    article169FinalInputs.noEconomicCodeOnSaleInvoices,
+                  ) ?? 0,
+                noEconomicCodeOnPurchaseInvoicesRials:
+                  parseGroupedNumber(
+                    article169FinalInputs.noEconomicCodeOnPurchaseInvoices,
+                  ) ?? 0,
+                noEconomicCodeOnContractsRials:
+                  parseGroupedNumber(
+                    article169FinalInputs.noEconomicCodeOnContracts,
+                  ) ?? 0,
+                usingOthersEconomicCodeRials:
+                  parseGroupedNumber(
+                    article169FinalInputs.usingOthersEconomicCode,
+                  ) ?? 0,
+                othersUsingOwnEconomicCodeRials:
+                  parseGroupedNumber(
+                    article169FinalInputs.othersUsingOwnEconomicCode,
+                  ) ?? 0,
+                noTransactionListSubmittedRials:
+                  parseGroupedNumber(
+                    article169FinalInputs.noTransactionListSubmitted,
+                  ) ?? 0,
+                courtCostRials:
+                  parseGroupedNumber(article169FinalInputs.courtCost) ?? 0,
+                discountRials:
+                  parseGroupedNumber(article169FinalInputs.discount) ?? 0,
+                paidPrincipalRials:
+                  parseGroupedNumber(article169FinalInputs.paidPrincipal) ?? 0,
+                paidPenaltyRials:
+                  parseGroupedNumber(article169FinalInputs.paidPenalty) ?? 0,
+              }
+            : undefined,
         };
       case 'supreme_complaint':
         return {
@@ -2007,6 +2364,8 @@ export const EventsCaseWorkflowModal: React.FC<
     withholdingFinalInputs,
     isSalaryFinalSheet,
     salaryFinalInputs,
+    isArticle169FinalSheet,
+    article169FinalInputs,
   ]);
 
   const requiresPairedBoardReinvite =
@@ -2200,6 +2559,8 @@ export const EventsCaseWorkflowModal: React.FC<
         finalSheetWithholdingBreakdown:
           validationInput.finalSheetWithholdingBreakdown,
         finalSheetSalaryBreakdown: validationInput.finalSheetSalaryBreakdown,
+        finalSheetArticle169Breakdown:
+          validationInput.finalSheetArticle169Breakdown,
         residency: validationInput.residency,
         supremeOutcome: validationInput.supremeOutcome,
         divanOutcome: validationInput.divanOutcome,
@@ -2962,7 +3323,8 @@ export const EventsCaseWorkflowModal: React.FC<
                   {usesFiguresEditor &&
                     formConfig &&
                     !isWithholdingFinalSheet &&
-                    !isSalaryFinalSheet && (
+                    !isSalaryFinalSheet &&
+                    !isArticle169FinalSheet && (
                     <div className="space-y-2.5">
                       <div
                         className={`grid grid-cols-1 gap-3 ${
@@ -3127,7 +3489,12 @@ export const EventsCaseWorkflowModal: React.FC<
 
                       {isSalaryFinalSheet && renderSalaryFinalSheetTable()}
 
-                      {!isWithholdingFinalSheet && !isSalaryFinalSheet && (
+                      {isArticle169FinalSheet &&
+                        renderArticle169FinalSheetTable()}
+
+                      {!isWithholdingFinalSheet &&
+                        !isSalaryFinalSheet &&
+                        !isArticle169FinalSheet && (
                         <>
                       <div>
                         <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
