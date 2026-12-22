@@ -39,6 +39,94 @@ export function formatRials(amount: number): string {
   return `${formatted} ریال`;
 }
 
+const PERSIAN_WORD_ONES = [
+  '',
+  'یک',
+  'دو',
+  'سه',
+  'چهار',
+  'پنج',
+  'شش',
+  'هفت',
+  'هشت',
+  'نه',
+];
+const PERSIAN_WORD_TEENS = [
+  'ده',
+  'یازده',
+  'دوازده',
+  'سیزده',
+  'چهارده',
+  'پانزده',
+  'شانزده',
+  'هفده',
+  'هجده',
+  'نوزده',
+];
+const PERSIAN_WORD_TENS = [
+  '',
+  '',
+  'بیست',
+  'سی',
+  'چهل',
+  'پنجاه',
+  'شصت',
+  'هفتاد',
+  'هشتاد',
+  'نود',
+];
+const PERSIAN_WORD_HUNDREDS = [
+  '',
+  'یکصد',
+  'دویست',
+  'سیصد',
+  'چهارصد',
+  'پانصد',
+  'ششصد',
+  'هفتصد',
+  'هشتصد',
+  'نهصد',
+];
+const PERSIAN_WORD_SCALES = ['', ' هزار', ' میلیون', ' میلیارد', ' همت'];
+
+function threeDigitToPersianWords(value: number): string {
+  const parts: string[] = [];
+  const hundreds = Math.floor(value / 100);
+  const remainder = value % 100;
+  if (hundreds > 0) parts.push(PERSIAN_WORD_HUNDREDS[hundreds]);
+  if (remainder >= 10 && remainder < 20) {
+    parts.push(PERSIAN_WORD_TEENS[remainder - 10]);
+  } else {
+    const tens = Math.floor(remainder / 10);
+    const ones = remainder % 10;
+    if (tens > 0) parts.push(PERSIAN_WORD_TENS[tens]);
+    if (ones > 0) parts.push(PERSIAN_WORD_ONES[ones]);
+  }
+  return parts.join(' و ');
+}
+
+export function numberToPersianWords(input: number): string {
+  let value = Math.floor(Math.abs(Number.isFinite(input) ? input : 0));
+  if (value === 0) return 'صفر';
+  const chunks: string[] = [];
+  let scale = 0;
+  while (value > 0) {
+    const chunk = value % 1000;
+    if (chunk > 0) {
+      chunks.unshift(
+        `${threeDigitToPersianWords(chunk)}${PERSIAN_WORD_SCALES[scale] ?? ''}`,
+      );
+    }
+    value = Math.floor(value / 1000);
+    scale += 1;
+  }
+  return chunks.join(' و ');
+}
+
+export function formatRialsInWords(amount: number): string {
+  return `${numberToPersianWords(amount)} ریال`;
+}
+
 export function extractRawDigits(input: string | number): string {
   return toEnglishDigits(input).replace(/[^\d]/g, '');
 }

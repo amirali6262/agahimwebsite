@@ -441,6 +441,19 @@ export interface PerformancePenaltyBreakdown {
   article272AuditRials?: number; // ماده ۲۷۲: عدم ارائه گزارش حسابرسی در مهلت مقرر (۲۰٪ مقطوع)
 }
 
+export interface WithholdingCategoryAmounts {
+  paymentsRials?: number; // پرداخت‌های مشمول
+  taxRials?: number; // مالیات تکلیفی
+  penaltiesRials?: number; // جمع جرائم متعلقه
+}
+
+export interface WithholdingTaxBreakdown {
+  article53Note9?: WithholdingCategoryAmounts; // تبصره ۹ ماده ۵۳
+  article104?: WithholdingCategoryAmounts; // ماده ۱۰۴
+  article107?: WithholdingCategoryAmounts; // ماده ۱۰۷
+  other?: WithholdingCategoryAmounts; // سایر مواد قانونی و احکام بودجه
+}
+
 export interface TaxCase {
   id: string;
   businessId: string;
@@ -505,6 +518,8 @@ export interface TaxCase {
   // جرائم مالیات بر حقوق (مواد ۱۹۷ و ۱۹۹ ق.م.م)
   article197PenaltyRials?: number;
   article199PenaltyRials?: number;
+  // تفکیک مالیات‌های تکلیفی (تبصره ۹ ماده ۵۳، مواد ۱۰۴، ۱۰۷ و سایر)
+  withholdingBreakdown?: WithholdingTaxBreakdown;
   createdAt: string;
   updatedAt: string;
 }

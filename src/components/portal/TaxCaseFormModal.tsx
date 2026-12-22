@@ -59,6 +59,7 @@ import {
   addDaysToJalali,
   compareJalaliDates,
   formatRials,
+  formatRialsInWords,
   getTodayJalaliString,
   parseGroupedNumber,
   parseJalaliString,
@@ -110,6 +111,85 @@ interface CaseRowDraft {
   notes: string;
   selectedFile: File | null;
   existingAttachment?: AttachmentMeta;
+}
+
+type WithholdingCategoryKey =
+  | 'article53Note9'
+  | 'article104'
+  | 'article107'
+  | 'other';
+
+type WithholdingFieldKey = 'payments' | 'tax' | 'penalties';
+
+type WithholdingInputsState = Record<
+  WithholdingCategoryKey,
+  Record<WithholdingFieldKey, string>
+>;
+
+const WITHHOLDING_CATEGORY_KEYS: readonly WithholdingCategoryKey[] = [
+  'article53Note9',
+  'article104',
+  'article107',
+  'other',
+];
+
+const WITHHOLDING_CATEGORIES: readonly {
+  key: WithholdingCategoryKey;
+  title: string;
+}[] = [
+  {
+    key: 'article53Note9',
+    title: 'مالیات‌های تکلیفی موضوع تبصره ۹ ماده ۵۳',
+  },
+  {key: 'article104', title: 'مالیات‌های تکلیفی موضوع ماده ۱۰۴'},
+  {key: 'article107', title: 'مالیات‌های تکلیفی موضوع ماده ۱۰۷'},
+  {
+    key: 'other',
+    title:
+      'مالیات‌های تکلیفی سایر مواد قانونی و احکام بودجه (تکلیفی پزشکان و ...)',
+  },
+];
+
+function buildWithholdingInputs(
+  source?: Partial<TaxCase> | null,
+): WithholdingInputsState {
+  const bd = source?.withholdingBreakdown;
+  const useLegacyFallback = !bd && source?.taxType === 'مالیات تکلیفی';
+  const mk = (key: WithholdingCategoryKey) => {
+    const cat = bd?.[key];
+    if (cat) {
+      return {
+        payments:
+          cat.paymentsRials !== undefined ? String(cat.paymentsRials) : '',
+        tax: cat.taxRials !== undefined ? String(cat.taxRials) : '',
+        penalties:
+          cat.penaltiesRials !== undefined ? String(cat.penaltiesRials) : '',
+      };
+    }
+    if (useLegacyFallback && key === 'other') {
+      return {
+        payments:
+          source?.taxableIncomeRials !== undefined
+            ? String(source.taxableIncomeRials)
+            : '',
+        tax:
+          source?.assessedTaxRials !== undefined
+            ? String(source.assessedTaxRials)
+            : '',
+        penalties:
+          source?.taxPenaltiesRials !== undefined
+            ? String(source.taxPenaltiesRials)
+            : '',
+      };
+    }
+    return {payments: '', tax: '', penalties: ''};
+  };
+  return {
+    article53Note9: mk('article53Note9'),
+    article104: mk('article104'),
+    article107: mk('article107'),
+    other: mk('other'),
+  };
 }
 
 interface AdvancedStageOption {
@@ -424,6 +504,12 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
       : '',
   );
 
+  // مالیات تکلیفی: ریز مبالغ چهار دسته (تبصره ۹ ماده ۵۳، مواد ۱۰۴، ۱۰۷ و سایر)
+  const [withholdingInputs, setWithholdingInputs] = useState(
+    (): WithholdingInputsState =>
+      buildWithholdingInputs(initialCase ?? draftTemplate),
+  );
+
   const [isPenaltyBreakdownOpen, setIsPenaltyBreakdownOpen] =
     useState<boolean>(false);
 
@@ -437,6 +523,19 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   const activeConfig = useMemo(() => getTaxTypeFormConfig(taxType), [taxType]);
   const isSeasonalTax = activeConfig?.periodType === 'seasonal';
   const isSalaryTax = taxType === 'مالیات بر حقوق';
+  const isWithholdingTax = taxType === 'مالیات تکلیفی';
+  const withholdingTotals = useMemo(() => {
+    let payments = 0;
+    let tax = 0;
+    let penalties = 0;
+    for (const key of WITHHOLDING_CATEGORY_KEYS) {
+      const cat = withholdingInputs[key];
+      payments += parseGroupedNumber(cat.payments) ?? 0;
+      tax += parseGroupedNumber(cat.tax) ?? 0;
+      penalties += parseGroupedNumber(cat.penalties) ?? 0;
+    }
+    return {payments, tax, penalties, total: tax + penalties};
+  }, [withholdingInputs]);
   const objectionDays =
     activeConfig?.objectionDeadlineDays ?? DEFAULT_OBJECTION_DEADLINE_DAYS;
 
@@ -992,6 +1091,15 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           }
         } else if (!isSeasonalTax || row.season !== '' || initialCase) {
           const hideMovedFields = activeConfig.periodType !== 'seasonal';
+          if (isWithholdingTax) {
+            parsedFinancialValues.taxableIncomeRials = withholdingTotals.payments;
+            parsedFinancialValues.article105IncentiveRials = 0;
+            parsedFinancialValues.assessedTaxRials = withholdingTotals.tax;
+            parsedFinancialValues.taxPenaltiesRials = withholdingTotals.penalties;
+            parsedFinancialValues.taxExemptionRials = 0;
+            parsedFinancialValues.paidTaxRials = 0;
+            parsedFinancialValues.goodComplianceRewardRials = 0;
+          } else {
           for (const f of activeConfig.fields) {
             const raw = row.fieldInputs[f.key];
             const parsed = parseGroupedNumber(raw);
@@ -1016,6 +1124,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
             } else {
               parsedFinancialValues[f.key] = parsed ?? f.defaultValue;
             }
+          }
           }
         }
       }
@@ -1436,6 +1545,50 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           article199PenaltyRials: isSalaryTax
             ? parseGroupedNumber(pen199Input)
             : initialCase?.article199PenaltyRials,
+          withholdingBreakdown: isWithholdingTax
+            ? {
+                article53Note9: {
+                  paymentsRials:
+                    parseGroupedNumber(
+                      withholdingInputs.article53Note9.payments,
+                    ) ?? 0,
+                  taxRials:
+                    parseGroupedNumber(withholdingInputs.article53Note9.tax) ?? 0,
+                  penaltiesRials:
+                    parseGroupedNumber(
+                      withholdingInputs.article53Note9.penalties,
+                    ) ?? 0,
+                },
+                article104: {
+                  paymentsRials:
+                    parseGroupedNumber(withholdingInputs.article104.payments) ??
+                    0,
+                  taxRials:
+                    parseGroupedNumber(withholdingInputs.article104.tax) ?? 0,
+                  penaltiesRials:
+                    parseGroupedNumber(withholdingInputs.article104.penalties) ??
+                    0,
+                },
+                article107: {
+                  paymentsRials:
+                    parseGroupedNumber(withholdingInputs.article107.payments) ??
+                    0,
+                  taxRials:
+                    parseGroupedNumber(withholdingInputs.article107.tax) ?? 0,
+                  penaltiesRials:
+                    parseGroupedNumber(withholdingInputs.article107.penalties) ??
+                    0,
+                },
+                other: {
+                  paymentsRials:
+                    parseGroupedNumber(withholdingInputs.other.payments) ?? 0,
+                  taxRials:
+                    parseGroupedNumber(withholdingInputs.other.tax) ?? 0,
+                  penaltiesRials:
+                    parseGroupedNumber(withholdingInputs.other.penalties) ?? 0,
+                },
+              }
+            : initialCase?.withholdingBreakdown,
           taxExemptionRials: isSalaryTax
             ? 0
             : isLegacySimpleDoc
@@ -1887,6 +2040,133 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     </div>
   );
 
+  const setWithholdingField = (
+    category: WithholdingCategoryKey,
+    field: WithholdingFieldKey,
+    value: string,
+  ) => {
+    const next: WithholdingInputsState = {
+      ...withholdingInputs,
+      [category]: {...withholdingInputs[category], [field]: value},
+    };
+    setWithholdingInputs(next);
+    let payments = 0;
+    let tax = 0;
+    let penalties = 0;
+    for (const key of WITHHOLDING_CATEGORY_KEYS) {
+      payments += parseGroupedNumber(next[key].payments) ?? 0;
+      tax += parseGroupedNumber(next[key].tax) ?? 0;
+      penalties += parseGroupedNumber(next[key].penalties) ?? 0;
+    }
+    const firstRow = rows[0];
+    if (firstRow) {
+      updateRow(firstRow.rowId, (r) => ({
+        ...r,
+        fieldInputs: {
+          ...r.fieldInputs,
+          taxableIncomeRials: String(payments),
+          assessedTaxRials: String(tax),
+          taxPenaltiesRials: String(penalties),
+        },
+      }));
+    }
+  };
+
+  const renderWithholdingFinancialSection = (row: CaseRowDraft) => {
+    const total = withholdingTotals.total;
+    const readOnlyBoxClass =
+      'w-full min-h-[42px] rounded-xl border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] px-2.5 flex items-center justify-between gap-2';
+    return (
+      <div className="w-full max-w-5xl mx-auto flex flex-col gap-2.5">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5">
+          {WITHHOLDING_CATEGORIES.map((cat) => (
+            <div
+              key={cat.key}
+              className="rounded-xl border border-[var(--p-border)] overflow-hidden"
+            >
+              <div className="bg-[var(--p-surface-low)] px-3 py-1.5 border-b border-[var(--p-border)] text-xs font-bold text-[var(--p-text)]">
+                {cat.title}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-2.5 items-start">
+                {(
+                  [
+                    {field: 'payments', label: 'پرداخت های مشمول'},
+                    {field: 'tax', label: 'مالیات تکلیفی'},
+                    {field: 'penalties', label: 'جمع جرائم متعلقه'},
+                  ] as const
+                ).map((col) => (
+                  <div key={col.field} className="min-w-0">
+                    <label className="block text-[11px] font-semibold text-[var(--p-text-muted)] mb-1 truncate">
+                      {col.label}
+                    </label>
+                    <FormattedNumberInput
+                      compact
+                      unitLabel=""
+                      value={withholdingInputs[cat.key][col.field]}
+                      disabled={!isEditing}
+                      onChange={(val) =>
+                        setWithholdingField(cat.key, col.field, val)
+                      }
+                      ariaLabel={`${col.label} - ${cat.title}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-start pt-1">
+          <div className="min-w-0">
+            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+              مالیات کل
+            </label>
+            <div className={readOnlyBoxClass}>
+              <span className="font-mono-num text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
+                {formatRials(total)}
+              </span>
+              <Lock
+                className="w-3 h-3 text-[var(--p-primary-text)] shrink-0"
+                aria-hidden="true"
+              />
+            </div>
+          </div>
+          <div className="min-w-0">
+            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+              مالیات کل (بحروف)
+            </label>
+            <div className={readOnlyBoxClass}>
+              <span className="text-xs font-bold text-[var(--p-primary-text)] leading-snug">
+                {formatRialsInWords(total)}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {isNewCaseDetailsStep && (
+          <div className="min-w-0">
+            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+              توضیحات:
+            </label>
+            <textarea
+              rows={2}
+              disabled={!isEditing}
+              value={row.notes}
+              onChange={(e) =>
+                updateRow(row.rowId, (r) => ({
+                  ...r,
+                  notes: e.target.value,
+                }))
+              }
+              placeholder="توضیحات تکمیلی..."
+              className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 disabled:opacity-60 resize-none"
+            />
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderSalaryFinancialSection = (row: CaseRowDraft) => {
     const baseKey = rowErrKey(row.rowId, 'taxableIncomeRials');
     const taxKey = rowErrKey(row.rowId, 'assessedTaxRials');
@@ -2116,6 +2396,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           </div>
         </div>
       );
+    }
+
+    if (isWithholdingTax) {
+      return renderWithholdingFinancialSection(row);
     }
 
     if (isSalaryTax) {
@@ -3030,7 +3314,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
               {/* ==================== RIGHT COLUMN (8 cols): Identity, Deadlines & Financial Inputs ==================== */}
               <div
                 className={`${
-                  isNewCaseDetailsStep && isSalaryTax
+                  isNewCaseDetailsStep && (isSalaryTax || isWithholdingTax)
                     ? 'lg:col-span-12'
                     : 'lg:col-span-8'
                 } min-w-0 flex flex-col gap-3`}
@@ -3658,8 +3942,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     <span className="text-[11px] font-medium text-[var(--p-text-muted)]">
                       {isSalaryTax
                         ? 'مالیات متعلق − مالیات پرداخت شده + جریمه‌های مواد ۱۹۷ و ۱۹۹'
-                        : (activeConfig?.formulaDescription ??
-                          'مالیات متعلق + جرائم − (مشوق ۱۰۵ + بخشودگی + پرداختی + جوائز)')}
+                        : isWithholdingTax
+                          ? 'مالیات کل = مالیات‌های تکلیفی + جمع جرائم متعلقه'
+                          : (activeConfig?.formulaDescription ??
+                            'مالیات متعلق + جرائم − (مشوق ۱۰۵ + بخشودگی + پرداختی + جوائز)')}
                     </span>
                   </div>
 
@@ -3678,7 +3964,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 {isSection2Visible &&
                   !initialCase &&
                   !isLegacySimpleDoc &&
-                  !isSalaryTax && (
+                  !(isSalaryTax || isWithholdingTax) && (
                   <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-4 py-2.5 space-y-3">
                     <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--p-text)] cursor-pointer select-none">
                       <input
@@ -3937,7 +4223,10 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
               </div>
 
               {/* ==================== LEFT COLUMN (4 cols): Attachment & Notes ==================== */}
-              {!(isNewCaseDetailsStep && isSalaryTax) && (
+              {!(
+                isNewCaseDetailsStep &&
+                (isSalaryTax || isWithholdingTax)
+              ) && (
               <aside
                 aria-label="پیوست و یادداشت"
                 className="lg:col-span-4 min-w-0 flex flex-col gap-3"
