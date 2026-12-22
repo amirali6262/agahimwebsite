@@ -771,6 +771,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
   const [confirmDeleteEventId, setConfirmDeleteEventId] = useState<string | null>(
     null,
   );
+  const [checkedDocs, setCheckedDocs] = useState<Record<string, boolean>>({});
 
   // Common dynamic input states
   const [actionDate, setActionDate] = useState(todayStr);
@@ -1952,6 +1953,9 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
             )}
           </section>
 
+          {/* 12-Column Zero-Scroll Workspace (8 cols form / 4 cols live preview & checklist) */}
+          <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch min-h-0">
+            <div className="lg:col-span-8 min-w-0 flex flex-col gap-2.5">
           {/* BAND 2: Next Valid Step Selector (State-Aware Cards) */}
           <section className="shrink-0 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-3.5 py-2.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -2652,6 +2656,133 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
             </div>
           </section>
           )}
+            </div>
+
+            {/* Left Column (4 cols): Dark Live Preview + Required Documents Checklist */}
+            <aside className="lg:col-span-4 min-w-0 flex flex-col gap-2.5">
+              {/* Live Dark Status & Effective Debt Preview */}
+              <div className="rounded-2xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] p-4 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[var(--p-sidebar-muted)]">
+                    پیش‌نمایش زندهٔ مرحله جدید
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-[var(--p-sidebar-surface)] text-[var(--p-sidebar-text)] text-[10px] font-bold">
+                    {currentOption?.title ?? 'مختومه'}
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <p className="text-[11px] text-[var(--p-sidebar-muted)]">
+                    بدهی مؤثر فعلی پرونده
+                  </p>
+                  <p className="text-xl font-extrabold tabular-nums">
+                    {formatRials(prevDebt)}
+                  </p>
+                </div>
+
+                <div className="pt-2.5 border-t border-[var(--p-sidebar-border)] grid grid-cols-2 gap-2 text-[11px]">
+                  <div className="min-w-0">
+                    <span className="block text-[var(--p-sidebar-muted)]">
+                      وضعیت فعلی
+                    </span>
+                    <span className="block font-bold truncate mt-0.5">
+                      {taxCase.workflowStatus || 'برگ اولیه'}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-[var(--p-sidebar-muted)]">
+                      مهلت / پیگیری
+                    </span>
+                    <span className="block font-bold font-mono-num tabular-nums truncate mt-0.5">
+                      {toPersianDigits(
+                        isPureFinalSheetForm ? finalDueDate : dueDate,
+                      ) || '—'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Required Documents Checklist for Selected Stage */}
+              <div className="flex-1 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-3.5 flex flex-col gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-extrabold text-[var(--p-text)] flex items-center gap-1.5">
+                    <FileCheck2 className="w-4 h-4 text-[var(--p-primary-text)] shrink-0" />
+                    <span>چک‌لیست مدارک مورد نیاز</span>
+                  </h3>
+                  <span className="text-[10px] font-semibold text-[var(--p-text-muted)]">
+                    اختیاری
+                  </span>
+                </div>
+                <ul className="space-y-1.5 text-xs">
+                  {(selectedAction.includes('art238')
+                    ? [
+                        'تصویر ابلاغیه برگ تشخیص / مطالبه',
+                        'لایحه دفاعیه مستند ماده ۲۳۸',
+                        'مدارک و مستندات مالیاتی و دفاتر',
+                        'کپی معرفی‌نامه یا وکالت‌نامه معتبر',
+                      ]
+                    : selectedAction.includes('invite')
+                      ? [
+                          'اصل یا اسکن دعوت‌نامه هیأت حل اختلاف',
+                          'گزارش کارشناسی و لایحه جلسه رسیدگی',
+                          'اسناد مثبته درآمد و هزینه‌ها',
+                        ]
+                      : selectedAction.includes('final') || isPureFinalSheetForm
+                        ? [
+                            'اسکن برگ قطعی صادره',
+                            'رسید فیش پرداخت یا درخواست تقسیط',
+                            'بررسی انطباق جرائم مواد ۱۹۰ و ۱۹۲',
+                          ]
+                        : selectedAction.includes('verdict') ||
+                            selectedAction.includes('affirm') ||
+                            selectedAction.includes('remand')
+                          ? [
+                              'تصویر کامل رای صادره و تاریخ ابلاغ',
+                              'مقایسه ارقام رای با برگ تشخیص قبلی',
+                              'بررسی مهلت اعتراض به مرحله بعد',
+                            ]
+                          : [
+                              'تصویر ابلاغیه یا مکاتبه رسمی ثبت‌شده',
+                              'گواهی شماره ثبت دبیرخانه / کد رهگیری',
+                              'یادداشت و جمع‌بندی مستندات این مرحله',
+                            ]
+                  ).map((docItem, idx) => {
+                    const key = `${selectedAction}_${idx}`;
+                    const checked = Boolean(checkedDocs[key]);
+                    return (
+                      <li key={key}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCheckedDocs((prev) => ({
+                              ...prev,
+                              [key]: !prev[key],
+                            }))
+                          }
+                          className={`w-full rounded-xl border px-2.5 py-2 flex items-center gap-2 text-right transition-colors ${
+                            checked
+                              ? 'border-[var(--p-tertiary)]/40 bg-[var(--p-tertiary-bg)]/50 text-[var(--p-tertiary-text)] font-semibold'
+                              : 'border-[var(--p-border)] bg-[var(--p-surface-low)] text-[var(--p-text)] hover:border-[var(--p-primary)]/40'
+                          }`}
+                        >
+                          <CheckCircle2
+                            className={`w-3.5 h-3.5 shrink-0 ${
+                              checked
+                                ? 'text-[var(--p-tertiary)]'
+                                : 'text-[var(--p-text-muted)]/60'
+                            }`}
+                          />
+                          <span className={`text-[11px] leading-snug ${checked ? 'line-through opacity-80' : ''}`}>
+                            {docItem}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </aside>
+          </div>
         </div>
       </form>
     </div>

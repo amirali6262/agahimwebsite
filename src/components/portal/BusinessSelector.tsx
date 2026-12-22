@@ -321,67 +321,69 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
           aria-modal="true"
           aria-label={editing ? 'ویرایش کسب‌وکار' : 'تعریف کسب‌وکار جدید'}
         >
-          <div className="w-full max-w-lg rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 sm:p-7 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-[var(--p-border)]">
-              <h2 className="text-lg font-bold text-[var(--p-text)]">
+          <div className="w-full max-w-2xl rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-5 shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--p-border)]">
+              <h2 className="text-base font-bold text-[var(--p-text)]">
                 {editing ? 'ویرایش اطلاعات کسب‌وکار' : 'تعریف کسب‌وکار جدید'}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-2 rounded-lg text-[var(--p-text-muted)] hover:bg-[var(--p-surface-low)] hover:text-[var(--p-text)] transition-colors"
+                className="w-9 h-9 inline-flex items-center justify-center rounded-xl text-[var(--p-text-muted)] hover:bg-[var(--p-surface-low)] hover:text-[var(--p-text)] transition-colors"
                 aria-label="بستن"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="mt-5 space-y-4">
+            <form onSubmit={handleSave} className="mt-4 space-y-3">
               {error && (
                 <div className="rounded-xl bg-[var(--p-error-bg)] border border-[var(--p-error)]/40 px-3.5 py-2.5 text-xs font-medium text-[var(--p-error-text)]">
                   {error}
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-2">
-                  نوع شخصیت *
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  {(['حقوقی', 'حقیقی'] as EntityType[]).map((type) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => setEntityType(type)}
-                      className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${
-                        entityType === type
-                          ? 'border-[var(--p-primary)] bg-[var(--p-primary)] text-[var(--p-on-primary)]'
-                          : 'border-[var(--p-border)] bg-[var(--p-surface-low)] text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
-                      }`}
-                    >
-                      شخص {type}
-                    </button>
-                  ))}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                <div className="sm:col-span-5 min-w-0">
+                  <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1">
+                    نوع شخصیت *
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['حقوقی', 'حقیقی'] as EntityType[]).map((type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => setEntityType(type)}
+                        className={`h-9 rounded-xl border px-3 text-xs font-bold transition-colors ${
+                          entityType === type
+                            ? 'border-[var(--p-primary)] bg-[var(--p-primary)] text-[var(--p-on-primary)]'
+                            : 'border-[var(--p-border)] bg-[var(--p-surface-low)] text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
+                        }`}
+                      >
+                        شخص {type}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="sm:col-span-7 min-w-0">
+                  <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1">
+                    {entityType === 'حقوقی'
+                      ? 'نام شرکت / موسسه *'
+                      : 'نام کسب‌وکار / واحد صنفی *'}
+                  </label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 text-sm text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
+                  />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1.5">
-                  {entityType === 'حقوقی'
-                    ? 'نام شرکت / موسسه *'
-                    : 'نام کسب‌وکار / واحد صنفی *'}
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-sm text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1">
                     {entityType === 'حقوقی'
                       ? 'شناسه ملی (۱۱ رقم) *'
                       : 'کد ملی (۱۰ رقم) *'}
@@ -391,11 +393,11 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                     dir="ltr"
                     value={nationalId}
                     onChange={(e) => setNationalId(e.target.value)}
-                    className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-sm text-[var(--p-text)] font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
+                    className="w-full h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 text-sm text-[var(--p-text)] font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1.5">
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1">
                     کد اقتصادی
                   </label>
                   <input
@@ -403,14 +405,11 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                     dir="ltr"
                     value={economicCode}
                     onChange={(e) => setEconomicCode(e.target.value)}
-                    className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-sm text-[var(--p-text)] font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
+                    className="w-full h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 text-sm text-[var(--p-text)] font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
                   />
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1.5">
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1">
                     کد واحد مالیاتی (اختیاری)
                   </label>
                   <input
@@ -418,11 +417,14 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                     dir="ltr"
                     value={taxOfficeCode}
                     onChange={(e) => setTaxOfficeCode(e.target.value)}
-                    className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-sm text-[var(--p-text)] font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
+                    className="w-full h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 text-sm text-[var(--p-text)] font-mono-num text-left focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1.5">
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div className="sm:col-span-4 min-w-0">
+                  <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1">
                     شهر
                   </label>
                   <input
@@ -430,34 +432,33 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="تهران"
-                    className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-sm text-[var(--p-text)] placeholder:text-[var(--p-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
+                    className="w-full h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 text-sm text-[var(--p-text)] placeholder:text-[var(--p-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1.5">
-                  نشانی (اختیاری)
-                </label>
-                <input
-                  type="text"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3.5 py-2.5 text-sm text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
-                />
+                <div className="sm:col-span-8 min-w-0">
+                  <label className="block text-xs font-semibold text-[var(--p-text-muted)] mb-1">
+                    نشانی (اختیاری)
+                  </label>
+                  <input
+                    type="text"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    className="w-full h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 text-sm text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
+                  />
+                </div>
               </div>
 
               <div className="pt-2 flex items-center gap-3">
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] py-3 text-sm font-bold transition-colors"
+                  className="flex-1 h-10 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] text-sm font-bold transition-colors"
                 >
                   {editing ? 'ذخیره تغییرات' : 'ایجاد کسب‌وکار'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:bg-[var(--p-surface-container)] py-3 text-sm font-medium text-[var(--p-text)] transition-colors"
+                  className="px-5 h-10 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:bg-[var(--p-surface-container)] text-sm font-medium text-[var(--p-text)] transition-colors"
                 >
                   انصراف
                 </button>
