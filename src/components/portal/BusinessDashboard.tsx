@@ -92,6 +92,7 @@ import {
 import {DeleteCaseConfirmModal} from './DeleteCaseConfirmModal';
 import {FiscalYearCombobox} from './FiscalYearCombobox';
 import {JalaliDeadlineCalendar} from './JalaliDeadlineCalendar';
+import {TodayUrgentInbox} from './dashboard/TodayUrgentInbox';
 import {
   QuickCaseFilterCounts,
   QuickCaseFilterId,
@@ -2070,6 +2071,18 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   )}
                 </article>
               </section>
+
+              {/* Today Urgent Inbox - NEW */}
+              <TodayUrgentInbox
+                items={upcomingAlerts.map(({chain, taxCase, daysLeft}) => ({
+                  chain,
+                  taxCase,
+                  daysLeft,
+                }))}
+                onOpenWorkflow={(caseId) => setWorkflowCaseId(caseId)}
+                onOpenTimeline={(chainId) => setTimelineChainId(chainId)}
+                onShowAll={() => onChangeTab('cases')}
+              />
 
               {/* Action-First Urgent Queue (Clean 2-Line Scannable Rows) */}
               {upcomingAlerts.length > 0 && (

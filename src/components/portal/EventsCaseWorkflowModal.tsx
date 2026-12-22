@@ -757,6 +757,29 @@ function buildStageSpec(
     }
 
     case 'board_primary_verdict_issued':
+      if (derived.isPostAmendedAssessment) {
+        return {
+          question: 'وضعیت پرونده پس از صدور برگ تشخیص اصلاحی چه شد؟',
+          options: [
+            {
+              id: 'post_objection',
+              title: 'اعتراض به هیأت تجدیدنظر',
+              subtitle: 'ثبت اعتراض توسط مودی یا اداره مالیاتی',
+              eventType: 'board_primary_post_verdict',
+              primaryPostVerdictChoice: 'objection',
+              previewText:
+                'با ثبت، پرونده به «هیأت تجدیدنظر (منتظر دعوت)» می‌رود.',
+            },
+            {
+              id: 'case_closed',
+              title: 'مختومه کردن پرونده',
+              subtitle: 'بستن نهایی پرونده با انتخاب دلیل ختم',
+              eventType: 'case_closed',
+              previewText: 'با ثبت، پرونده در وضعیت «مختومه» بسته می‌شود.',
+            },
+          ],
+        };
+      }
       return {
         question: 'وضعیت پرونده پس از رأی هیأت بدوی چه شد؟',
         options: [
@@ -1008,12 +1031,22 @@ function buildStageSpec(
     case 'art251_pending': {
       const opts: StageQuestionOption[] = [
         {
-          id: 'art251_verdict',
-          title: 'ثبت رأی نهایی ماده ۲۵۱ مکرر',
-          subtitle: 'ثبت ارقام جدید و مختومه کردن پرونده',
+          id: 'art251_verdict_confirm',
+          title: 'برگ قطعی عینا تایید شد',
+          subtitle: 'تأیید رأی نهایی هیأت دون تغییر در ارقام',
           eventType: 'art251_verdict',
+          verdictOutcome: 'confirm_as_is',
           previewText:
-            'با ثبت، پرونده با ارقام نهایی به‌روزرسانی و مختومه می‌شود.',
+            'با ثبت، verdict تأیید عین و پرونده به وضعیت بسته می‌رود.',
+        },
+        {
+          id: 'art251_verdict_adjust',
+          title: 'تعدیل مالیات صورت پذیرفت',
+          subtitle: ' ثبت رقم جدید بر اساس رأی هیئت',
+          eventType: 'art251_verdict',
+          verdictOutcome: 'adjust',
+          previewText:
+            'با ثبت، پرونده در انتظار صدور برگ تشخیص اصلاحی می‌رود.',
         },
       ];
       if (allowedSet.has('divan_recomplaint')) {
@@ -1098,6 +1131,9 @@ function findMatchingOptionId(
         return o.art238Outcome === evt.art238Outcome;
       }
       if (evt.type === 'board_verdict') {
+        return o.verdictOutcome === evt.verdictOutcome;
+      }
+      if (evt.type === 'art251_verdict') {
         return o.verdictOutcome === evt.verdictOutcome;
       }
       if (evt.type === 'board_primary_post_verdict') {
@@ -2481,6 +2517,7 @@ export const EventsCaseWorkflowModal: React.FC<
           ...baseInput,
           notificationDate: notificationDate || undefined,
           documentNumber: toEnglishDigits(documentNumber).trim() || undefined,
+          verdictOutcome,
           figures: effectiveEventFigures,
         };
       case 'case_closed':

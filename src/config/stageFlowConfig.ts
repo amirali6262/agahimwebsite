@@ -11,6 +11,7 @@ export interface StageDeadlineConfig {
   art238ReviewInfoDays: number;
   boardPrimaryVerdictObjectionDays: number;
   boardInviteMinGapDays: number;
+  periodicReminderDays: number; // یادآر پیگیری دوره‌ای (پیش‌فرض ۳۰ روز)
   supremeCouncil: {
     deadlineMonths: number;
     reminderMonths: number;
@@ -25,6 +26,7 @@ export const DEADLINE_CONFIG: StageDeadlineConfig = {
   art238ReviewInfoDays: 45, // حداکثر ۴۵ روز از ثبت اعتراض (فقط اطلاع‌رسانی)
   boardPrimaryVerdictObjectionDays: 20, // ۲۰ روز از ابلاغ رأی بدوی
   boardInviteMinGapDays: 10, // دست‌کم ۱۰ روز فاصلهٔ ابلاغ دعوت تا تاریخ جلسه
+  periodicReminderDays: 30, // یادآر پیگیری دوره‌ای (پیش‌فرض ۳۰ روز از تاریخ ابلاغ/رویداد)
   supremeCouncil: {
     deadlineMonths: 2, // ۲ ماه شمسی برای نمایش مهلت قانونی
     reminderMonths: 1, // ۱ ماه شمسی برای یادآورها و هشدارها
@@ -435,6 +437,36 @@ export const EVENT_ACTION_CATALOG: Record<CaseEventType, StageActionConfig> = {
     title: 'مختومه کردن پرونده',
     subtitle: 'بستن نهایی پرونده با انتخاب دلیل ختم',
   },
+  executive_order_issued: {
+    eventType: 'executive_order_issued',
+    title: 'صدور برگ اجرایی (ماده ۲۱۰)',
+    subtitle: 'ثبت شماره و تاریخ صدور برگ اجرایی',
+  },
+  installment_agreement: {
+    eventType: 'installment_agreement',
+    title: 'تنظیم قرارداد تقسیط رسمی (ماده ۱۶۷)',
+    subtitle: 'ثبت مبلغ قسط، تعداد قسط‌ها و تاریخ شروع',
+  },
+  lift_seizure: {
+    eventType: 'lift_seizure',
+    title: 'رفع اثر / رفع توقیف اجرایی',
+    subtitle: 'ثبت تاریخ و شماره رفع توقیف یا رفع اثر اجرایی',
+  },
+  penalty_forgiveness_191: {
+    eventType: 'penalty_forgiveness_191',
+    title: 'بخشودگی جرائم (ماده ۱۹۱)',
+    subtitle: 'ثبت مبلغ جریمه بخشوده‌شده پس از قطعیت',
+  },
+  objection_216_executive: {
+    eventType: 'objection_216_executive',
+    title: 'اعتراض به عملیات اجرایی (ماده ۲۱۶)',
+    subtitle: 'ثبت اعتراض به عملیات اجرایی نزد هیأت حل اختلاف مالیاتی',
+  },
+  executive_verdict_216: {
+    eventType: 'executive_verdict_216',
+    title: 'ثبت رأی هیأت در اعتراض به عملیات اجرایی (ماده ۲۱۶)',
+    subtitle: 'تأیید عملیات اجرایی یا ابطال/تعدیل اجرائیه',
+  },
 };
 
 export interface StageAllowedContext {
@@ -452,6 +484,7 @@ export function getAllowedActionsForStage(
   stageId: CaseStageStateId,
   ctx: StageAllowedContext,
   flags: PostFinalSheetFlags = POST_FINAL_SHEET_CONFIG,
+  isPostAmendedAssessment: boolean = false,
 ): StageActionConfig[] {
   switch (stageId) {
     case 'assessment_notified':
@@ -491,6 +524,12 @@ export function getAllowedActionsForStage(
       ];
 
     case 'board_primary_verdict_issued':
+      if (isPostAmendedAssessment) {
+        return [
+          EVENT_ACTION_CATALOG.board_primary_post_verdict,
+          EVENT_ACTION_CATALOG.case_closed,
+        ];
+      }
       return [EVENT_ACTION_CATALOG.board_primary_post_verdict];
 
     case 'final_sheet_issued': {

@@ -263,7 +263,13 @@ export type CaseEventType =
   | 'divan_final_verdict'
   | 'art251_objection'
   | 'art251_verdict'
-  | 'case_closed';
+  | 'case_closed'
+  | 'executive_order_issued'
+  | 'installment_agreement'
+  | 'lift_seizure'
+  | 'penalty_forgiveness_191'
+  | 'objection_216_executive'
+  | 'executive_verdict_216';
 
 export type CaseClosingReason =
   | 'قطعی شد'
@@ -338,6 +344,17 @@ export interface TaxCaseEvent {
   directVerdictAccepted?: boolean;
   closingReason?: CaseClosingReason;
   closingReasonNote?: string;
+  // پس از صدور برگ قطعی: عملیات اجرایی و تقسیط (مواد ۲۱۰ و ۱۶۷)
+  executionOrderNumber?: string;
+  executionOrderDate?: string;
+  executionAmountRials?: number;
+  installmentAmountRials?: number;
+  installmentCount?: number;
+  installmentStartDate?: string;
+  // بخشودگی جرائم پس از قطعیت (ماده ۱۹۱)
+  forgivenPenaltyRials?: number;
+  // اعتراض به عملیات اجرایی (ماده ۲۱۶)
+  executiveObjectionOutcome?: 'confirm' | 'cancel_adjust';
   // Soft-void metadata (برگشت آخرین اقدام بدون حذف فیزیکی)
   outOfDeadline?: boolean;
   outOfDeadlineNote?: string;
