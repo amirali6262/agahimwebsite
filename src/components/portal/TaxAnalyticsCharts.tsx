@@ -1,4 +1,5 @@
 import React, {useMemo} from 'react';
+import {AlertTriangle, CheckCircle2, FileStack, Wallet} from 'lucide-react';
 import {TAX_DOCUMENT_TYPES, TAX_TYPES, TaxCase} from '../../types/tax';
 import {buildTaxCaseChains} from '../../utils/caseChains';
 import {formatRials, toPersianDigits} from '../../utils/jalali';
@@ -28,6 +29,42 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
   cases,
 }) => {
   const chainRows = useChainRows(cases);
+
+  const executiveSummary = useMemo(() => {
+    const monthlyChains = buildTaxCaseChains(cases, 30);
+    const totalEffectiveDebt = monthlyChains.reduce(
+      (sum, ch) => sum + (ch.currentDebtRials || 0),
+      0,
+    );
+    const activeCount = monthlyChains.filter((ch) => !ch.isFinalized).length;
+    const dueThisMonthChains = monthlyChains.filter(
+      (ch) =>
+        !ch.isFinalized &&
+        ch.minDaysLeft !== null &&
+        ch.minDaysLeft <= 30,
+    );
+    const dueThisMonthDebt = dueThisMonthChains.reduce(
+      (sum, ch) => sum + (ch.currentDebtRials || 0),
+      0,
+    );
+    const totalSavings = monthlyChains.reduce((sum, ch) => {
+      const c = ch.latestCase;
+      return (
+        sum +
+        (c.taxExemptionRials ?? 0) +
+        (c.article105IncentiveRials ?? 0) +
+        (c.goodComplianceRewardRials ?? 0)
+      );
+    }, 0);
+    return {
+      totalEffectiveDebt,
+      activeCount,
+      totalCount: monthlyChains.length,
+      dueThisMonthCount: dueThisMonthChains.length,
+      dueThisMonthDebt,
+      totalSavings,
+    };
+  }, [cases]);
 
   const byTaxType = useMemo(() => {
     const counts = TAX_TYPES.map((type) => {
@@ -82,9 +119,87 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-      {/* Chart 1: Amount by Tax Type */}
-      <section className="min-w-0 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 flex flex-col gap-3">
+    <div className="space-y-4">
+      {/* Executive Summary Strip */}
+      <section
+        aria-label="خلاصه مدیریتی گزارش‌ها"
+        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-stretch"
+      >
+        <article className="min-w-0 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-3.5 flex flex-col justify-between gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[var(--p-text-muted)]">
+              کل بدهی قطعی و مؤثر
+            </span>
+            <Wallet className="w-4 h-4 text-[var(--p-primary-text)] shrink-0" aria-hidden="true" />
+          </div>
+          <p className="text-base font-extrabold text-[var(--p-text)] tabular-nums truncate">
+            {formatRials(executiveSummary.totalEffectiveDebt)}
+          </p>
+        </article>
+
+        <article className="min-w-0 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-3.5 flex flex-col justify-between gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[var(--p-text-muted)]">
+              پرونده‌های در جریان
+            </span>
+            <FileStack className="w-4 h-4 text-[var(--p-primary-text)] shrink-0" aria-hidden="true" />
+          </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-xl font-extrabold text-[var(--p-text)] tabular-nums">
+              {toPersianDigits(executiveSummary.activeCount)}
+            </p>
+            <span className="text-[11px] font-semibold text-[var(--p-text-muted)] tabular-nums">
+              از {toPersianDigits(executiveSummary.totalCount)} پرونده
+            </span>
+          </div>
+        </article>
+
+        <article
+          className={`min-w-0 rounded-2xl bg-[var(--p-surface-card)] border p-3.5 flex flex-col justify-between gap-1.5 ${
+            executiveSummary.dueThisMonthCount > 0
+              ? 'border-[var(--p-warning)]'
+              : 'border-[var(--p-border)]'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[var(--p-text-muted)]">
+              ریسک سررسید این ماه
+            </span>
+            <AlertTriangle
+              className={`w-4 h-4 shrink-0 ${
+                executiveSummary.dueThisMonthCount > 0
+                  ? 'text-[var(--p-warning)]'
+                  : 'text-[var(--p-tertiary)]'
+              }`}
+              aria-hidden="true"
+            />
+          </div>
+          <div className="flex items-baseline justify-between gap-2 min-w-0">
+            <span className="text-sm font-extrabold text-[var(--p-warning-text)] tabular-nums whitespace-nowrap">
+              {toPersianDigits(executiveSummary.dueThisMonthCount)} پرونده
+            </span>
+            <span className="text-[11px] font-semibold text-[var(--p-text-muted)] tabular-nums truncate">
+              {formatRials(executiveSummary.dueThisMonthDebt)}
+            </span>
+          </div>
+        </article>
+
+        <article className="min-w-0 rounded-2xl bg-[var(--p-tertiary-bg)]/55 border border-[var(--p-tertiary)]/30 p-3.5 flex flex-col justify-between gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[var(--p-tertiary-text)]">
+              بخشودگی و صرفه‌جویی کسب‌شده
+            </span>
+            <CheckCircle2 className="w-4 h-4 text-[var(--p-tertiary)] shrink-0" aria-hidden="true" />
+          </div>
+          <p className="text-base font-extrabold text-[var(--p-tertiary-text)] tabular-nums truncate">
+            {formatRials(executiveSummary.totalSavings)}
+          </p>
+        </article>
+      </section>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        {/* Chart 1: Amount by Tax Type */}
+        <section className="min-w-0 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 flex flex-col gap-3">
         <div>
           <h3 className="text-lg leading-7 font-bold text-[var(--p-text)]">
             توزیع تعهدات بر اساس نوع مالیات
@@ -206,6 +321,7 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
             ))}
           </div>
         </section>
+      </div>
       </div>
     </div>
   );

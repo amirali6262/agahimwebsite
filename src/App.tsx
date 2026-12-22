@@ -9,6 +9,7 @@ import {
   Landmark,
   LogOut,
   MessageSquare,
+  Search,
 } from 'lucide-react';
 import {ErrorBoundary} from './components/common/ErrorBoundary';
 import {LanguageSwitcher} from './components/common/LanguageSwitcher';
@@ -18,6 +19,7 @@ import {SmsSimulatorOverlay} from './components/common/SmsSimulatorOverlay';
 import {ThemeSwitcher} from './components/common/ThemeSwitcher';
 import {BusinessDashboard} from './components/portal/BusinessDashboard';
 import {BusinessSelector} from './components/portal/BusinessSelector';
+import {GlobalQuickSearch} from './components/portal/GlobalQuickSearch';
 import {PortalAuth} from './components/portal/PortalAuth';
 import {HomeSliderPage} from './components/public/HomeSliderPage';
 import {PublicNavbar, PublicPage} from './components/public/PublicNavbar';
@@ -144,6 +146,7 @@ export default function App() {
   // Simulated SMS UI state
   const [activeSmsToast, setActiveSmsToast] = useState<SmsMessage | null>(null);
   const [smsInboxOpen, setSmsInboxOpen] = useState(false);
+  const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [autoFillOtp, setAutoFillOtp] = useState<string | null>(null);
   const [appNotice, setAppNotice] = useState<string | null>(null);
 
@@ -220,6 +223,18 @@ export default function App() {
     () => customers.find((c) => c.id === session?.customerId) ?? null,
     [customers, session],
   );
+
+  useEffect(() => {
+    if (appMode !== 'portal' || !activeCustomer) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickSearchOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [appMode, activeCustomer]);
 
   const customerBusinesses = useMemo(
     () =>
@@ -641,13 +656,41 @@ export default function App() {
                 >
                   /
                 </span>
-                <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-[var(--p-surface-low)] text-[var(--p-text)] text-xs font-semibold truncate">
+                <span className="hidden xl:inline-flex items-center px-2.5 py-1 rounded-lg bg-[var(--p-surface-low)] text-[var(--p-text)] text-xs font-semibold truncate">
                   پرتال مشتریان · {activeCustomer.fullName}
                 </span>
               </div>
 
+              {/* Center Global Quick Search (Ctrl+K) */}
+              <div className="flex-1 flex justify-center min-w-0 max-w-md mx-2">
+                <button
+                  type="button"
+                  onClick={() => setQuickSearchOpen(true)}
+                  aria-label="جستجوی سریع پرونده، شماره برگ یا کسب‌وکار"
+                  className="hidden md:flex items-center justify-between gap-2 w-full h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:border-[var(--p-primary)]/60 px-3 text-xs text-[var(--p-text-muted)] transition-colors min-w-0"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      جستجوی سریع پرونده، شماره برگ یا کسب‌وکار...
+                    </span>
+                  </span>
+                  <kbd className="inline-flex items-center rounded-md border border-[var(--p-border)] bg-[var(--p-surface-card)] px-1.5 py-0.5 text-[10px] font-mono-num text-[var(--p-text-muted)] shrink-0">
+                    Ctrl+K
+                  </kbd>
+                </button>
+              </div>
+
               {/* Global Actions */}
               <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setQuickSearchOpen(true)}
+                  aria-label="جستجوی سریع"
+                  className="md:hidden inline-flex items-center justify-center rounded-xl bg-[var(--p-surface-card)] text-[var(--p-text-muted)] border border-[var(--p-border)] w-9 h-9 hover:bg-[var(--p-surface-low)] transition-colors"
+                >
+                  <Search className="w-4 h-4" aria-hidden="true" />
+                </button>
 
                 <button
                   type="button"
@@ -758,6 +801,25 @@ export default function App() {
       )}
 
       <div data-portal-palette={theme}>
+        <GlobalQuickSearch
+          isOpen={quickSearchOpen && appMode === 'portal' && !!activeCustomer}
+          onClose={() => setQuickSearchOpen(false)}
+          businesses={customerBusinesses}
+          taxCases={taxCases}
+          onSelectBusiness={(id) => {
+            if (!activeCustomer) return;
+            setSession({customerId: activeCustomer.id, activeBusinessId: id});
+            setDashboardTab('dashboard');
+          }}
+          onSelectCase={(tc) => {
+            if (!activeCustomer) return;
+            setSession({
+              customerId: activeCustomer.id,
+              activeBusinessId: tc.businessId,
+            });
+            setDashboardTab('cases');
+          }}
+        />
         <SmsSimulatorOverlay
           messages={smsMessages}
           activeToast={activeSmsToast}
