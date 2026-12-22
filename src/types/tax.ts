@@ -474,6 +474,21 @@ export interface VatBreakdown {
   penalty37Rials?: number; // جرائم موضوع ماده ۳۷
 }
 
+export interface TerminalPenaltyRowAmounts {
+  systemBaseRials?: number; // مأخذ مشمول جریمه - سیستمی
+  manualBaseRials?: number; // مأخذ مشمول جریمه - دستی
+  penaltyRials?: number; // جریمه
+  discountRials?: number; // میزان بخشودگی
+}
+
+export interface TerminalPenaltyBreakdown {
+  a?: TerminalPenaltyRowAmounts; // بند الف ماده ۲۲
+  b?: TerminalPenaltyRowAmounts; // بند ب ماده ۲۲
+  p?: TerminalPenaltyRowAmounts; // بند پ ماده ۲۲
+  t?: TerminalPenaltyRowAmounts; // بند ت ماده ۲۲
+  s?: TerminalPenaltyRowAmounts; // بند ث ماده ۲۲
+}
+
 export interface TaxCase {
   id: string;
   businessId: string;
@@ -544,6 +559,8 @@ export interface TaxCase {
   article169Breakdown?: Article169Breakdown;
   // ریز جرائم ارزش افزوده (مواد ۲۶، ۳۶ و ۳۷)
   vatBreakdown?: VatBreakdown;
+  // جدول محاسبه جرائم پایانه فروشگاهی (بندهای ماده ۲۲)
+  terminalBreakdown?: TerminalPenaltyBreakdown;
   createdAt: string;
   updatedAt: string;
 }

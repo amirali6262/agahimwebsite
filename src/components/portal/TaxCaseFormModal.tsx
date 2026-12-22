@@ -113,6 +113,8 @@ interface CaseRowDraft {
   existingAttachment?: AttachmentMeta;
   /** ریز مبالغ ارزش افزوده برای همین سطر (فصل) */
   vatInputs: VatInputsState;
+  /** جدول جرائم پایانه فروشگاهی برای همین سطر (فصل) */
+  terminalInputs: TerminalInputsState;
 }
 
 type WithholdingCategoryKey =
@@ -313,6 +315,83 @@ function computeVatTotals(inputs: VatInputsState) {
   };
 }
 
+type TerminalRowKey = 'a' | 'b' | 'p' | 't' | 's';
+type TerminalRowFieldKey =
+  | 'systemBase'
+  | 'manualBase'
+  | 'penalty'
+  | 'discount';
+type TerminalInputsState = Record<
+  TerminalRowKey,
+  Record<TerminalRowFieldKey, string>
+>;
+
+const TERMINAL_ROWS: readonly {key: TerminalRowKey; label: string}[] = [
+  {key: 'a', label: 'بند (الف) ماده ۲۲'},
+  {key: 'b', label: 'بند (ب) ماده ۲۲'},
+  {key: 'p', label: 'بند (پ) ماده ۲۲'},
+  {key: 't', label: 'بند (ت) ماده ۲۲'},
+  {key: 's', label: 'بند (ث) ماده ۲۲'},
+];
+
+function buildTerminalInputs(
+  source?: Partial<TaxCase> | null,
+): TerminalInputsState {
+  const bd = source?.terminalBreakdown;
+  const str = (v: number | undefined) => (v !== undefined ? String(v) : '');
+  const out = {} as TerminalInputsState;
+  for (const def of TERMINAL_ROWS) {
+    const row = bd?.[def.key];
+    out[def.key] = {
+      systemBase: str(row?.systemBaseRials),
+      manualBase: str(row?.manualBaseRials),
+      penalty: str(row?.penaltyRials),
+      discount: str(row?.discountRials),
+    };
+  }
+  // پرونده‌های قدیمی پایانه فروشگاهی که جدول بندها را ندارند:
+  // مبالغ قبلی در ردیف بند (الف) قرار می‌گیرد.
+  if (
+    !bd &&
+    source?.taxType === 'قانون پایانه‌های فروشگاهی' &&
+    (source.taxableIncomeRials !== undefined ||
+      source.taxPenaltiesRials !== undefined)
+  ) {
+    out.a = {
+      systemBase: '',
+      manualBase: str(source.taxableIncomeRials),
+      penalty: str(source.taxPenaltiesRials ?? source.assessedTaxRials),
+      discount: '',
+    };
+  }
+  return out;
+}
+
+function computeTerminalTotals(inputs: TerminalInputsState) {
+  let totalPenalty = 0;
+  let totalDiscount = 0;
+  let totalPayable = 0;
+  let totalBases = 0;
+  const rows = {} as Record<
+    TerminalRowKey,
+    {payable: number; penalty: number; discount: number}
+  >;
+  for (const def of TERMINAL_ROWS) {
+    const r = inputs[def.key];
+    const systemBase = parseGroupedNumber(r.systemBase) ?? 0;
+    const manualBase = parseGroupedNumber(r.manualBase) ?? 0;
+    const penalty = parseGroupedNumber(r.penalty) ?? 0;
+    const discount = parseGroupedNumber(r.discount) ?? 0;
+    const payable = Math.max(0, penalty - discount);
+    totalBases += systemBase + manualBase;
+    totalPenalty += penalty;
+    totalDiscount += discount;
+    totalPayable += payable;
+    rows[def.key] = {payable, penalty, discount};
+  }
+  return {rows, totalBases, totalPenalty, totalDiscount, totalPayable};
+}
+
 interface AdvancedStageOption {
   stage: WorkflowStageId;
   label: string;
@@ -497,6 +576,7 @@ function createRowDraft(source?: Partial<TaxCase> | null): CaseRowDraft {
     selectedFile: null,
     existingAttachment: source?.attachment,
     vatInputs: buildVatInputs(source),
+    terminalInputs: buildTerminalInputs(source),
   };
 }
 
@@ -1271,7 +1351,16 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           }
         } else if (!isSeasonalTax || row.season !== '' || initialCase) {
           const hideMovedFields = activeConfig.periodType !== 'seasonal';
-          if (isVatTax) {
+          if (isTerminalTax) {
+            const rowTerminal = computeTerminalTotals(row.terminalInputs);
+            parsedFinancialValues.taxableIncomeRials = rowTerminal.totalBases;
+            parsedFinancialValues.article105IncentiveRials = 0;
+            parsedFinancialValues.assessedTaxRials = 0;
+            parsedFinancialValues.taxPenaltiesRials = rowTerminal.totalPayable;
+            parsedFinancialValues.taxExemptionRials = 0;
+            parsedFinancialValues.paidTaxRials = 0;
+            parsedFinancialValues.goodComplianceRewardRials = 0;
+          } else if (isVatTax) {
             const rowVat = computeVatTotals(row.vatInputs);
             parsedFinancialValues.taxableIncomeRials = rowVat.taxBase;
             parsedFinancialValues.article105IncentiveRials = 0;
@@ -1878,6 +1967,60 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                   parseGroupedNumber(row.vatInputs.penalty37) ?? 0,
               }
             : initialCase?.vatBreakdown,
+          terminalBreakdown: isTerminalTax
+            ? {
+                a: {
+                  systemBaseRials:
+                    parseGroupedNumber(row.terminalInputs.a.systemBase) ?? 0,
+                  manualBaseRials:
+                    parseGroupedNumber(row.terminalInputs.a.manualBase) ?? 0,
+                  penaltyRials:
+                    parseGroupedNumber(row.terminalInputs.a.penalty) ?? 0,
+                  discountRials:
+                    parseGroupedNumber(row.terminalInputs.a.discount) ?? 0,
+                },
+                b: {
+                  systemBaseRials:
+                    parseGroupedNumber(row.terminalInputs.b.systemBase) ?? 0,
+                  manualBaseRials:
+                    parseGroupedNumber(row.terminalInputs.b.manualBase) ?? 0,
+                  penaltyRials:
+                    parseGroupedNumber(row.terminalInputs.b.penalty) ?? 0,
+                  discountRials:
+                    parseGroupedNumber(row.terminalInputs.b.discount) ?? 0,
+                },
+                p: {
+                  systemBaseRials:
+                    parseGroupedNumber(row.terminalInputs.p.systemBase) ?? 0,
+                  manualBaseRials:
+                    parseGroupedNumber(row.terminalInputs.p.manualBase) ?? 0,
+                  penaltyRials:
+                    parseGroupedNumber(row.terminalInputs.p.penalty) ?? 0,
+                  discountRials:
+                    parseGroupedNumber(row.terminalInputs.p.discount) ?? 0,
+                },
+                t: {
+                  systemBaseRials:
+                    parseGroupedNumber(row.terminalInputs.t.systemBase) ?? 0,
+                  manualBaseRials:
+                    parseGroupedNumber(row.terminalInputs.t.manualBase) ?? 0,
+                  penaltyRials:
+                    parseGroupedNumber(row.terminalInputs.t.penalty) ?? 0,
+                  discountRials:
+                    parseGroupedNumber(row.terminalInputs.t.discount) ?? 0,
+                },
+                s: {
+                  systemBaseRials:
+                    parseGroupedNumber(row.terminalInputs.s.systemBase) ?? 0,
+                  manualBaseRials:
+                    parseGroupedNumber(row.terminalInputs.s.manualBase) ?? 0,
+                  penaltyRials:
+                    parseGroupedNumber(row.terminalInputs.s.penalty) ?? 0,
+                  discountRials:
+                    parseGroupedNumber(row.terminalInputs.s.discount) ?? 0,
+                },
+              }
+            : initialCase?.terminalBreakdown,
           taxExemptionRials: isSalaryTax
             ? 0
             : isLegacySimpleDoc
@@ -2463,6 +2606,159 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
               </span>
             )}
           </div>
+        </div>
+      </div>
+    );
+  };
+
+  const setTerminalField = (
+    rowId: string,
+    rowKey: TerminalRowKey,
+    field: TerminalRowFieldKey,
+    value: string,
+  ) => {
+    updateRow(rowId, (r) => {
+      const prevInputs = r.terminalInputs ?? buildTerminalInputs(null);
+      const next: TerminalInputsState = {
+        ...prevInputs,
+        [rowKey]: {...prevInputs[rowKey], [field]: value},
+      };
+      const totals = computeTerminalTotals(next);
+      return {
+        ...r,
+        terminalInputs: next,
+        fieldInputs: {
+          ...r.fieldInputs,
+          taxableIncomeRials: String(totals.totalBases),
+          assessedTaxRials: '0',
+          taxPenaltiesRials: String(totals.totalPayable),
+        },
+      };
+    });
+  };
+
+  const renderTerminalFinancialSection = (row: CaseRowDraft) => {
+    const rowInputs = row.terminalInputs ?? buildTerminalInputs(null);
+    const totals = computeTerminalTotals(rowInputs);
+    const readOnlyCellClass =
+      'min-h-[32px] rounded-lg border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] px-2 flex items-center justify-between gap-1';
+    const renderCellInput = (
+      rowKey: TerminalRowKey,
+      field: TerminalRowFieldKey,
+      ariaLabel: string,
+    ) => (
+      <FormattedNumberInput
+        compact
+        unitLabel=""
+        value={rowInputs[rowKey][field]}
+        disabled={!isEditing}
+        onChange={(val) => setTerminalField(row.rowId, rowKey, field, val)}
+        ariaLabel={ariaLabel}
+      />
+    );
+    return (
+      <div className="w-full max-w-5xl mx-auto flex flex-col gap-2">
+        <div className="overflow-x-auto rounded-xl border border-[var(--p-border)]">
+          <table className="w-full text-right border-collapse min-w-[860px]">
+            <thead>
+              <tr className="bg-[var(--p-surface-low)] border-b border-[var(--p-border)] text-[11px] font-bold text-[var(--p-text)]">
+                <th className="py-2 px-2 whitespace-nowrap w-[1%]">
+                  موضوع جریمه
+                </th>
+                <th className="py-2 px-2 leading-snug min-w-[150px]">
+                  مأخذ مشمول جریمه (مجموع فروش/ صورتحساب) - سیستمی
+                </th>
+                <th className="py-2 px-2 leading-snug min-w-[150px]">
+                  مأخذ مشمول جریمه (مجموع فروش/ صورتحساب) - دستی
+                </th>
+                <th className="py-2 px-2 whitespace-nowrap min-w-[120px]">
+                  جریمه
+                </th>
+                <th className="py-2 px-2 whitespace-nowrap min-w-[110px]">
+                  میزان بخشودگی
+                </th>
+                <th className="py-2 px-2 whitespace-nowrap min-w-[140px] text-[var(--p-primary-text)]">
+                  جریمه قابل پرداخت
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--p-border)]/60 text-xs">
+              {TERMINAL_ROWS.map((def) => {
+                const calc = totals.rows[def.key];
+                return (
+                  <tr key={def.key} className="align-middle">
+                    <td className="py-1 px-2 text-[11px] font-bold text-[var(--p-text)] whitespace-nowrap">
+                      {def.label}
+                    </td>
+                    <td className="py-1 px-1.5">
+                      {renderCellInput(
+                        def.key,
+                        'systemBase',
+                        `مأخذ سیستمی - ${def.label}`,
+                      )}
+                    </td>
+                    <td className="py-1 px-1.5">
+                      {renderCellInput(
+                        def.key,
+                        'manualBase',
+                        `مأخذ دستی - ${def.label}`,
+                      )}
+                    </td>
+                    <td className="py-1 px-1.5">
+                      {renderCellInput(
+                        def.key,
+                        'penalty',
+                        `جریمه - ${def.label}`,
+                      )}
+                    </td>
+                    <td className="py-1 px-1.5">
+                      {renderCellInput(
+                        def.key,
+                        'discount',
+                        `میزان بخشودگی - ${def.label}`,
+                      )}
+                    </td>
+                    <td className="py-1 px-2">
+                      <div className={readOnlyCellClass}>
+                        <span className="font-mono-num text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
+                          {formatRials(calc.payable)}
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              <tr className="bg-[var(--p-surface-low)]/70">
+                <td
+                  colSpan={3}
+                  className="py-1.5 px-2 text-xs font-extrabold text-[var(--p-text)]"
+                >
+                  مجموع
+                </td>
+                <td className="py-1.5 px-2">
+                  <div className={readOnlyCellClass}>
+                    <span className="font-mono-num text-xs font-extrabold text-[var(--p-text)] tabular-nums truncate">
+                      {formatRials(totals.totalPenalty)}
+                    </span>
+                  </div>
+                </td>
+                <td className="py-1.5 px-2">
+                  <div className={readOnlyCellClass}>
+                    <span className="font-mono-num text-xs font-extrabold text-[var(--p-text)] tabular-nums truncate">
+                      {formatRials(totals.totalDiscount)}
+                    </span>
+                  </div>
+                </td>
+                <td className="py-1.5 px-2">
+                  <div className={readOnlyCellClass}>
+                    <span className="font-mono-num text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
+                      {formatRials(totals.totalPayable)}
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     );
@@ -3584,7 +3880,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
 
           {isVatTax
             ? renderVatFinancialSection(activeRow)
-            : renderSingleRowFinancialSection(activeRow)}
+            : renderTerminalFinancialSection(activeRow)}
         </div>
       </div>
     );
@@ -4692,7 +4988,9 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                         ? 'مالیات متعلق − مالیات پرداخت شده + جریمه‌های مواد ۱۹۷ و ۱۹۹'
                         : isVatTax
                           ? 'جمع کل = (مالیات و عوارض فروش − پرداختی قابل کسر خرید) + جریمه‌های مواد ۲۶، ۳۶ و ۳۷'
-                        : isWithholdingTax
+                          : isTerminalTax
+                            ? 'جریمه قابل پرداخت = جریمه − میزان بخشودگی'
+                            : isWithholdingTax
                           ? 'مالیات کل = مالیات‌های تکلیفی + جمع جرائم متعلقه'
                           : isArticle169Tax
                             ? 'مبلغ جریمه = مبلغ مورد معامله × درصد جریمه'
@@ -4709,6 +5007,8 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                     renderFourSeasonTabsSection()
                   ) : isVatTax && !isLegacySimpleDoc ? (
                     renderVatFinancialSection(rows[0])
+                  ) : isTerminalTax && !isLegacySimpleDoc ? (
+                    renderTerminalFinancialSection(rows[0])
                   ) : isSeasonalTax && !isLegacySimpleDoc ? (
                     renderSeasonalTableSection()
                   ) : (
