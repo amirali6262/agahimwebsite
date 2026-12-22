@@ -168,6 +168,78 @@
   --p-error-text: #93000B;
 }
 
+/* ==========================================================================
+   Customer Portal Compact Fields
+   Field labels and the fields themselves are 15% smaller in all portal
+   forms and sections. Scoped to the portal so public pages do not change.
+   ========================================================================== */
+[data-portal-palette] :where(
+    label,
+    label *,
+    [data-portal-field],
+    [data-portal-field] *,
+    input,
+    select,
+    textarea
+  ) {
+  --text-xs: calc(0.75rem * 0.85);
+  --text-sm: calc(0.875rem * 0.85);
+  --text-base: calc(1rem * 0.85);
+  --text-lg: calc(1.125rem * 0.85);
+  --text-xl: calc(1.25rem * 0.85);
+  --text-2xl: calc(1.5rem * 0.85);
+  --spacing: calc(0.25rem * 0.85);
+}
+
+/* Arbitrary (px) text sizes used on field labels and fields */
+[data-portal-palette] :where(label, label *, [data-portal-field], [data-portal-field] *, input, select, textarea)[class~="text-[9px]"] {
+  font-size: 7.65px;
+}
+[data-portal-palette] :where(label, label *, [data-portal-field], [data-portal-field] *, input, select, textarea)[class~="text-[10px]"] {
+  font-size: 8.5px;
+}
+[data-portal-palette] :where(label, label *, [data-portal-field], [data-portal-field] *, input, select, textarea)[class~="text-[11px]"] {
+  font-size: 9.35px;
+}
+[data-portal-palette] :where(label, label *, [data-portal-field], [data-portal-field] *, input, select, textarea)[class~="text-[12px]"] {
+  font-size: 10.2px;
+}
+[data-portal-palette] :where(label, label *, [data-portal-field], [data-portal-field] *, input, select, textarea)[class~="text-[13px]"] {
+  font-size: 11.05px;
+}
+[data-portal-palette] :where(label, label *, [data-portal-field], [data-portal-field] *, input, select, textarea)[class~="text-[14px]"] {
+  font-size: 11.9px;
+}
+[data-portal-palette] :where(label, label *, [data-portal-field], [data-portal-field] *, input, select, textarea)[class~="text-[15px]"] {
+  font-size: 12.75px;
+}
+[data-portal-palette] :where(label, label *, [data-portal-field], [data-portal-field] *, input, select, textarea)[class~="text-[22px]"] {
+  font-size: 18.7px;
+}
+[data-portal-palette] :where(label, label *, [data-portal-field], [data-portal-field] *, input, select, textarea)[class~="text-[30px]"] {
+  font-size: 25.5px;
+}
+
+/* Arbitrary (px) minimum heights used on fields */
+[data-portal-palette] :where(input, select, textarea, [data-portal-field])[class~="min-h-[36px]"] {
+  min-height: 30.6px;
+}
+[data-portal-palette] :where(input, select, textarea, [data-portal-field])[class~="min-h-[38px]"] {
+  min-height: 32.3px;
+}
+[data-portal-palette] :where(input, select, textarea, [data-portal-field])[class~="min-h-[40px]"] {
+  min-height: 34px;
+}
+[data-portal-palette] :where(input, select, textarea, [data-portal-field])[class~="min-h-[42px]"] {
+  min-height: 35.7px;
+}
+[data-portal-palette] :where(input, select, textarea, [data-portal-field])[class~="min-h-[44px]"] {
+  min-height: 37.4px;
+}
+[data-portal-palette] :where(input, select, textarea, [data-portal-field])[class~="min-h-[88px]"] {
+  min-height: 74.8px;
+}
+
 @media print {
   body {
     background: #ffffff !important;

@@ -93,6 +93,7 @@ export const FiscalYearCombobox: React.FC<FiscalYearComboboxProps> = ({
     <div ref={containerRef} className="relative">
       <button
         type="button"
+        data-portal-field
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"
         aria-expanded={open}

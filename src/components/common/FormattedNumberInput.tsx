@@ -68,6 +68,7 @@ export const FormattedNumberInput: React.FC<FormattedNumberInputProps> = ({
   if (disabled) {
     return (
       <div
+        data-portal-field
         className={`w-full rounded-xl border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20 bg-slate-100 dark:bg-slate-900 aizome:bg-[#16203B] px-3 ${sizeClasses} flex items-center justify-between gap-2 ${className}`}
       >
         <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 aizome:text-[#DCDFE0]/65 shrink-0">

@@ -111,6 +111,7 @@ export const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
     <div ref={containerRef} className="relative">
       <button
         type="button"
+        data-portal-field
         aria-label={ariaLabel}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
