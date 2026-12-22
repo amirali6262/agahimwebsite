@@ -1797,93 +1797,123 @@ export const EventsCaseWorkflowModal: React.FC<
     setWithholdingFinalInputs((prev) => ({...prev, [key]: val}));
   };
 
+  const finalInputClass =
+    'w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[34px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]';
+
+  const renderFinalInputField = (
+    key: string,
+    label: string,
+    value: string,
+    onChange: (val: string) => void,
+    ariaLabel?: string,
+  ) => (
+    <div key={key} className="min-w-0">
+      <label className="block text-[10px] font-bold text-[var(--p-text-muted)] mb-1 leading-tight">
+        {label}
+      </label>
+      <FormattedNumberInput
+        compact
+        unitLabel=""
+        value={value}
+        onChange={onChange}
+        ariaLabel={ariaLabel ?? label}
+        className={finalInputClass}
+      />
+    </div>
+  );
+
+  const renderFinalAutoBox = (
+    key: string,
+    label: string,
+    value: string,
+    opts?: {highlight?: boolean; words?: boolean; className?: string},
+  ) => (
+    <div
+      key={key}
+      className={`min-w-0 rounded-lg border px-2.5 py-1.5 ${
+        opts?.highlight
+          ? 'border-[var(--p-primary)]/40 bg-[var(--p-surface-card)]'
+          : 'border-[var(--p-border)] bg-[var(--p-surface-low)]'
+      } ${opts?.className ?? ''}`}
+    >
+      <div className="text-[10px] font-bold text-[var(--p-text-muted)] leading-tight mb-0.5">
+        {label}
+      </div>
+      <div
+        className={`font-mono-num tabular-nums break-words ${
+          opts?.words
+            ? 'text-[11px] font-bold text-[var(--p-primary-text)] leading-relaxed'
+            : opts?.highlight
+              ? 'text-sm font-extrabold text-[var(--p-primary-text)]'
+              : 'text-xs font-extrabold text-[var(--p-text)]'
+        }`}
+      >
+        {value}
+      </div>
+    </div>
+  );
+
+  const renderFinalNotes = () => (
+    <div className="mt-3">
+      <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
+        توضیحات :
+      </label>
+      <textarea
+        rows={2}
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        aria-label="توضیحات"
+        className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 resize-none"
+      />
+    </div>
+  );
+
   const renderWithholdingFinalSheetTable = () => {
     const calc = computeWithholdingFinal(withholdingFinalInputs);
-    const inputRow = (key: WithholdingFinalFieldKey, label: string) => (
-      <tr key={key}>
-        <td className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)]">
-          {label}
-        </td>
-        <td className="py-1 px-1.5 w-[190px]">
-          <FormattedNumberInput
-            compact
-            unitLabel=""
-            value={withholdingFinalInputs[key]}
-            onChange={(val) => handleWithholdingFinalChange(key, val)}
-            ariaLabel={label}
-            className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[34px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
-          />
-        </td>
-      </tr>
-    );
-    const autoRow = (label: string, value: number, highlight = false) => (
-      <tr
-        key={label}
-        className={highlight ? 'bg-[var(--p-surface-container)]' : ''}
-      >
-        <td className="py-2 px-2 text-xs font-extrabold text-[var(--p-text)]">
-          {label}
-        </td>
-        <td className="py-1.5 px-1.5 w-[190px]">
-          <div
-            className={`min-h-[34px] rounded-lg border px-2.5 flex items-center justify-between ${
-              highlight
-                ? 'border-[var(--p-primary)]/40 bg-[var(--p-surface-card)]'
-                : 'border-[var(--p-border)] bg-[var(--p-surface-low)]'
-            }`}
-          >
-            <span
-              className={`font-mono-num tabular-nums truncate font-extrabold ${
-                highlight
-                  ? 'text-sm text-[var(--p-primary-text)]'
-                  : 'text-xs text-[var(--p-text)]'
-              }`}
-            >
-              {formatRials(value)}
-            </span>
-          </div>
-        </td>
-      </tr>
-    );
+    const field = (key: WithholdingFinalFieldKey, label: string) =>
+      renderFinalInputField(
+        key,
+        label,
+        withholdingFinalInputs[key],
+        (val) => handleWithholdingFinalChange(key, val),
+        label,
+      );
     return (
       <div className="rounded-xl border border-[var(--p-border)] overflow-hidden">
         <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
           محاسبه مالیات تکلیفی
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-right border-collapse text-xs">
-            <thead>
-              <tr className="bg-[var(--p-surface-low)]/70 border-b border-[var(--p-border)] text-[11px] font-bold text-[var(--p-text-muted)]">
-                <th className="py-1.5 px-2">عنوان</th>
-                <th className="py-1.5 px-2 w-[190px]">مبلغ (ریال)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--p-border)]/50">
-              {inputRow('payments', 'پرداختی مشمول مالیات تکلیفی')}
-              {inputRow('tax', 'مالیات تکلیفی')}
-              <tr>
-                <td
-                  colSpan={2}
-                  className="bg-[var(--p-surface-low)]/50 py-1 px-2 text-[11px] font-bold text-[var(--p-text)]"
-                >
-                  اضافه می‌شود :
-                </td>
-              </tr>
-              {inputRow('p104', 'جمع جرایم موضوع ماده ۱۰۴ ق.م.م')}
-              {inputRow('p53', 'جمع جرایم موضوع ماده ۵۳ ق.م.م')}
-              {inputRow('p107', 'جمع جرایم موضوع ماده ۱۰۷ ق.م.م')}
-              {inputRow(
-                'pOther',
-                'جمع جرایم سایر مواد قانونی و احکام بودجه',
-              )}
-              {inputRow('p199', 'جریمه موضوع ماده ۱۹۹ - تأخیر در پرداخت')}
-              {inputRow('courtCost', 'هزینه دادرسی')}
-              {inputRow('paidPrincipal', 'پرداختی بابت اصل مالیات')}
-              {inputRow('paidPenalty', 'پرداختی بابت جریمه')}
-              {autoRow('کسـر می‌شود جمع پرداختی', calc.totalPaid)}
-              {autoRow('جمع بدهی مالیاتی', calc.debt, true)}
-            </tbody>
-          </table>
+        <div className="p-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+            {field('payments', 'پرداختی مشمول مالیات تکلیفی')}
+            {field('tax', 'مالیات تکلیفی')}
+          </div>
+          <div className="mt-3 mb-2 text-[11px] font-bold text-[var(--p-text)] border-b border-[var(--p-border)]/60 pb-1">
+            اضافه می‌شود :
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+            {field('p104', 'جمع جرایم موضوع ماده ۱۰۴ ق.م.م')}
+            {field('p53', 'جمع جرایم موضوع ماده ۵۳ ق.م.م')}
+            {field('p107', 'جمع جرایم موضوع ماده ۱۰۷ ق.م.م')}
+            {field('pOther', 'جمع جرایم سایر مواد قانونی و احکام بودجه')}
+            {field('p199', 'جریمه موضوع ماده ۱۹۹ - تأخیر در پرداخت')}
+            {field('courtCost', 'هزینه دادرسی')}
+            {field('paidPrincipal', 'پرداختی بابت اصل مالیات')}
+            {field('paidPenalty', 'پرداختی بابت جریمه')}
+          </div>
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {renderFinalAutoBox(
+              'totalPaid',
+              'کسـر می‌شود جمع پرداختی',
+              formatRials(calc.totalPaid),
+            )}
+            {renderFinalAutoBox(
+              'debt',
+              'جمع بدهی مالیاتی',
+              formatRials(calc.debt),
+              {highlight: true},
+            )}
+          </div>
         </div>
       </div>
     );
@@ -1898,90 +1928,51 @@ export const EventsCaseWorkflowModal: React.FC<
 
   const renderSalaryFinalSheetTable = () => {
     const calc = computeSalaryFinal(salaryFinalInputs);
-    const inputRow = (key: SalaryFinalFieldKey, label: string) => (
-      <tr key={key}>
-        <td className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)]">
-          {label}
-        </td>
-        <td className="py-1 px-1.5 w-[190px]">
-          <FormattedNumberInput
-            compact
-            unitLabel=""
-            value={salaryFinalInputs[key]}
-            onChange={(val) => handleSalaryFinalChange(key, val)}
-            ariaLabel={label}
-            className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[34px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
-          />
-        </td>
-      </tr>
-    );
+    const field = (key: SalaryFinalFieldKey, label: string) =>
+      renderFinalInputField(
+        key,
+        label,
+        salaryFinalInputs[key],
+        (val) => handleSalaryFinalChange(key, val),
+        label,
+      );
     return (
       <div className="rounded-xl border border-[var(--p-border)] overflow-hidden">
         <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
           محاسبه مالیات حقوق
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-right border-collapse text-xs">
-            <thead>
-              <tr className="bg-[var(--p-surface-low)]/70 border-b border-[var(--p-border)] text-[11px] font-bold text-[var(--p-text-muted)]">
-                <th className="py-1.5 px-2">عنوان</th>
-                <th className="py-1.5 px-2 w-[190px]">مبلغ (ریال)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--p-border)]/50">
-              {inputRow('taxBase', 'مأخذ محاسبه مالیات')}
-              {inputRow('assessedTax', 'مالیات متعلق')}
-              <tr>
-                <td
-                  colSpan={2}
-                  className="bg-[var(--p-surface-low)]/50 py-1 px-2 text-[11px] font-bold text-[var(--p-text)]"
-                >
-                  اضافه می‌شود :
-                </td>
-              </tr>
-              {inputRow('p197', 'جریمه موضوع ماده ۱۹۷')}
-              {inputRow('p199', 'جریمه موضوع ماده ۱۹۹')}
-              {inputRow('p199Delay', 'جریمه موضوع ماده ۱۹۹ - تأخیر در پرداخت')}
-              {inputRow('courtCost', 'هزینه دادرسی')}
-              {inputRow('paidPrincipal', 'پرداختی بابت اصل مالیات')}
-              {inputRow('paidPenalty', 'پرداختی بابت جریمه')}
-              {inputRow('paidTax', 'کسـر می‌شود مالیات پرداخت شده')}
-              <tr className="bg-[var(--p-surface-container)]">
-                <td className="py-2 px-2 text-xs font-extrabold text-[var(--p-text)]">
-                  جمع بدهی مالیاتی
-                </td>
-                <td className="py-1.5 px-1.5 w-[190px]">
-                  <div className="min-h-[34px] rounded-lg border border-[var(--p-primary)]/40 bg-[var(--p-surface-card)] px-2.5 flex items-center justify-between">
-                    <span className="font-mono-num text-sm font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
-                      {formatRials(calc.debt)}
-                    </span>
-                  </div>
-                </td>
-              </tr>
-              <tr>
-                <td className="py-2 px-2 text-[11px] font-bold text-[var(--p-text)] leading-relaxed" colSpan={2}>
-                  جمع بدهی مالیاتی (بحروف):{' '}
-                  <span className="font-semibold text-[var(--p-primary-text)]">
-                    {formatRialsInWords(calc.debt)}
-                  </span>
-                </td>
-              </tr>
-              <tr>
-                <td className="py-1.5 px-2" colSpan={2}>
-                  <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
-                    توضیحات :
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    aria-label="توضیحات"
-                    className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 resize-none"
-                  />
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div className="p-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+            {field('taxBase', 'مأخذ محاسبه مالیات')}
+            {field('assessedTax', 'مالیات متعلق')}
+          </div>
+          <div className="mt-3 mb-2 text-[11px] font-bold text-[var(--p-text)] border-b border-[var(--p-border)]/60 pb-1">
+            اضافه می‌شود :
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+            {field('p197', 'جریمه موضوع ماده ۱۹۷')}
+            {field('p199', 'جریمه موضوع ماده ۱۹۹')}
+            {field('p199Delay', 'جریمه موضوع ماده ۱۹۹ - تأخیر در پرداخت')}
+            {field('courtCost', 'هزینه دادرسی')}
+            {field('paidPrincipal', 'پرداختی بابت اصل مالیات')}
+            {field('paidPenalty', 'پرداختی بابت جریمه')}
+            {field('paidTax', 'کسـر می‌شود مالیات پرداخت شده')}
+          </div>
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {renderFinalAutoBox(
+              'debt',
+              'جمع بدهی مالیاتی',
+              formatRials(calc.debt),
+              {highlight: true},
+            )}
+            {renderFinalAutoBox(
+              'words',
+              'جمع بدهی مالیاتی (بحروف)',
+              formatRialsInWords(calc.debt),
+              {words: true},
+            )}
+          </div>
+          {renderFinalNotes()}
         </div>
       </div>
     );
@@ -1996,139 +1987,61 @@ export const EventsCaseWorkflowModal: React.FC<
 
   const renderArticle169FinalSheetTable = () => {
     const calc = computeArticle169Final(article169FinalInputs);
-    const fieldInput = (key: Article169FinalFieldKey, label: string) => (
-      <FormattedNumberInput
-        compact
-        unitLabel=""
-        value={article169FinalInputs[key]}
-        onChange={(val) => handleArticle169FinalChange(key, val)}
-        ariaLabel={label}
-        className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[34px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
-      />
-    );
-    const autoValue = (value: number, highlight = false) => (
-      <div
-        className={`min-h-[34px] rounded-lg border px-2.5 flex items-center ${
-          highlight
-            ? 'border-[var(--p-primary)]/40 bg-[var(--p-surface-card)]'
-            : 'border-[var(--p-border)] bg-[var(--p-surface-low)]'
-        }`}
-      >
-        <span
-          className={`font-mono-num tabular-nums truncate font-extrabold ${
-            highlight
-              ? 'text-sm text-[var(--p-primary-text)]'
-              : 'text-xs text-[var(--p-text)]'
-          }`}
-        >
-          {formatRials(value)}
-        </span>
-      </div>
-    );
-    const summaryInputRow = (key: Article169FinalFieldKey, label: string) => (
-      <tr key={key}>
-        <td
-          colSpan={2}
-          className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)]"
-        >
-          {label}
-        </td>
-        <td className="py-1 px-1.5 w-[190px]">
-          {fieldInput(key, label)}
-        </td>
-      </tr>
-    );
+    const field = (key: Article169FinalFieldKey, label: string, aria: string) =>
+      renderFinalInputField(
+        key,
+        label,
+        article169FinalInputs[key],
+        (val) => handleArticle169FinalChange(key, val),
+        aria,
+      );
     return (
       <div className="rounded-xl border border-[var(--p-border)] overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-right border-collapse text-xs">
-            <thead>
-              <tr className="bg-[var(--p-surface-low)] border-b border-[var(--p-border)] text-[11px] font-bold text-[var(--p-text)]">
-                <th className="py-1.5 px-2 w-[1%] whitespace-nowrap">ردیف</th>
-                <th className="py-1.5 px-2">مصادیق عدم رعایت ضوابط</th>
-                <th className="py-1.5 px-2 w-[190px] whitespace-nowrap">
-                  مبلغ جریمه
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--p-border)]/50">
-              {ARTICLE169_FINAL_ROWS.map((row, idx) => (
-                <tr key={row.key}>
-                  <td className="py-1.5 px-2 text-center font-mono-num text-xs font-bold text-[var(--p-text-muted)] tabular-nums">
-                    {toPersianDigits(idx + 1)}
-                  </td>
-                  <td className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)] leading-snug">
-                    {row.label}
-                  </td>
-                  <td className="py-1 px-1.5">
-                    {fieldInput(row.key, `مبلغ جریمه - ${row.label}`)}
-                  </td>
-                </tr>
-              ))}
-              <tr className="bg-[var(--p-surface-low)]/50">
-                <td
-                  colSpan={2}
-                  className="py-1.5 px-2 text-[11px] font-extrabold text-[var(--p-text)]"
-                >
-                  جمع کل جرائم (بعدد)
-                </td>
-                <td className="py-1.5 px-1.5">
-                  {autoValue(calc.penaltiesTotal)}
-                </td>
-              </tr>
-              {summaryInputRow('courtCost', 'اضافه می‌شود هزینه دادرسی')}
-              {summaryInputRow('discount', 'کسـر می‌شود بخشودگی جرائم')}
-              {summaryInputRow('paidPrincipal', 'پرداختی بابت اصل مالیات')}
-              {summaryInputRow('paidPenalty', 'پرداختی بابت جریمه')}
-              <tr>
-                <td
-                  colSpan={2}
-                  className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)]"
-                >
-                  کسـر می‌شود جمع پرداختی
-                </td>
-                <td className="py-1.5 px-1.5">
-                  {autoValue(calc.totalPaid)}
-                </td>
-              </tr>
-              <tr className="bg-[var(--p-surface-container)]">
-                <td
-                  colSpan={2}
-                  className="py-2 px-2 text-xs font-extrabold text-[var(--p-text)]"
-                >
-                  جمع بدهی مالیاتی (بعدد)
-                </td>
-                <td className="py-1.5 px-1.5">
-                  {autoValue(calc.debt, true)}
-                </td>
-              </tr>
-              <tr>
-                <td
-                  colSpan={2}
-                  className="py-1.5 px-2 text-[11px] font-bold text-[var(--p-text)]"
-                >
-                  جمع (بحروف)
-                </td>
-                <td className="py-1.5 px-2 text-[11px] font-bold text-[var(--p-primary-text)] leading-snug">
-                  {formatRialsInWords(calc.debt)}
-                </td>
-              </tr>
-              <tr>
-                <td className="py-1.5 px-2" colSpan={3}>
-                  <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
-                    توضیحات :
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    aria-label="توضیحات"
-                    className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 resize-none"
-                  />
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
+          جرائم عدم رعایت ضوابط ماده ۱۶۹ مکرر
+        </div>
+        <div className="p-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+            {ARTICLE169_FINAL_ROWS.map((row, idx) =>
+              field(
+                row.key,
+                `${toPersianDigits(idx + 1)}. ${row.label}`,
+                `مبلغ جریمه - ${row.label}`,
+              ),
+            )}
+          </div>
+          {renderFinalAutoBox(
+            'penaltiesTotal',
+            'جمع کل جرائم (بعدد)',
+            formatRials(calc.penaltiesTotal),
+            {className: 'mt-3'},
+          )}
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+            {field('courtCost', 'اضافه می‌شود هزینه دادرسی', 'اضافه می‌شود هزینه دادرسی')}
+            {field('discount', 'کسـر می‌شود بخشودگی جرائم', 'کسـر می‌شود بخشودگی جرائم')}
+            {field('paidPrincipal', 'پرداختی بابت اصل مالیات', 'پرداختی بابت اصل مالیات')}
+            {field('paidPenalty', 'پرداختی بابت جریمه', 'پرداختی بابت جریمه')}
+          </div>
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {renderFinalAutoBox(
+              'totalPaid',
+              'کسـر می‌شود جمع پرداختی',
+              formatRials(calc.totalPaid),
+            )}
+            {renderFinalAutoBox(
+              'debt',
+              'جمع بدهی مالیاتی (بعدد)',
+              formatRials(calc.debt),
+              {highlight: true},
+            )}
+            {renderFinalAutoBox(
+              'words',
+              'جمع (بحروف)',
+              formatRialsInWords(calc.debt),
+              {words: true, className: 'sm:col-span-2'},
+            )}
+          </div>
+          {renderFinalNotes()}
         </div>
       </div>
     );
@@ -2143,150 +2056,60 @@ export const EventsCaseWorkflowModal: React.FC<
 
   const renderPerformanceFinalSheetTable = () => {
     const calc = computePerformanceFinal(performanceFinalInputs);
-    const fieldInput = (key: PerformanceFinalFieldKey, ariaLabel: string) => (
-      <FormattedNumberInput
-        compact
-        unitLabel=""
-        value={performanceFinalInputs[key]}
-        onChange={(val) => handlePerformanceFinalChange(key, val)}
-        ariaLabel={ariaLabel}
-        className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[34px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
-      />
-    );
-    const autoValue = (value: number, highlight = false) => (
-      <div
-        className={`min-h-[34px] rounded-lg border px-2.5 flex items-center ${
-          highlight
-            ? 'border-[var(--p-primary)]/40 bg-[var(--p-surface-card)]'
-            : 'border-[var(--p-border)] bg-[var(--p-surface-low)]'
-        }`}
-      >
-        <span
-          className={`font-mono-num tabular-nums truncate font-extrabold ${
-            highlight
-              ? 'text-sm text-[var(--p-primary-text)]'
-              : 'text-xs text-[var(--p-text)]'
-          }`}
-        >
-          {formatRials(value)}
-        </span>
-      </div>
-    );
-    const mainInputRow = (key: PerformanceFinalFieldKey, label: string) => (
-      <tr key={key}>
-        <td className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)] leading-snug">
-          {label}
-        </td>
-        <td className="py-1 px-1.5 w-[190px]">
-          {fieldInput(key, label)}
-        </td>
-      </tr>
-    );
-    const mainAutoRow = (
-      label: string,
-      value: number | string,
-      opts?: {highlight?: boolean; words?: boolean},
-    ) => (
-      <tr
-        key={label}
-        className={opts?.highlight ? 'bg-[var(--p-surface-container)]' : undefined}
-      >
-        <td
-          className={`py-1.5 px-2 leading-snug ${
-            opts?.words
-              ? 'text-[11px] font-bold text-[var(--p-text)]'
-              : opts?.highlight
-                ? 'text-xs font-extrabold text-[var(--p-text)]'
-                : 'text-[11px] font-semibold text-[var(--p-text)]'
-          }`}
-        >
-          {label}
-        </td>
-        <td className="py-1.5 px-1.5 w-[190px]">
-          {opts?.words ? (
-            <span className="text-[11px] font-bold text-[var(--p-primary-text)] leading-snug">
-              {value}
-            </span>
-          ) : (
-            autoValue(value as number, opts?.highlight)
-          )}
-        </td>
-      </tr>
-    );
-    const fineRow = (key: PerformanceFinalFieldKey, desc: string) => (
-      <tr key={key}>
-        <td className="py-1.5 px-2 w-[40px] text-center font-mono-num text-xs font-bold text-[var(--p-text-muted)] tabular-nums">
-          {key === 'pen190' ? toPersianDigits(1) : toPersianDigits(2)}
-        </td>
-        <td className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)] leading-snug">
-          {desc}
-        </td>
-        <td className="py-1 px-1.5 w-[190px]">
-          {fieldInput(key, `مبلغ - ${desc}`)}
-        </td>
-      </tr>
-    );
+    const field = (key: PerformanceFinalFieldKey, label: string, aria: string) =>
+      renderFinalInputField(
+        key,
+        label,
+        performanceFinalInputs[key],
+        (val) => handlePerformanceFinalChange(key, val),
+        aria,
+      );
     const concealedLabel = `درآمدهای کتمان شده از عملکرد ${toPersianDigits(
       taxCase.fiscalYear,
     )}`;
-    const tableHead = (descTitle: string) => (
-      <thead>
-        <tr className="bg-[var(--p-surface-low)] border-b border-[var(--p-border)] text-[11px] font-bold text-[var(--p-text)]">
-          <th className="py-1.5 px-2 w-[40px] whitespace-nowrap">ردیف</th>
-          <th className="py-1.5 px-2">{descTitle}</th>
-          <th className="py-1.5 px-2 w-[190px] whitespace-nowrap">
-            مبلغ (ریال)
-          </th>
-        </tr>
-      </thead>
-    );
     return (
       <div className="space-y-3">
         <div className="rounded-xl border border-[var(--p-border)] overflow-hidden">
           <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
             محاسبه مالیات بر عملکرد
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-right border-collapse text-xs">
-              <thead>
-                <tr className="bg-[var(--p-surface-low)]/70 border-b border-[var(--p-border)] text-[11px] font-bold text-[var(--p-text-muted)]">
-                  <th className="py-1.5 px-2">شرح</th>
-                  <th className="py-1.5 px-2 w-[190px]">مبلغ (ریال)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--p-border)]/50">
-                {mainInputRow('regionalTax', 'مالیات منطقه')}
-                {mainInputRow(
-                  'exemptions',
-                  'کسـر می‌شود معافیت‌ها و بخشودگی مالیاتی',
-                )}
-                {mainInputRow(
-                  'rateDiscount',
-                  'تخفیف در نرخ مالیات منطقه',
-                )}
-                {mainInputRow(
-                  'returnPayments',
-                  'کسـر می‌شود پرداختی مرتبط با این اظهارنامه',
-                )}
-                {mainAutoRow('مانده مالیات متعلقه', calc.netTax)}
-                {mainAutoRow(
-                  'اضافه می‌شود مبلغ جرایم مالیاتی تا تاریخ صدور این برگ قطعی (به نقل از جدول محاسبه جرایم مالیاتی)',
-                  calc.totalFines,
-                )}
-                {mainAutoRow(
-                  'کسـر می‌شود جوایز خوش حسابی',
-                  calc.totalRewards,
-                )}
-                {mainAutoRow('جمع بدهی مالیاتی به عدد', calc.debt, {
-                  highlight: true,
-                })}
-                {mainAutoRow(
-                  'جمع بدهی مالیاتی به حروف',
-                  formatRialsInWords(calc.debt),
-                  {words: true},
-                )}
-              </tbody>
-            </table>
+          <div className="p-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+              {field('regionalTax', 'مالیات منطقه', 'مالیات منطقه')}
+              {field('exemptions', 'کسـر می‌شود معافیت‌ها و بخشودگی مالیاتی', 'کسـر می‌شود معافیت‌ها و بخشودگی مالیاتی')}
+              {field('rateDiscount', 'تخفیف در نرخ مالیات منطقه', 'تخفیف در نرخ مالیات منطقه')}
+              {field('returnPayments', 'کسـر می‌شود پرداختی مرتبط با این اظهارنامه', 'کسـر می‌شود پرداختی مرتبط با این اظهارنامه')}
+            </div>
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {renderFinalAutoBox(
+                'netTax',
+                'مانده مالیات متعلقه',
+                formatRials(calc.netTax),
+              )}
+              {renderFinalAutoBox(
+                'rewards',
+                'کسـر می‌شود جوایز خوش حسابی',
+                formatRials(calc.totalRewards),
+              )}
+              {renderFinalAutoBox(
+                'fines',
+                'اضافه می‌شود مبلغ جرایم مالیاتی تا تاریخ صدور این برگ قطعی (به نقل از جدول محاسبه جرایم مالیاتی)',
+                formatRials(calc.totalFines),
+                {className: 'sm:col-span-2'},
+              )}
+              {renderFinalAutoBox(
+                'debt',
+                'جمع بدهی مالیاتی به عدد',
+                formatRials(calc.debt),
+                {highlight: true},
+              )}
+              {renderFinalAutoBox(
+                'words',
+                'جمع بدهی مالیاتی به حروف',
+                formatRialsInWords(calc.debt),
+                {words: true},
+              )}
+            </div>
           </div>
         </div>
 
@@ -2294,28 +2117,21 @@ export const EventsCaseWorkflowModal: React.FC<
           <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
             جدول محاسبه جرایم مالیاتی
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-right border-collapse text-xs">
-              {tableHead('شرح جریمه')}
-              <tbody className="divide-y divide-[var(--p-border)]/50">
-                {fineRow(
-                  'pen190',
-                  'ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها',
-                )}
-                {fineRow('penConcealed', concealedLabel)}
-                <tr className="bg-[var(--p-surface-low)]/50">
-                  <td
-                    colSpan={2}
-                    className="py-1.5 px-2 text-[11px] font-extrabold text-[var(--p-text)]"
-                  >
-                    مجموع جرائم
-                  </td>
-                  <td className="py-1.5 px-1.5 w-[190px]">
-                    {autoValue(calc.totalFines)}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <div className="p-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+              {field(
+                'pen190',
+                '۱. ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها',
+                'مبلغ - ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها',
+              )}
+              {field('penConcealed', `۲. ${concealedLabel}`, `مبلغ - ${concealedLabel}`)}
+            </div>
+            {renderFinalAutoBox(
+              'totalFines',
+              'مجموع جرائم',
+              formatRials(calc.totalFines),
+              {className: 'mt-3'},
+            )}
           </div>
         </div>
 
@@ -2323,41 +2139,24 @@ export const EventsCaseWorkflowModal: React.FC<
           <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
             جدول محاسبه جوایز خوش حسابی
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-right border-collapse text-xs">
-              {tableHead('شرح جایزه')}
-              <tbody className="divide-y divide-[var(--p-border)]/50">
-                <tr>
-                  <td className="py-1.5 px-2 w-[40px] text-center font-mono-num text-xs font-bold text-[var(--p-text-muted)] tabular-nums">
-                    {toPersianDigits(1)}
-                  </td>
-                  <td className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)] leading-snug">
-                    ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها
-                  </td>
-                  <td className="py-1 px-1.5 w-[190px]">
-                    {fieldInput(
-                      'reward',
-                      'مبلغ - ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها',
-                    )}
-                  </td>
-                </tr>
-                <tr className="bg-[var(--p-surface-low)]/50">
-                  <td
-                    colSpan={2}
-                    className="py-1.5 px-2 text-[11px] font-extrabold text-[var(--p-text)]"
-                  >
-                    مجموع
-                  </td>
-                  <td className="py-1.5 px-1.5 w-[190px]">
-                    {autoValue(calc.totalRewards)}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <div className="p-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+              {field(
+                'reward',
+                '۱. ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها',
+                'مبلغ - ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها',
+              )}
+            </div>
+            {renderFinalAutoBox(
+              'totalRewards',
+              'مجموع',
+              formatRials(calc.totalRewards),
+              {className: 'mt-3'},
+            )}
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--p-border)] p-2">
+        <div className="rounded-xl border border-[var(--p-border)] p-3">
           <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
             توضیحات :
           </label>
