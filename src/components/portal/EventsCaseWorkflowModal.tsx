@@ -41,6 +41,7 @@ import {
   TaxCase,
   TaxCaseEvent,
   TaxCaseNumbersSnapshot,
+  WithholdingFinalSheetBreakdown,
 } from '../../types/tax';
 import {computeAutoArticle190Penalty} from '../../utils/article190';
 import {formatDocumentTitle} from '../../utils/caseChains';
@@ -160,6 +161,94 @@ function inputsToValues(
     paidTaxRials: parseGroupedNumber(inputs.paidTaxRials) ?? 0,
     goodComplianceRewardRials:
       parseGroupedNumber(inputs.goodComplianceRewardRials) ?? 0,
+  };
+}
+
+type WithholdingFinalFieldKey =
+  | 'payments'
+  | 'tax'
+  | 'p104'
+  | 'p53'
+  | 'p107'
+  | 'pOther'
+  | 'p199'
+  | 'courtCost'
+  | 'paidPrincipal'
+  | 'paidPenalty';
+
+type WithholdingFinalInputs = Record<WithholdingFinalFieldKey, string>;
+
+function buildWithholdingFinalInputs(
+  breakdown?: WithholdingFinalSheetBreakdown,
+  fallbackFigures?: TaxCaseNumbersSnapshot,
+): WithholdingFinalInputs {
+  const str = (v: number | undefined) =>
+    v !== undefined && v !== 0 ? String(v) : '';
+  if (breakdown) {
+    return {
+      payments: str(breakdown.paymentsRials),
+      tax: str(breakdown.taxRials),
+      p104: str(breakdown.article104PenaltyRials),
+      p53: str(breakdown.article53PenaltyRials),
+      p107: str(breakdown.article107PenaltyRials),
+      pOther: str(breakdown.otherPenaltiesRials),
+      p199: str(breakdown.article199PenaltyRials),
+      courtCost: str(breakdown.courtCostRials),
+      paidPrincipal: str(breakdown.paidPrincipalRials),
+      paidPenalty: str(breakdown.paidPenaltyRials),
+    };
+  }
+  return {
+    payments: fallbackFigures?.taxableIncomeRials
+      ? String(fallbackFigures.taxableIncomeRials)
+      : '',
+    tax: fallbackFigures?.assessedTaxRials
+      ? String(fallbackFigures.assessedTaxRials)
+      : '',
+    p104: '',
+    p53: '',
+    p107: '',
+    pOther: fallbackFigures?.taxPenaltiesRials
+      ? String(fallbackFigures.taxPenaltiesRials)
+      : '',
+    p199: '',
+    courtCost: '',
+    paidPrincipal: fallbackFigures?.paidTaxRials
+      ? String(fallbackFigures.paidTaxRials)
+      : '',
+    paidPenalty: '',
+  };
+}
+
+function computeWithholdingFinal(inputs: WithholdingFinalInputs) {
+  const num = (v: string) => parseGroupedNumber(v) ?? 0;
+  const payments = num(inputs.payments);
+  const tax = num(inputs.tax);
+  const p104 = num(inputs.p104);
+  const p53 = num(inputs.p53);
+  const p107 = num(inputs.p107);
+  const pOther = num(inputs.pOther);
+  const p199 = num(inputs.p199);
+  const courtCost = num(inputs.courtCost);
+  const paidPrincipal = num(inputs.paidPrincipal);
+  const paidPenalty = num(inputs.paidPenalty);
+  const totalAdditions = p104 + p53 + p107 + pOther + p199 + courtCost;
+  const totalPaid = paidPrincipal + paidPenalty;
+  const debt = Math.max(0, tax + totalAdditions - totalPaid);
+  return {
+    payments,
+    tax,
+    p104,
+    p53,
+    p107,
+    pOther,
+    p199,
+    courtCost,
+    paidPrincipal,
+    paidPenalty,
+    totalAdditions,
+    totalPaid,
+    debt,
   };
 }
 
@@ -913,6 +1002,14 @@ export const EventsCaseWorkflowModal: React.FC<
       ? String(editingEvent.finalSheetPenaltyBreakdown.article272AuditRials)
       : '',
   );
+  // برگ قطعی مالیات تکلیفی: جدول «محاسبه مالیات تکلیفی»
+  const [withholdingFinalInputs, setWithholdingFinalInputs] =
+    useState<WithholdingFinalInputs>(() =>
+      buildWithholdingFinalInputs(
+        editingEvent?.finalSheetWithholdingBreakdown,
+        editingEvent?.figures ?? derived.effectiveFigures,
+      ),
+    );
   // برگ تشخیص جدید صادرشده پس از تعدیل ارقام (جزئی از مراحل اعتراض همین پرونده)
   const [newAssessmentNumber, setNewAssessmentNumber] = useState(
     () => editingEvent?.newAssessmentNumber ?? '',
@@ -1068,6 +1165,12 @@ export const EventsCaseWorkflowModal: React.FC<
     setFiguresInputs(
       snapshotToInputs(targetEvt?.figures ?? targetDerived.effectiveFigures),
     );
+    setWithholdingFinalInputs(
+      buildWithholdingFinalInputs(
+        targetEvt?.finalSheetWithholdingBreakdown,
+        targetEvt?.figures ?? targetDerived.effectiveFigures,
+      ),
+    );
     setSubmitError('');
     setSaveSuccessMsg('');
     setPendingBranchVoidCount(0);
@@ -1181,17 +1284,36 @@ export const EventsCaseWorkflowModal: React.FC<
     );
   }, [selectedType, art238Outcome, verdictOutcome]);
 
+  const isWithholdingFinalSheet =
+    selectedType === 'final_sheet_issued' &&
+    taxCase.taxType === 'مالیات تکلیفی';
+
   const effectiveEventFigures = useMemo<TaxCaseNumbersSnapshot | undefined>(() => {
     if (!selectedType) return undefined;
     if (selectedType === 'board_verdict' && verdictOutcome === 'confirm_as_is') {
       return derived.effectiveFigures;
     }
     if (!usesFiguresEditor) return undefined;
+    if (isWithholdingFinalSheet) {
+      const calc = computeWithholdingFinal(withholdingFinalInputs);
+      return calculateFiguresWithFormula(taxCase, {
+        taxableIncomeRials: calc.payments,
+        assessedTaxRials: calc.tax,
+        taxPenaltiesRials: calc.totalAdditions,
+        paidTaxRials: calc.totalPaid,
+        article105IncentiveRials: 0,
+        taxExemptionRials: 0,
+        goodComplianceRewardRials: 0,
+      });
+    }
     return computedFiguresSnapshot;
   }, [
     selectedType,
     verdictOutcome,
     usesFiguresEditor,
+    isWithholdingFinalSheet,
+    withholdingFinalInputs,
+    taxCase,
     derived.effectiveFigures,
     computedFiguresSnapshot,
   ]);
@@ -1269,6 +1391,105 @@ export const EventsCaseWorkflowModal: React.FC<
       }
       return next;
     });
+  };
+
+  const handleWithholdingFinalChange = (
+    key: WithholdingFinalFieldKey,
+    val: string,
+  ) => {
+    setWithholdingFinalInputs((prev) => ({...prev, [key]: val}));
+  };
+
+  const renderWithholdingFinalSheetTable = () => {
+    const calc = computeWithholdingFinal(withholdingFinalInputs);
+    const inputRow = (key: WithholdingFinalFieldKey, label: string) => (
+      <tr key={key}>
+        <td className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)]">
+          {label}
+        </td>
+        <td className="py-1 px-1.5 w-[190px]">
+          <FormattedNumberInput
+            compact
+            unitLabel=""
+            value={withholdingFinalInputs[key]}
+            onChange={(val) => handleWithholdingFinalChange(key, val)}
+            ariaLabel={label}
+            className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[34px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+          />
+        </td>
+      </tr>
+    );
+    const autoRow = (label: string, value: number, highlight = false) => (
+      <tr
+        key={label}
+        className={highlight ? 'bg-[var(--p-surface-container)]' : ''}
+      >
+        <td className="py-2 px-2 text-xs font-extrabold text-[var(--p-text)]">
+          {label}
+        </td>
+        <td className="py-1.5 px-1.5 w-[190px]">
+          <div
+            className={`min-h-[34px] rounded-lg border px-2.5 flex items-center justify-between ${
+              highlight
+                ? 'border-[var(--p-primary)]/40 bg-[var(--p-surface-card)]'
+                : 'border-[var(--p-border)] bg-[var(--p-surface-low)]'
+            }`}
+          >
+            <span
+              className={`font-mono-num tabular-nums truncate font-extrabold ${
+                highlight
+                  ? 'text-sm text-[var(--p-primary-text)]'
+                  : 'text-xs text-[var(--p-text)]'
+              }`}
+            >
+              {formatRials(value)}
+            </span>
+          </div>
+        </td>
+      </tr>
+    );
+    return (
+      <div className="rounded-xl border border-[var(--p-border)] overflow-hidden">
+        <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
+          محاسبه مالیات تکلیفی
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-right border-collapse text-xs">
+            <thead>
+              <tr className="bg-[var(--p-surface-low)]/70 border-b border-[var(--p-border)] text-[11px] font-bold text-[var(--p-text-muted)]">
+                <th className="py-1.5 px-2">عنوان</th>
+                <th className="py-1.5 px-2 w-[190px]">مبلغ (ریال)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--p-border)]/50">
+              {inputRow('payments', 'پرداختی مشمول مالیات تکلیفی')}
+              {inputRow('tax', 'مالیات تکلیفی')}
+              <tr>
+                <td
+                  colSpan={2}
+                  className="bg-[var(--p-surface-low)]/50 py-1 px-2 text-[11px] font-bold text-[var(--p-text)]"
+                >
+                  اضافه می‌شود :
+                </td>
+              </tr>
+              {inputRow('p104', 'جمع جرایم موضوع ماده ۱۰۴ ق.م.م')}
+              {inputRow('p53', 'جمع جرایم موضوع ماده ۵۳ ق.م.م')}
+              {inputRow('p107', 'جمع جرایم موضوع ماده ۱۰۷ ق.م.م')}
+              {inputRow(
+                'pOther',
+                'جمع جرایم سایر مواد قانونی و احکام بودجه',
+              )}
+              {inputRow('p199', 'جریمه موضوع ماده ۱۹۹ - تأخیر در پرداخت')}
+              {inputRow('courtCost', 'هزینه دادرسی')}
+              {inputRow('paidPrincipal', 'پرداختی بابت اصل مالیات')}
+              {inputRow('paidPenalty', 'پرداختی بابت جریمه')}
+              {autoRow('کسـر می‌شود جمع پرداختی', calc.totalPaid)}
+              {autoRow('جمع بدهی مالیاتی', calc.debt, true)}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
   };
 
   // تعدیل ارقام پیش از صدور برگ قطعی، برگ تشخیص جدید را در همان مراحل اعتراض ثبت می‌کند
@@ -1428,6 +1649,29 @@ export const EventsCaseWorkflowModal: React.FC<
             );
             return hasBd ? bd : undefined;
           })(),
+          finalSheetWithholdingBreakdown: isWithholdingFinalSheet
+            ? {
+                paymentsRials:
+                  parseGroupedNumber(withholdingFinalInputs.payments) ?? 0,
+                taxRials: parseGroupedNumber(withholdingFinalInputs.tax) ?? 0,
+                article104PenaltyRials:
+                  parseGroupedNumber(withholdingFinalInputs.p104) ?? 0,
+                article53PenaltyRials:
+                  parseGroupedNumber(withholdingFinalInputs.p53) ?? 0,
+                article107PenaltyRials:
+                  parseGroupedNumber(withholdingFinalInputs.p107) ?? 0,
+                otherPenaltiesRials:
+                  parseGroupedNumber(withholdingFinalInputs.pOther) ?? 0,
+                article199PenaltyRials:
+                  parseGroupedNumber(withholdingFinalInputs.p199) ?? 0,
+                courtCostRials:
+                  parseGroupedNumber(withholdingFinalInputs.courtCost) ?? 0,
+                paidPrincipalRials:
+                  parseGroupedNumber(withholdingFinalInputs.paidPrincipal) ?? 0,
+                paidPenaltyRials:
+                  parseGroupedNumber(withholdingFinalInputs.paidPenalty) ?? 0,
+              }
+            : undefined,
         };
       case 'supreme_complaint':
         return {
@@ -1518,6 +1762,8 @@ export const EventsCaseWorkflowModal: React.FC<
     fsArt193Bal,
     fsArt193Books,
     fsArt272,
+    isWithholdingFinalSheet,
+    withholdingFinalInputs,
   ]);
 
   const requiresPairedBoardReinvite =
@@ -1708,6 +1954,8 @@ export const EventsCaseWorkflowModal: React.FC<
         finalAmountRials: validationInput.finalAmountRials,
         finalSheetPenaltiesRials: validationInput.finalSheetPenaltiesRials,
         finalSheetPenaltyBreakdown: validationInput.finalSheetPenaltyBreakdown,
+        finalSheetWithholdingBreakdown:
+          validationInput.finalSheetWithholdingBreakdown,
         residency: validationInput.residency,
         supremeOutcome: validationInput.supremeOutcome,
         divanOutcome: validationInput.divanOutcome,
@@ -2467,7 +2715,7 @@ export const EventsCaseWorkflowModal: React.FC<
                   )}
 
                   {/* Financial Fields (2 primary upfront + compact toggle for deductions) */}
-                  {usesFiguresEditor && formConfig && (
+                  {usesFiguresEditor && formConfig && !isWithholdingFinalSheet && (
                     <div className="space-y-2.5">
                       <div
                         className={`grid grid-cols-1 gap-3 ${
@@ -2627,6 +2875,11 @@ export const EventsCaseWorkflowModal: React.FC<
                         </div>
                       </div>
 
+                      {isWithholdingFinalSheet &&
+                        renderWithholdingFinalSheetTable()}
+
+                      {!isWithholdingFinalSheet && (
+                        <>
                       <div>
                         <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                           جرایم مندرج در برگ قطعی (ریال)
@@ -2668,6 +2921,8 @@ export const EventsCaseWorkflowModal: React.FC<
                           ))}
                         </div>
                       </div>
+                        </>
+                      )}
 
                       {finalSheetSupremePreview && (
                         <div className="rounded-xl border border-[var(--p-warning)]/35 bg-[var(--p-warning-bg)] px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2">

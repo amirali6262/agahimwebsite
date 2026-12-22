@@ -325,6 +325,7 @@ export interface TaxCaseEvent {
   finalAmountRials?: number;
   finalSheetPenaltiesRials?: number;
   finalSheetPenaltyBreakdown?: PerformancePenaltyBreakdown;
+  finalSheetWithholdingBreakdown?: WithholdingFinalSheetBreakdown;
   residency?: DivanResidencyType;
   supremeOutcome?: 'remand' | 'affirm';
   divanOutcome?: 'remand' | 'reject';
@@ -431,6 +432,19 @@ export type Article193BooksPenaltyKind =
   | 'none'
   | 'not_provided_20'
   | 'rejected_10';
+
+export interface WithholdingFinalSheetBreakdown {
+  paymentsRials?: number; // پرداختی مشمول مالیات تکلیفی
+  taxRials?: number; // مالیات تکلیفی
+  article104PenaltyRials?: number; // جمع جرایم موضوع ماده ۱۰۴
+  article53PenaltyRials?: number; // جمع جرایم موضوع ماده ۵۳
+  article107PenaltyRials?: number; // جمع جرایم موضوع ماده ۱۰۷
+  otherPenaltiesRials?: number; // جمع جرایم سایر مواد قانونی و احکام بودجه
+  article199PenaltyRials?: number; // جریمه موضوع ماده ۱۹۹ - تأخیر در پرداخت
+  courtCostRials?: number; // هزینه دادرسی
+  paidPrincipalRials?: number; // پرداختی بابت اصل مالیات
+  paidPenaltyRials?: number; // پرداختی بابت جریمه
+}
 
 export interface PerformancePenaltyBreakdown {
   article190Rials?: number; // ماده ۱۹۰: جریمه تأخیر پرداخت (۲.۵٪ ماهانه)
