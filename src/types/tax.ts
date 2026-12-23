@@ -496,14 +496,41 @@ export interface SalaryFinalSheetBreakdown {
   paidTaxRials?: number; // کسر می‌شود مالیات پرداخت شده
 }
 
+export interface PerformanceFinalRewardRow {
+  id: string;
+  title: string;
+  amountRials: number;
+}
+
 export interface PerformanceFinalSheetBreakdown {
+  // Existing fields (kept for full backwards compatibility)
   regionalTaxRials?: number; // مالیات منطقه
-  exemptionsRials?: number; // کسر می‌شود معافیت‌ها و بخشودگی مالیاتی
+  exemptionsRials?: number; // معافیت و بخشودگی (-)
   regionalRateDiscountRials?: number; // تخفیف در نرخ مالیات منطقه
-  returnPaymentsRials?: number; // کسر می‌شود پرداختی مرتبط با این اظهارنامه
-  article190PenaltyRials?: number; // جدول جرائم ردیف ۱: ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها
-  concealedIncomePenaltyRials?: number; // جدول جرائم ردیف ۲: درآمدهای کتمان شده از عملکرد
-  goodComplianceRewardRials?: number; // جدول جوایز خوش حسابی ردیف ۱
+  returnPaymentsRials?: number; // پرداختی اظهارنامه (-)
+  article190PenaltyRials?: number; // جدول جرائم ردیف ۱: ماده ۱۹۰
+  concealedIncomePenaltyRials?: number; // جدول جرائم ردیف ۲: درآمدهای کتمان شده
+  goodComplianceRewardRials?: number; // مجموع جوایز خوش‌حسابی
+
+  // جدول ۱: محاسبه مأخذ / درآمد مشمول مالیات
+  specialProfitLossRials?: number; // سود (زیان) ویژه
+  priorYearsAdjustmentsRials?: number; // تعدیلات سنواتی (±)
+  periodProfitAdjustmentRials?: number; // اضافه/کسر سود دوره
+  exemptOrFixedIncomeRials?: number; // درآمد معاف/مقطوع (-)
+  paidDonationsRials?: number; // کمک‌های پرداختی (-)
+  excessPaidDonationsRials?: number; // مازاد کمک‌های پرداختی (+)
+  currentYearLossRials?: number; // زیان سال جاری
+  article101ExemptionRials?: number; // معافیت ماده ۱۰۱ (-)
+  priorLossAmortizationRials?: number; // استهلاک زیان قبل (-)
+  article165LossRials?: number; // خسارت ماده ۱۶۵ (-)
+  chamberOfCommerceShareRials?: number; // سهم اتاق/اصناف م۱۸۶ (-)
+
+  // جدول ۲: محاسبه مالیات متعلقه
+  assessedTaxRials?: number; // مالیات متعلقه
+  penaltiesUntilIssueRials?: number; // جرایم تا صدور برگ (+)
+
+  // جدول ۳: محاسبه جوایز خوش‌حسابی (ردیف‌های پویا)
+  rewardRows?: PerformanceFinalRewardRow[];
 }
 
 export interface PerformancePenaltyBreakdown {
@@ -624,6 +651,7 @@ export interface TaxCase {
   article192DirectTaxRials?: number;
   // تفکیک جرائم مالیات بر عملکرد در برگ تشخیص (مواد ۱۹۰، ۱۹۲، ۱۹۳، ۲۷۲)
   penaltyBreakdown?: PerformancePenaltyBreakdown;
+  finalSheetPerformanceBreakdown?: PerformanceFinalSheetBreakdown;
   // جرائم مالیات بر حقوق (مواد ۱۹۷ و ۱۹۹ ق.م.م)
   article197PenaltyRials?: number;
   article199PenaltyRials?: number;

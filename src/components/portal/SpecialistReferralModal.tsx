@@ -33,26 +33,45 @@ export const SpecialistReferralButton: React.FC<SpecialistReferralButtonProps> =
   onClick,
   count = 0,
   compact = false,
-}) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className={`relative inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] font-extrabold shadow-sm ring-1 ring-[var(--p-primary)]/25 transition-all whitespace-nowrap ${
-      compact
-        ? 'px-2.5 py-1.5 text-[11px] rounded-lg'
-        : 'px-3.5 py-2 text-xs min-h-[38px]'
-    }`}
-    title="ارجاع این پرونده به متخصص مالیاتی"
-  >
-    <UserCheck className={compact ? 'w-3.5 h-3.5 shrink-0' : 'w-4 h-4 shrink-0'} />
-    <span>ارجاع به متخصص</span>
-    {count > 0 && (
-      <span className="px-1.5 py-0.5 rounded-md bg-[var(--p-on-primary)]/20 text-[var(--p-on-primary)] text-[10px] font-mono-num leading-none">
-        {toPersianDigits(count)}
-      </span>
-    )}
-  </button>
-);
+}) => {
+  const isReferred = count > 0;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`relative inline-flex items-center gap-1.5 font-extrabold shadow-sm ring-1 transition-all whitespace-nowrap ${
+        isReferred
+          ? 'bg-[#49f23d] hover:bg-[#3ad92f] text-[#0B1C30] ring-[#2bc720]'
+          : 'bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] ring-[var(--p-primary)]/25'
+      } ${
+        compact
+          ? 'px-2.5 py-1.5 text-[11px] rounded-lg'
+          : 'px-3.5 py-2 text-xs min-h-[38px] rounded-xl'
+      }`}
+      title={
+        isReferred
+          ? 'این پرونده قبلاً به متخصص ارجاع شده است (مشاهده سوابق یا ثبت درخواست جدید)'
+          : 'ارجاع این پرونده به متخصص مالیاتی'
+      }
+    >
+      {isReferred ? (
+        <CheckCircle2
+          className={compact ? 'w-3.5 h-3.5 shrink-0' : 'w-4 h-4 shrink-0'}
+        />
+      ) : (
+        <UserCheck
+          className={compact ? 'w-3.5 h-3.5 shrink-0' : 'w-4 h-4 shrink-0'}
+        />
+      )}
+      <span>{isReferred ? 'ارجاع شده' : 'ارجاع به متخصص'}</span>
+      {isReferred && (
+        <span className="px-1.5 py-0.5 rounded-md bg-black/15 text-[#0B1C30] text-[10px] font-mono-num leading-none">
+          {toPersianDigits(count)}
+        </span>
+      )}
+    </button>
+  );
+};
 
 const REFERRAL_DETAILS: Record<
   SpecialistReferralType,

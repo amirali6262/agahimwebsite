@@ -11,6 +11,16 @@ interface FormattedNumberInputProps {
   ariaLabel?: string;
   className?: string;
   compact?: boolean;
+  allowNegative?: boolean;
+}
+
+function formatSignedDigits(raw: string, allowNegative: boolean): string {
+  if (!allowNegative) return formatGroupedDigits(raw, true);
+  const trimmed = String(raw || '').trim();
+  const isNeg = trimmed.startsWith('-');
+  const absDigits = extractRawDigits(trimmed);
+  if (!absDigits) return isNeg ? '-' : '';
+  return `${isNeg ? '-' : ''}${formatGroupedDigits(absDigits, true)}`;
 }
 
 export const FormattedNumberInput: React.FC<FormattedNumberInputProps> = ({
@@ -23,35 +33,42 @@ export const FormattedNumberInput: React.FC<FormattedNumberInputProps> = ({
   ariaLabel,
   className = '',
   compact = false,
+  allowNegative = false,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
-  const formattedValue = formatGroupedDigits(value, true);
+  const formattedValue = formatSignedDigits(value, allowNegative);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const inputEl = e.target;
     const rawInput = inputEl.value;
     const caretPos = inputEl.selectionStart ?? rawInput.length;
 
-    // Count how many digits existed before the caret so we can restore cursor cleanly
-    const digitsBeforeCaret = extractRawDigits(rawInput.slice(0, caretPos)).length;
+    const isNeg =
+      allowNegative &&
+      (rawInput.trimStart().startsWith('-') ||
+        (rawInput.includes('-') && rawInput.startsWith('-')));
+    const digitsBeforeCaret = extractRawDigits(
+      rawInput.slice(0, caretPos),
+    ).length;
 
-    const nextDigits = extractRawDigits(rawInput);
-    const normalizedDigits = nextDigits.replace(/^0+(?=\d)/, '');
-    onChange(normalizedDigits);
+    const nextDigits = extractRawDigits(rawInput).replace(/^0+(?=\d)/, '');
+    const normalizedValue = isNeg ? `-${nextDigits}` : nextDigits;
+    onChange(normalizedValue);
 
-    const nextFormatted = formatGroupedDigits(normalizedDigits, true);
+    const nextFormatted = formatSignedDigits(normalizedValue, allowNegative);
 
     requestAnimationFrame(() => {
       const el = inputRef.current;
       if (!el || document.activeElement !== el) return;
       if (digitsBeforeCaret === 0) {
-        el.setSelectionRange(0, 0);
+        const pos = isNeg ? 1 : 0;
+        el.setSelectionRange(pos, pos);
         return;
       }
       let seenDigits = 0;
       let targetPos = nextFormatted.length;
       for (let i = 0; i < nextFormatted.length; i++) {
-        if (nextFormatted[i] !== ',') {
+        if (nextFormatted[i] !== ',' && nextFormatted[i] !== '-') {
           seenDigits += 1;
         }
         if (seenDigits >= digitsBeforeCaret) {

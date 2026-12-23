@@ -46,6 +46,13 @@ import {
   WorkflowStageId,
 } from '../../types/tax';
 import {
+  buildPerformanceFinalFormState,
+  computePerformanceFinalForm,
+  PerformanceFinalFormState,
+  performanceFinalFormToBreakdown,
+  PerformanceFinalSheetForm,
+} from './PerformanceFinalSheetForm';
+import {
   computeFlatPercentOfTax,
   getArticle193BooksRate,
   hasPenaltyBreakdownValues,
@@ -780,6 +787,60 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
       activeConfig?.defaultDocumentType;
     return Boolean(effectiveType && isAssessmentDocument(effectiveType));
   }, [taxType, documentType, initialCase?.documentType, activeConfig]);
+
+  const isPerformanceFinalDoc = useMemo(() => {
+    if (taxType !== 'مالیات بر عملکرد') return false;
+    const effectiveType =
+      documentType ||
+      initialCase?.documentType ||
+      activeConfig?.defaultDocumentType;
+    return effectiveType === 'برگ قطعی';
+  }, [taxType, documentType, initialCase?.documentType, activeConfig]);
+
+  const [performanceFinalState, setPerformanceFinalState] =
+    useState<PerformanceFinalFormState>(() =>
+      buildPerformanceFinalFormState(
+        initialCase?.finalSheetPerformanceBreakdown,
+        initialCase
+          ? {
+              taxableIncomeRials: initialCase.taxableIncomeRials,
+              assessedTaxRials: initialCase.assessedTaxRials,
+              taxPenaltiesRials: initialCase.taxPenaltiesRials,
+              article105IncentiveRials: initialCase.article105IncentiveRials,
+              taxExemptionRials: initialCase.taxExemptionRials,
+              paidTaxRials: initialCase.paidTaxRials,
+              goodComplianceRewardRials: initialCase.goodComplianceRewardRials,
+              taxDebtRials:
+                initialCase.taxDebtRials ?? initialCase.amountRials ?? 0,
+            }
+          : undefined,
+        initialCase ?? undefined,
+      ),
+    );
+
+  const handlePerformanceFinalStateChange = (
+    next: PerformanceFinalFormState,
+  ) => {
+    setPerformanceFinalState(next);
+    const calc = computePerformanceFinalForm(next);
+    const first = rows[0];
+    if (!first) return;
+    updateRow(first.rowId, (r) => ({
+      ...r,
+      fieldInputs: {
+        ...r.fieldInputs,
+        taxableIncomeRials: String(Math.max(0, calc.netTaxable)),
+        assessedTaxRials: String(Math.max(0, calc.taxGross)),
+        taxPenaltiesRials: String(Math.max(0, calc.penaltiesTotal)),
+        article105IncentiveRials: '0',
+        taxExemptionRials: String(Math.max(0, calc.taxDiscount)),
+        paidTaxRials: String(Math.max(0, calc.taxPaid)),
+        goodComplianceRewardRials: String(Math.max(0, calc.rewardSum)),
+      },
+    }));
+    clearFieldError(rowErrKey(first.rowId, 'taxableIncomeRials'));
+    clearFieldError(rowErrKey(first.rowId, 'assessedTaxRials'));
+  };
 
   // Tax-type switch confirmation state (only triggered when switching seasonal -> annual drops season/extra rows or drops custom fields)
   const [pendingTaxTypeSwitch, setPendingTaxTypeSwitch] =
@@ -2074,6 +2135,9 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
             initialCase?.article192ConcealedIncomeRials,
           article192TaxRatePercent: initialCase?.article192TaxRatePercent,
           article192DirectTaxRials: initialCase?.article192DirectTaxRials,
+          finalSheetPerformanceBreakdown: isPerformanceFinalDoc
+            ? performanceFinalFormToBreakdown(performanceFinalState)
+            : initialCase?.finalSheetPerformanceBreakdown,
           penaltyBreakdown: isPerformanceAssessmentDoc
             ? (() => {
                 const bd: PerformancePenaltyBreakdown = {
@@ -3248,6 +3312,17 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
 
     if (isSalaryTax) {
       return renderSalaryFinancialSection(row);
+    }
+
+    if (isPerformanceFinalDoc) {
+      return (
+        <PerformanceFinalSheetForm
+          value={performanceFinalState}
+          onChange={handlePerformanceFinalStateChange}
+          disabled={!isEditing}
+          showKpiBanner
+        />
+      );
     }
 
     return (

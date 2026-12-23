@@ -32,6 +32,12 @@ import {
   WorkflowStageId,
 } from '../../types/tax';
 import {
+  buildPerformanceFinalFormState,
+  computePerformanceFinalForm,
+  PerformanceFinalFormState,
+  PerformanceFinalSheetForm,
+} from './PerformanceFinalSheetForm';
+import {
   formatDocumentTitle,
   getEffectiveWorkflowStage,
 } from '../../utils/caseChains';
@@ -809,6 +815,38 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
   const [goodComplianceRewardInput, setGoodComplianceRewardInput] = useState('');
   const [taxDebtInput, setTaxDebtInput] = useState('');
   const [taxDebtManualOverride, setTaxDebtManualOverride] = useState(false);
+
+  const [performanceFinalState, setPerformanceFinalState] =
+    useState<PerformanceFinalFormState>(() =>
+      buildPerformanceFinalFormState(
+        taxCase.finalSheetPerformanceBreakdown,
+        {
+          taxableIncomeRials: taxCase.taxableIncomeRials,
+          assessedTaxRials: taxCase.assessedTaxRials,
+          taxPenaltiesRials: taxCase.taxPenaltiesRials,
+          article105IncentiveRials: taxCase.article105IncentiveRials,
+          taxExemptionRials: taxCase.taxExemptionRials,
+          paidTaxRials: taxCase.paidTaxRials,
+          goodComplianceRewardRials: taxCase.goodComplianceRewardRials,
+          taxDebtRials: taxCase.taxDebtRials ?? taxCase.amountRials ?? 0,
+        },
+        taxCase,
+      ),
+    );
+
+  const handlePerformanceFinalChange = (next: PerformanceFinalFormState) => {
+    setPerformanceFinalState(next);
+    const calc = computePerformanceFinalForm(next);
+    setTaxableIncomeInput(String(Math.max(0, calc.netTaxable)));
+    setAssessedTaxInput(String(Math.max(0, calc.taxGross)));
+    setTaxExemptionInput(String(Math.max(0, calc.taxDiscount)));
+    setPaidTaxInput(String(Math.max(0, calc.taxPaid)));
+    setTaxPenaltiesInput(String(Math.max(0, calc.penaltiesTotal)));
+    setGoodComplianceRewardInput(String(Math.max(0, calc.rewardSum)));
+    setArticle105IncentiveInput('0');
+    setTaxDebtManualOverride(false);
+    setTaxDebtInput(String(Math.max(0, calc.totalDebt)));
+  };
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -2385,6 +2423,14 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                 )}
 
                 {/* 8 Financial Figures */}
+                {mustIssueFinalOnBoardAppeal &&
+                taxCase.taxType === 'مالیات بر عملکرد' ? (
+                  <PerformanceFinalSheetForm
+                    value={performanceFinalState}
+                    onChange={handlePerformanceFinalChange}
+                    showKpiBanner
+                  />
+                ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <div>
                     <label className="block text-[10px] font-semibold text-[var(--p-text-muted)] mb-0.5 truncate">
@@ -2512,6 +2558,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     />
                   </div>
                 </div>
+                )}
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 items-center">
                   <input

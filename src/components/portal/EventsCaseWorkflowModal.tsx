@@ -41,11 +41,17 @@ import {
   TaxCase,
   TaxCaseEvent,
   Article169FinalSheetBreakdown,
-  PerformanceFinalSheetBreakdown,
   SalaryFinalSheetBreakdown,
   TaxCaseNumbersSnapshot,
   WithholdingFinalSheetBreakdown,
 } from '../../types/tax';
+import {
+  buildPerformanceFinalFormState,
+  computePerformanceFinalForm,
+  PerformanceFinalFormState,
+  performanceFinalFormToBreakdown,
+  PerformanceFinalSheetForm,
+} from './PerformanceFinalSheetForm';
 import {computeAutoArticle190Penalty} from '../../utils/article190';
 import {formatDocumentTitle} from '../../utils/caseChains';
 import {
@@ -481,77 +487,6 @@ function computeArticle169Final(inputs: Article169FinalInputs) {
   };
 }
 
-type PerformanceFinalFieldKey =
-  | 'regionalTax'
-  | 'exemptions'
-  | 'rateDiscount'
-  | 'returnPayments'
-  | 'pen190'
-  | 'penConcealed'
-  | 'reward';
-
-type PerformanceFinalInputs = Record<PerformanceFinalFieldKey, string>;
-
-function buildPerformanceFinalInputs(
-  breakdown?: PerformanceFinalSheetBreakdown,
-  fallbackFigures?: TaxCaseNumbersSnapshot,
-  fallbackCase?: TaxCase,
-): PerformanceFinalInputs {
-  const str = (v: number | undefined) =>
-    v !== undefined && v !== 0 ? String(v) : '';
-  if (breakdown) {
-    return {
-      regionalTax: str(breakdown.regionalTaxRials),
-      exemptions: str(breakdown.exemptionsRials),
-      rateDiscount: str(breakdown.regionalRateDiscountRials),
-      returnPayments: str(breakdown.returnPaymentsRials),
-      pen190: str(breakdown.article190PenaltyRials),
-      penConcealed: str(breakdown.concealedIncomePenaltyRials),
-      reward: str(breakdown.goodComplianceRewardRials),
-    };
-  }
-  const pb = fallbackCase?.penaltyBreakdown;
-  return {
-    regionalTax: str(fallbackFigures?.assessedTaxRials),
-    exemptions: str(fallbackFigures?.taxExemptionRials),
-    rateDiscount: str(fallbackFigures?.article105IncentiveRials),
-    returnPayments: str(fallbackFigures?.paidTaxRials),
-    pen190: str(pb?.article190Rials),
-    penConcealed: str(pb?.article192Rials),
-    reward: str(fallbackFigures?.goodComplianceRewardRials),
-  };
-}
-
-function computePerformanceFinal(inputs: PerformanceFinalInputs) {
-  const num = (v: string) => parseGroupedNumber(v) ?? 0;
-  const regionalTax = num(inputs.regionalTax);
-  const exemptions = num(inputs.exemptions);
-  const rateDiscount = num(inputs.rateDiscount);
-  const returnPayments = num(inputs.returnPayments);
-  const pen190 = num(inputs.pen190);
-  const penConcealed = num(inputs.penConcealed);
-  const reward = num(inputs.reward);
-  const netTax = Math.max(
-    0,
-    regionalTax - exemptions - rateDiscount - returnPayments,
-  );
-  const totalFines = pen190 + penConcealed;
-  const totalRewards = reward;
-  const debt = Math.max(0, netTax + totalFines - totalRewards);
-  return {
-    regionalTax,
-    exemptions,
-    rateDiscount,
-    returnPayments,
-    pen190,
-    penConcealed,
-    reward,
-    netTax,
-    totalFines,
-    totalRewards,
-    debt,
-  };
-}
 
 function buildStageSpec(
   derived: DerivedTaxCaseState,
@@ -1525,10 +1460,10 @@ export const EventsCaseWorkflowModal: React.FC<
         editingEvent?.figures ?? derived.effectiveFigures,
       ),
     );
-  // برگ قطعی مالیات بر عملکرد: جدول محاسبه مالیات، جدول جرائم مالیاتی و جدول جوایز خوش حسابی
+  // برگ قطعی / اصلاحی مالیات بر عملکرد (چیدمان ۱۲ستونه مطابق فایل ارسالی)
   const [performanceFinalInputs, setPerformanceFinalInputs] =
-    useState<PerformanceFinalInputs>(() =>
-      buildPerformanceFinalInputs(
+    useState<PerformanceFinalFormState>(() =>
+      buildPerformanceFinalFormState(
         editingEvent?.finalSheetPerformanceBreakdown,
         editingEvent?.figures ?? derived.effectiveFigures,
         taxCase,
@@ -1784,7 +1719,7 @@ export const EventsCaseWorkflowModal: React.FC<
       ),
     );
     setPerformanceFinalInputs(
-      buildPerformanceFinalInputs(
+      buildPerformanceFinalFormState(
         targetEvt?.finalSheetPerformanceBreakdown,
         targetEvt?.figures ?? targetDerived.effectiveFigures,
         taxCase,
@@ -1952,15 +1887,15 @@ export const EventsCaseWorkflowModal: React.FC<
       });
     }
     if (isPerformanceFinalSheet) {
-      const calc = computePerformanceFinal(performanceFinalInputs);
+      const calc = computePerformanceFinalForm(performanceFinalInputs);
       return calculateFiguresWithFormula(taxCase, {
-        taxableIncomeRials: 0,
-        assessedTaxRials: calc.regionalTax,
-        taxPenaltiesRials: calc.totalFines,
-        article105IncentiveRials: calc.rateDiscount,
-        taxExemptionRials: calc.exemptions,
-        paidTaxRials: calc.returnPayments,
-        goodComplianceRewardRials: calc.totalRewards,
+        taxableIncomeRials: calc.netTaxable,
+        assessedTaxRials: calc.taxGross,
+        taxPenaltiesRials: calc.penaltiesTotal,
+        article105IncentiveRials: 0,
+        taxExemptionRials: calc.taxDiscount,
+        paidTaxRials: calc.taxPaid,
+        goodComplianceRewardRials: calc.rewardSum,
       });
     }
     return computedFiguresSnapshot;
@@ -2313,130 +2248,6 @@ export const EventsCaseWorkflowModal: React.FC<
     );
   };
 
-  const handlePerformanceFinalChange = (
-    key: PerformanceFinalFieldKey,
-    val: string,
-  ) => {
-    setPerformanceFinalInputs((prev) => ({...prev, [key]: val}));
-  };
-
-  const renderPerformanceFinalSheetTable = () => {
-    const calc = computePerformanceFinal(performanceFinalInputs);
-    const field = (key: PerformanceFinalFieldKey, label: string, aria: string) =>
-      renderFinalInputField(
-        key,
-        label,
-        performanceFinalInputs[key],
-        (val) => handlePerformanceFinalChange(key, val),
-        aria,
-      );
-    const concealedLabel = `درآمدهای کتمان شده از عملکرد ${toPersianDigits(
-      taxCase.fiscalYear,
-    )}`;
-    return (
-      <div className="space-y-3">
-        <div className="rounded-xl border border-[var(--p-border)] overflow-hidden">
-          <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
-            محاسبه مالیات بر عملکرد
-          </div>
-          <div className="p-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
-              {field('regionalTax', 'مالیات منطقه', 'مالیات منطقه')}
-              {field('exemptions', 'کسـر می‌شود معافیت‌ها و بخشودگی مالیاتی', 'کسـر می‌شود معافیت‌ها و بخشودگی مالیاتی')}
-              {field('rateDiscount', 'تخفیف در نرخ مالیات منطقه', 'تخفیف در نرخ مالیات منطقه')}
-              {field('returnPayments', 'کسـر می‌شود پرداختی مرتبط با این اظهارنامه', 'کسـر می‌شود پرداختی مرتبط با این اظهارنامه')}
-            </div>
-            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {renderFinalAutoBox(
-                'netTax',
-                'مانده مالیات متعلقه',
-                formatRials(calc.netTax),
-              )}
-              {renderFinalAutoBox(
-                'rewards',
-                'کسـر می‌شود جوایز خوش حسابی',
-                formatRials(calc.totalRewards),
-              )}
-              {renderFinalAutoBox(
-                'fines',
-                'اضافه می‌شود مبلغ جرایم مالیاتی تا تاریخ صدور این برگ قطعی (به نقل از جدول محاسبه جرایم مالیاتی)',
-                formatRials(calc.totalFines),
-                {className: 'sm:col-span-2 lg:col-span-3'},
-              )}
-              {renderFinalAutoBox(
-                'debt',
-                'جمع بدهی مالیاتی به عدد',
-                formatRials(calc.debt),
-                {highlight: true},
-              )}
-              {renderFinalAutoBox(
-                'words',
-                'جمع بدهی مالیاتی به حروف',
-                formatRialsInWords(calc.debt),
-                {words: true},
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-[var(--p-border)] overflow-hidden">
-          <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
-            جدول محاسبه جرایم مالیاتی
-          </div>
-          <div className="p-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
-              {field(
-                'pen190',
-                '۱. ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها',
-                'مبلغ - ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها',
-              )}
-              {field('penConcealed', `۲. ${concealedLabel}`, `مبلغ - ${concealedLabel}`)}
-            </div>
-            {renderFinalAutoBox(
-              'totalFines',
-              'مجموع جرائم',
-              formatRials(calc.totalFines),
-              {className: 'mt-3'},
-            )}
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-[var(--p-border)] overflow-hidden">
-          <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
-            جدول محاسبه جوایز خوش حسابی
-          </div>
-          <div className="p-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
-              {field(
-                'reward',
-                '۱. ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها',
-                'مبلغ - ماده ۱۹۰ جریمه دیرکرد مالیات بر درآمد شرکت‌ها',
-              )}
-            </div>
-            {renderFinalAutoBox(
-              'totalRewards',
-              'مجموع',
-              formatRials(calc.totalRewards),
-              {className: 'mt-3'},
-            )}
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-[var(--p-border)] p-3">
-          <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
-            توضیحات :
-          </label>
-          <textarea
-            rows={2}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            aria-label="توضیحات"
-            className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 resize-none"
-          />
-        </div>
-      </div>
-    );
-  };
 
   // توافق ماده ۲۳۸ پیش از صدور برگ قطعی، برگ تشخیص جدید را در همان مراحل اعتراض ثبت می‌کند
   const producesNewAssessment =
@@ -2677,22 +2488,7 @@ export const EventsCaseWorkflowModal: React.FC<
               }
             : undefined,
           finalSheetPerformanceBreakdown: isPerformanceFinalSheet
-            ? {
-                regionalTaxRials:
-                  parseGroupedNumber(performanceFinalInputs.regionalTax) ?? 0,
-                exemptionsRials:
-                  parseGroupedNumber(performanceFinalInputs.exemptions) ?? 0,
-                regionalRateDiscountRials:
-                  parseGroupedNumber(performanceFinalInputs.rateDiscount) ?? 0,
-                returnPaymentsRials:
-                  parseGroupedNumber(performanceFinalInputs.returnPayments) ?? 0,
-                article190PenaltyRials:
-                  parseGroupedNumber(performanceFinalInputs.pen190) ?? 0,
-                concealedIncomePenaltyRials:
-                  parseGroupedNumber(performanceFinalInputs.penConcealed) ?? 0,
-                goodComplianceRewardRials:
-                  parseGroupedNumber(performanceFinalInputs.reward) ?? 0,
-              }
+            ? performanceFinalFormToBreakdown(performanceFinalInputs)
             : undefined,
         };
       case 'supreme_complaint':
@@ -4068,61 +3864,138 @@ export const EventsCaseWorkflowModal: React.FC<
                   {/* Final Sheet Required Fields */}
                   {selectedType === 'final_sheet_issued' && (
                     <div className="space-y-2.5">
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                          <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
-                            شمارهٔ برگ قطعی *
-                          </label>
-                          <input
-                            type="text"
-                            dir="ltr"
-                            value={documentNumber}
-                            onChange={(e) => setDocumentNumber(e.target.value)}
-                            placeholder="1403-99012"
-                            className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
-                          />
-                          {showErrors &&
-                            validationResult.fieldErrors.documentNumber && (
-                              <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
-                                {validationResult.fieldErrors.documentNumber}
-                              </p>
-                            )}
+                      {isPerformanceFinalSheet ? (
+                        <PerformanceFinalSheetForm
+                          value={performanceFinalInputs}
+                          onChange={setPerformanceFinalInputs}
+                          topFields={
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-start">
+                              <div>
+                                <label className="block text-[11px] font-semibold leading-4 text-[var(--p-text-muted)] mb-0.5">
+                                  شمارهٔ برگ قطعی *
+                                </label>
+                                <input
+                                  type="text"
+                                  dir="ltr"
+                                  value={documentNumber}
+                                  onChange={(e) =>
+                                    setDocumentNumber(e.target.value)
+                                  }
+                                  placeholder="1403-99012"
+                                  className="w-full h-8 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2 text-xs font-mono-num text-left text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+                                />
+                                {showErrors &&
+                                  validationResult.fieldErrors
+                                    .documentNumber && (
+                                    <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
+                                      {
+                                        validationResult.fieldErrors
+                                          .documentNumber
+                                      }
+                                    </p>
+                                  )}
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-semibold leading-4 text-[var(--p-text-muted)] mb-0.5">
+                                  تاریخ صدور *
+                                </label>
+                                <JalaliDatePicker
+                                  compact
+                                  value={issueDate}
+                                  onChange={setIssueDate}
+                                  ariaLabel="تاریخ صدور برگ قطعی"
+                                />
+                                {showErrors &&
+                                  validationResult.fieldErrors.issueDate && (
+                                    <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
+                                      {validationResult.fieldErrors.issueDate}
+                                    </p>
+                                  )}
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-semibold leading-4 text-[var(--p-text-muted)] mb-0.5">
+                                  تاریخ ابلاغ *
+                                </label>
+                                <JalaliDatePicker
+                                  compact
+                                  value={notificationDate}
+                                  onChange={setNotificationDate}
+                                  ariaLabel="تاریخ ابلاغ برگ قطعی"
+                                />
+                                {showErrors &&
+                                  validationResult.fieldErrors
+                                    .notificationDate && (
+                                    <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
+                                      {
+                                        validationResult.fieldErrors
+                                          .notificationDate
+                                      }
+                                    </p>
+                                  )}
+                              </div>
+                            </div>
+                          }
+                        />
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div>
+                            <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                              شمارهٔ برگ قطعی *
+                            </label>
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={documentNumber}
+                              onChange={(e) => setDocumentNumber(e.target.value)}
+                              placeholder="1403-99012"
+                              className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+                            />
+                            {showErrors &&
+                              validationResult.fieldErrors.documentNumber && (
+                                <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
+                                  {validationResult.fieldErrors.documentNumber}
+                                </p>
+                              )}
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                              تاریخ صدور *
+                            </label>
+                            <JalaliDatePicker
+                              compact
+                              value={issueDate}
+                              onChange={setIssueDate}
+                              ariaLabel="تاریخ صدور برگ قطعی"
+                            />
+                            {showErrors &&
+                              validationResult.fieldErrors.issueDate && (
+                                <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
+                                  {validationResult.fieldErrors.issueDate}
+                                </p>
+                              )}
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                              تاریخ ابلاغ *
+                            </label>
+                            <JalaliDatePicker
+                              compact
+                              value={notificationDate}
+                              onChange={setNotificationDate}
+                              ariaLabel="تاریخ ابلاغ برگ قطعی"
+                            />
+                            {showErrors &&
+                              validationResult.fieldErrors.notificationDate && (
+                                <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
+                                  {
+                                    validationResult.fieldErrors
+                                      .notificationDate
+                                  }
+                                </p>
+                              )}
+                          </div>
                         </div>
-                        <div>
-                          <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
-                            تاریخ صدور *
-                          </label>
-                          <JalaliDatePicker
-                            compact
-                            value={issueDate}
-                            onChange={setIssueDate}
-                            ariaLabel="تاریخ صدور برگ قطعی"
-                          />
-                          {showErrors &&
-                            validationResult.fieldErrors.issueDate && (
-                              <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
-                                {validationResult.fieldErrors.issueDate}
-                              </p>
-                            )}
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
-                            تاریخ ابلاغ *
-                          </label>
-                          <JalaliDatePicker
-                            compact
-                            value={notificationDate}
-                            onChange={setNotificationDate}
-                            ariaLabel="تاریخ ابلاغ برگ قطعی"
-                          />
-                          {showErrors &&
-                            validationResult.fieldErrors.notificationDate && (
-                              <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
-                                {validationResult.fieldErrors.notificationDate}
-                              </p>
-                            )}
-                        </div>
-                      </div>
+                      )}
 
                       {isWithholdingFinalSheet &&
                         renderWithholdingFinalSheetTable()}
@@ -4131,9 +4004,6 @@ export const EventsCaseWorkflowModal: React.FC<
 
                       {isArticle169FinalSheet &&
                         renderArticle169FinalSheetTable()}
-
-                      {isPerformanceFinalSheet &&
-                        renderPerformanceFinalSheetTable()}
 
                       {!isWithholdingFinalSheet &&
                         !isSalaryFinalSheet &&
