@@ -64,13 +64,13 @@ import {
 } from '../../utils/caseLifecycle';
 import {
   addDaysToJalali,
+  addDeadlineDays,
   addMonthsToJalaliString,
   formatRials,
   formatRialsInWords,
   getTodayJalali,
   getTodayJalaliString,
   parseGroupedNumber,
-  parseJalaliString,
   toEnglishDigits,
   toPersianDigits,
 } from '../../utils/jalali';
@@ -131,6 +131,7 @@ interface StageQuestionOption {
   divanOutcome?: 'remand' | 'reject';
   directVerdictAccepted?: boolean;
   reinviteReasonKind?: BoardInviteRescheduleKind;
+  executiveObjectionOutcome?: 'confirm' | 'cancel_adjust';
   previewText: string;
 }
 
@@ -617,7 +618,7 @@ function buildStageSpec(
             eventType: 'art238_result',
             art238Outcome: 'agreement_referral',
             previewText:
-              'با ثبت، ارقام تعدیل‌شده روی پرونده ثبت می‌شود و پرونده به «در انتظار صدور برگ تشخیص یا مطالبه اصلاحی» می‌رود (و سپس ارجاع به هیأت بدوی).',
+              'با ثبت، پرونده به «در انتظار صدور برگ تشخیص یا مطالبه اصلاحی» می‌رود و پس از ثبت برگ تشخیص اصلاحی، به «هیأت بدوی (منتظر دعوت)» ارجاع می‌شود.',
           },
           {
             id: 'art238_compliance',
@@ -653,14 +654,17 @@ function buildStageSpec(
         options: [
           {
             id: 'final_sheet_issued',
-            title: 'ثبت برگ قطعی',
+            title: derived.hasArt251AdjustedAwaitingFinalSheet
+              ? 'ثبت برگ قطعی اصلاحی'
+              : 'ثبت برگ قطعی',
             subtitle: 'شماره، تاریخ صدور، تاریخ ابلاغ و ارقام نهایی',
             eventType: 'final_sheet_issued',
-            previewText:
-              derived.hasParallelBoardAfterSupreme ||
-              derived.hasSupremeCouncilVisited
+            previewText: derived.hasArt251AdjustedAwaitingFinalSheet
+              ? 'با ثبت برگ قطعی اصلاحی، می‌توانید پرونده را مختومه کنید یا به دیوان عدالت اداری شکایت نمایید (امکان شورای عالی و ماده ۲۵۱ مکرر مجدد وجود ندارد).'
+              : derived.hasParallelBoardAfterSupreme ||
+                  derived.hasSupremeCouncilVisited
                 ? 'با ثبت برگ قطعی، دیگر امکان ارجاع مجدد به شورای عالی وجود ندارد؛ اما می‌توانید به دیوان عدالت اداری یا ماده ۲۵۱ مکرر اعتراض کنید یا پرونده را مختومه نمایید.'
-                : 'با ثبت، مهلت ۲ ماههٔ شکایت به شورای عالی و یادآور ۱ ماههٔ آن فعال می‌شود.',
+                : 'با ثبت، مهلت ۱ ماههٔ شکایت به شورای عالی و مهلت ۳/۶ ماههٔ دیوان عدالت فعال می‌شود.',
           },
         ],
       };
@@ -717,8 +721,9 @@ function buildStageSpec(
             subtitle: 'ثبت شماره رأی، تاریخ صدور و ابلاغ',
             eventType: 'board_verdict',
             verdictOutcome: 'adjust',
-            previewText:
-              'با ثبت، پرونده در انتظار صدور برگ تشخیص یا مطالبه اصلاحی قرار می‌گیرد.',
+            previewText: isPrimary
+              ? 'با ثبت، پرونده در انتظار صدور برگ تشخیص یا مطالبه اصلاحی قرار می‌گیرد.'
+              : 'با ثبت، پرونده در انتظار صدور برگ قطعی اصلاحی قرار می‌گیرد (از این مرحله برگ تشخیص جدید صادر نمی‌شود).',
           },
           {
             id: 'board_expert_order',
@@ -761,6 +766,14 @@ function buildStageSpec(
         return {
           question: 'وضعیت پرونده پس از صدور برگ تشخیص اصلاحی چه شد؟',
           options: [
+            {
+              id: 'post_no_objection',
+              title: 'بدون اعتراض (پذیرش رأی)',
+              subtitle: 'انتقال به مرحلهٔ انتظار صدور برگ قطعی',
+              eventType: 'board_primary_post_verdict',
+              primaryPostVerdictChoice: 'no_objection',
+              previewText: 'با ثبت، پرونده به مرحلهٔ «منتظر برگ قطعی» می‌رود.',
+            },
             {
               id: 'post_objection',
               title: 'اعتراض به هیأت تجدیدنظر',
@@ -865,6 +878,39 @@ function buildStageSpec(
           eventType: 'art251_verdict',
           previewText:
             'با ثبت، اعتراض ماده ۲۵۱ مکرر که قبلاً ثبت شده بود با ارقام نهایی مختومه می‌شود.',
+        });
+      }
+      if (allowedSet.has('executive_order_issued')) {
+        opts.push({
+          id: 'executive_order_issued',
+          title: 'صدور برگ اجرایی (ماده ۲۱۰)',
+          subtitle: 'ثبت شماره، تاریخ صدور و مبلغ برگ اجرایی',
+          badgeText: 'اجراییات',
+          eventType: 'executive_order_issued',
+          previewText:
+            'با ثبت، پرونده وارد مرحلهٔ «برگ اجرایی صادره» می‌شود و امکان اعتراض ماده ۲۱۶، تقسیط و رفع توقیف فعال می‌گردد.',
+        });
+      }
+      if (allowedSet.has('installment_agreement')) {
+        opts.push({
+          id: 'installment_agreement',
+          title: 'تقسیط رسمی بدهی (ماده ۱۶۷)',
+          subtitle: 'ثبت مبلغ قسط، تعداد اقساط و تاریخ شروع',
+          badgeText: 'ماده ۱۶۷',
+          eventType: 'installment_agreement',
+          previewText:
+            'قرارداد تقسیط رسمی در سوابق پرونده ثبت می‌شود و مرحلهٔ فعلی تغییر نمی‌کند.',
+        });
+      }
+      if (allowedSet.has('penalty_forgiveness_191')) {
+        opts.push({
+          id: 'penalty_forgiveness_191',
+          title: 'بخشودگی جرائم (ماده ۱۹۱)',
+          subtitle: 'ثبت مبلغ جریمه بخشوده‌شده پس از قطعیت و کسر از بدهی',
+          badgeText: 'ماده ۱۹۱',
+          eventType: 'penalty_forgiveness_191',
+          previewText:
+            'مبلغ جریمه بخشوده‌شده ثبت و از بدهی مؤثر پرونده کسر می‌شود.',
         });
       }
       return {
@@ -988,6 +1034,14 @@ function buildStageSpec(
       const opts: StageQuestionOption[] = [];
       if (derived.hasOfficialExpertRecorded) {
         opts.push({
+          id: 'divan_official_expert',
+          title: 'ارجاع / تمدید کارشناس رسمی دیوان',
+          subtitle: 'ثبت تمدید مهلت یا ارجاع مجدد به کارشناس رسمی دادگستری',
+          eventType: 'divan_official_expert',
+          previewText:
+            'با ثبت، ارجاع یا تمدید کارشناس رسمی جدید در پرونده ثبت می‌شود.',
+        });
+        opts.push({
           id: 'divan_final_verdict_confirm',
           title: 'تأیید عین',
           subtitle: derived.hasActiveArt251
@@ -1002,10 +1056,11 @@ function buildStageSpec(
         opts.push({
           id: 'divan_final_verdict_adjust',
           title: 'تعدیل',
-          subtitle: 'ثبت ارقام تعدیل‌شده و صدور برگ قطعی اصلاحی',
+          subtitle: 'ثبت رأی نهایی تعدیل و مختومه کردن پرونده',
           eventType: 'divan_final_verdict',
           verdictOutcome: 'adjust',
-          previewText: 'با ثبت، پرونده در انتظار صدور برگ قطعی اصلاحی قرار می‌گیرد.',
+          previewText:
+            'با ثبت، رأی نهایی دیوان ثبت شده و پرونده مختومه می‌شود (امکان اعتراض ماده ۲۵۱ مکرر محفوظ است).',
         });
       } else {
         opts.push({
@@ -1042,20 +1097,20 @@ function buildStageSpec(
         {
           id: 'art251_verdict_confirm',
           title: 'برگ قطعی عینا تایید شد',
-          subtitle: 'تأیید رأی نهایی هیأت دون تغییر در ارقام',
+          subtitle: 'تأیید رأی نهایی هیأت بدون تغییر در ارقام',
           eventType: 'art251_verdict',
           verdictOutcome: 'confirm_as_is',
           previewText:
-            'با ثبت، verdict تأیید عین و پرونده به وضعیت بسته می‌رود.',
+            'با ثبت، رأی تأیید عین ثبت شده و پرونده مختومه می‌شود.',
         },
         {
           id: 'art251_verdict_adjust',
           title: 'تعدیل مالیات صورت پذیرفت',
-          subtitle: ' ثبت رقم جدید بر اساس رأی هیئت',
+          subtitle: 'انتقال به مرحلهٔ انتظار صدور برگ قطعی اصلاحی (بدون یادآور)',
           eventType: 'art251_verdict',
           verdictOutcome: 'adjust',
           previewText:
-            'با ثبت، پرونده در انتظار صدور برگ تشخیص اصلاحی می‌رود.',
+            'با ثبت، پرونده به مرحلهٔ «منتظر صدور برگ قطعی اصلاحی» می‌رود و ارقام جدید در آن مرحله ثبت می‌شوند.',
         },
       ];
       if (allowedSet.has('divan_recomplaint')) {
@@ -1096,8 +1151,106 @@ function buildStageSpec(
             title: 'ثبت برگ تشخیص جدید (اصلاحی)',
             subtitle: 'شماره، تاریخ صدور، تاریخ ابلاغ و ارقام برگ تشخیص جدید',
             eventType: 'amended_assessment_issued',
+            previewText: derived.pendingPrimaryHearingAfterAmended
+              ? 'با ثبت، برگ تشخیص اصلاحی ثبت شده و پرونده به «هیأت بدوی (منتظر دعوت)» ارجاع می‌شود.'
+              : derived.boardLevel === 'primary'
+                ? 'با ثبت، برگ تشخیص اصلاحی ثبت شده و مهلت ۲۰ روزهٔ پذیرش یا اعتراض به رأی بدوی فعال می‌شود.'
+                : 'با ثبت، برگ تشخیص اصلاحی روی پرونده ثبت شده و پرونده منتظر صدور برگ قطعی می‌شود.',
+          },
+        ],
+      };
+
+    case 'executive_order_active': {
+      const opts: StageQuestionOption[] = [
+        {
+          id: 'objection_216_executive',
+          title: 'اعتراض به عملیات اجرایی (ماده ۲۱۶)',
+          subtitle: 'شکایت از عملیات اجرایی نزد هیأت حل اختلاف مالیاتی (خارج از نوبت)',
+          badgeText: 'ماده ۲۱۶',
+          eventType: 'objection_216_executive',
+          previewText:
+            'با ثبت، پرونده وارد مرحلهٔ «اعتراض ماده ۲۱۶ (در حال رسیدگی)» می‌شود.',
+        },
+        {
+          id: 'installment_agreement',
+          title: 'تنظیم قرارداد تقسیط رسمی (ماده ۱۶۷)',
+          subtitle: 'ثبت مبلغ قسط، تعداد اقساط و تاریخ شروع',
+          badgeText: 'ماده ۱۶۷',
+          eventType: 'installment_agreement',
+          previewText:
+            'قرارداد تقسیط رسمی ثبت می‌شود و وضعیت عملیات اجرایی حفظ می‌گردد.',
+        },
+        {
+          id: 'lift_seizure',
+          title: 'رفع اثر / رفع توقیف اجرایی',
+          subtitle: 'ثبت شماره و تاریخ نامه رفع توقیف یا رفع اثر اجرایی',
+          eventType: 'lift_seizure',
+          previewText:
+            'رفع اثر / رفع توقیف اجرایی در سوابق پرونده ثبت می‌شود.',
+        },
+        {
+          id: 'penalty_forgiveness_191',
+          title: 'بخشودگی جرائم (ماده ۱۹۱)',
+          subtitle: 'ثبت مبلغ جریمه بخشوده‌شده و کسر از بدهی',
+          badgeText: 'ماده ۱۹۱',
+          eventType: 'penalty_forgiveness_191',
+          previewText:
+            'مبلغ جریمه بخشوده‌شده ثبت و از بدهی مؤثر پرونده کسر می‌شود.',
+        },
+      ];
+      if (allowedSet.has('case_closed')) {
+        opts.push({
+          id: 'case_closed',
+          title: 'مختومه کردن پرونده',
+          subtitle: 'پایان عملیات اجرایی و ثبت دلیل ختم پرونده',
+          eventType: 'case_closed',
+          previewText: 'با ثبت، پرونده در وضعیت «مختومه» بسته می‌شود.',
+        });
+      }
+      return {
+        question: 'اقدام بعدی برای عملیات اجرایی (برگ اجرایی) چیست؟',
+        options: opts,
+      };
+    }
+
+    case 'executive_216_pending':
+      return {
+        question: 'رأی هیأت در اعتراض به عملیات اجرایی (ماده ۲۱۶) چه شد؟',
+        options: [
+          {
+            id: 'executive_verdict_216_confirm',
+            title: 'تأیید عملیات اجرایی',
+            subtitle: 'رد اعتراض ماده ۲۱۶ و ادامه عملیات اجرایی',
+            eventType: 'executive_verdict_216',
+            executiveObjectionOutcome: 'confirm',
             previewText:
-              'با ثبت، برگ تشخیص اصلاحی روی پرونده ثبت می‌شود.',
+              'با ثبت، پرونده به مرحلهٔ «برگ اجرایی صادره (در حال اجرا)» بازمی‌گردد.',
+          },
+          {
+            id: 'executive_verdict_216_cancel_adjust',
+            title: 'ابطال یا تعدیل عملیات اجرایی',
+            subtitle: 'پذیرش اعتراض ماده ۲۱۶ و بازگشت به برگ قطعی (با امکان رفع توقیف یا مختومه‌سازی)',
+            eventType: 'executive_verdict_216',
+            executiveObjectionOutcome: 'cancel_adjust',
+            previewText:
+              'با ثبت، وضعیت اجرایی ابطال/تعدیل شده و پرونده به «برگ قطعی صادره» بازمی‌گردد.',
+          },
+          {
+            id: 'installment_agreement',
+            title: 'ثبت تقسیط رسمی (ماده ۱۶۷)',
+            subtitle: 'ثبت هم‌زمان قرارداد تقسیط بدهی',
+            badgeText: 'ماده ۱۶۷',
+            eventType: 'installment_agreement',
+            previewText:
+              'قرارداد تقسیط ثبت می‌شود و رسیدگی ماده ۲۱۶ همچنان باز می‌ماند.',
+          },
+          {
+            id: 'lift_seizure',
+            title: 'ثبت رفع اثر / رفع توقیف اجرایی',
+            subtitle: 'ثبت نامه رفع توقیف در جریان رسیدگی ماده ۲۱۶',
+            eventType: 'lift_seizure',
+            previewText:
+              'رفع توقیف اجرایی ثبت می‌شود و رسیدگی ماده ۲۱۶ همچنان باز می‌ماند.',
           },
         ],
       };
@@ -1159,6 +1312,9 @@ function findMatchingOptionId(
       }
       if (evt.type === 'board_invite') {
         return o.reinviteReasonKind === evt.reinviteReasonKind;
+      }
+      if (evt.type === 'executive_verdict_216') {
+        return o.executiveObjectionOutcome === evt.executiveObjectionOutcome;
       }
       return true;
     });
@@ -1476,6 +1632,37 @@ export const EventsCaseWorkflowModal: React.FC<
   const [closingReasonNote, setClosingReasonNote] = useState(
     () => editingEvent?.closingReasonNote ?? '',
   );
+  // Executive / Article 216 state
+  const [executionAmountInput, setExecutionAmountInput] = useState(() =>
+    editingEvent?.executionAmountRials !== undefined
+      ? String(editingEvent.executionAmountRials)
+      : '',
+  );
+  const [installmentAmountInput, setInstallmentAmountInput] = useState(() =>
+    editingEvent?.installmentAmountRials !== undefined
+      ? String(editingEvent.installmentAmountRials)
+      : '',
+  );
+  const [installmentCountInput, setInstallmentCountInput] = useState(() =>
+    editingEvent?.installmentCount !== undefined
+      ? String(editingEvent.installmentCount)
+      : '',
+  );
+  const [installmentStartDate, setInstallmentStartDate] = useState(
+    () => editingEvent?.installmentStartDate ?? todayStr,
+  );
+  const [forgivenPenaltyInput, setForgivenPenaltyInput] = useState(() =>
+    editingEvent?.forgivenPenaltyRials !== undefined
+      ? String(editingEvent.forgivenPenaltyRials)
+      : '',
+  );
+  const [executiveAdjustedAmountInput, setExecutiveAdjustedAmountInput] =
+    useState(() =>
+      editingEvent?.type === 'executive_verdict_216' &&
+      editingEvent?.finalAmountRials !== undefined
+        ? String(editingEvent.finalAmountRials)
+        : '',
+    );
 
   // Progressive disclosure toggle for full formula deductions
   const [showAllFinancialFields, setShowAllFinancialFields] = useState(false);
@@ -1547,6 +1734,33 @@ export const EventsCaseWorkflowModal: React.FC<
     setDirectVerdictRequested(targetEvt?.directVerdictRequested ?? true);
     setClosingReason(targetEvt?.closingReason ?? 'قطعی شد');
     setClosingReasonNote(targetEvt?.closingReasonNote ?? '');
+    setExecutionAmountInput(
+      targetEvt?.executionAmountRials !== undefined
+        ? String(targetEvt.executionAmountRials)
+        : '',
+    );
+    setInstallmentAmountInput(
+      targetEvt?.installmentAmountRials !== undefined
+        ? String(targetEvt.installmentAmountRials)
+        : '',
+    );
+    setInstallmentCountInput(
+      targetEvt?.installmentCount !== undefined
+        ? String(targetEvt.installmentCount)
+        : '',
+    );
+    setInstallmentStartDate(targetEvt?.installmentStartDate ?? todayStr);
+    setForgivenPenaltyInput(
+      targetEvt?.forgivenPenaltyRials !== undefined
+        ? String(targetEvt.forgivenPenaltyRials)
+        : '',
+    );
+    setExecutiveAdjustedAmountInput(
+      targetEvt?.type === 'executive_verdict_216' &&
+        targetEvt?.finalAmountRials !== undefined
+        ? String(targetEvt.finalAmountRials)
+        : '',
+    );
     setFiguresInputs(
       snapshotToInputs(targetEvt?.figures ?? targetDerived.effectiveFigures),
     );
@@ -1665,6 +1879,8 @@ export const EventsCaseWorkflowModal: React.FC<
   const supremeOutcome = activeOption?.supremeOutcome ?? 'affirm';
   const divanOutcome = activeOption?.divanOutcome ?? 'reject';
   const directVerdictAccepted = activeOption?.directVerdictAccepted ?? true;
+  const executiveObjectionOutcome =
+    activeOption?.executiveObjectionOutcome ?? 'confirm';
 
   const computedFiguresSnapshot = useMemo<TaxCaseNumbersSnapshot>(() => {
     const vals = inputsToValues(figuresInputs);
@@ -2229,15 +2445,12 @@ export const EventsCaseWorkflowModal: React.FC<
 
   const newAssessmentDueDate = useMemo(() => {
     if (!producesNewAssessment) return '';
-    const parsed = parseJalaliString(newAssessmentNotificationDate);
-    return parsed
-      ? addDaysToJalali(
-          parsed.jy,
-          parsed.jm,
-          parsed.jd,
-          DEADLINE_CONFIG.assessmentObjectionDays,
-        )
-      : '';
+    return (
+      addDeadlineDays(
+        newAssessmentNotificationDate,
+        DEADLINE_CONFIG.assessmentObjectionDays,
+      ) ?? ''
+    );
   }, [producesNewAssessment, newAssessmentNotificationDate]);
 
   const validationInput = useMemo<CaseEventValidationInput | null>(() => {
@@ -2527,13 +2740,64 @@ export const EventsCaseWorkflowModal: React.FC<
           notificationDate: notificationDate || undefined,
           documentNumber: toEnglishDigits(documentNumber).trim() || undefined,
           verdictOutcome,
-          figures: effectiveEventFigures,
+          figures:
+            selectedType === 'art251_verdict' && verdictOutcome === 'adjust'
+              ? undefined
+              : effectiveEventFigures,
         };
       case 'case_closed':
         return {
           ...baseInput,
           closingReason,
           closingReasonNote: closingReasonNote.trim() || undefined,
+        };
+      case 'executive_order_issued':
+        return {
+          ...baseInput,
+          issueDate: issueDate || eventDate,
+          documentNumber: toEnglishDigits(documentNumber).trim() || undefined,
+          executionOrderNumber:
+            toEnglishDigits(documentNumber).trim() || undefined,
+          executionOrderDate: issueDate || eventDate,
+          executionAmountRials: executionAmountInput.trim()
+            ? parseGroupedNumber(executionAmountInput)
+            : undefined,
+        };
+      case 'installment_agreement':
+        return {
+          ...baseInput,
+          documentNumber: toEnglishDigits(documentNumber).trim() || undefined,
+          installmentAmountRials: parseGroupedNumber(installmentAmountInput),
+          installmentCount: parseGroupedNumber(installmentCountInput),
+          installmentStartDate: installmentStartDate || eventDate,
+        };
+      case 'lift_seizure':
+        return {
+          ...baseInput,
+          documentNumber: toEnglishDigits(documentNumber).trim() || undefined,
+        };
+      case 'penalty_forgiveness_191':
+        return {
+          ...baseInput,
+          documentNumber: toEnglishDigits(documentNumber).trim() || undefined,
+          forgivenPenaltyRials: parseGroupedNumber(forgivenPenaltyInput),
+        };
+      case 'objection_216_executive':
+        return {
+          ...baseInput,
+          documentNumber: toEnglishDigits(documentNumber).trim() || undefined,
+        };
+      case 'executive_verdict_216':
+        return {
+          ...baseInput,
+          notificationDate: notificationDate || undefined,
+          documentNumber: toEnglishDigits(documentNumber).trim() || undefined,
+          executiveObjectionOutcome,
+          finalAmountRials:
+            executiveObjectionOutcome === 'cancel_adjust' &&
+            executiveAdjustedAmountInput.trim()
+              ? parseGroupedNumber(executiveAdjustedAmountInput)
+              : undefined,
         };
       default:
         return baseInput;
@@ -2580,6 +2844,13 @@ export const EventsCaseWorkflowModal: React.FC<
     article169FinalInputs,
     isPerformanceFinalSheet,
     performanceFinalInputs,
+    executionAmountInput,
+    installmentAmountInput,
+    installmentCountInput,
+    installmentStartDate,
+    forgivenPenaltyInput,
+    executiveObjectionOutcome,
+    executiveAdjustedAmountInput,
   ]);
 
   const requiresPairedBoardReinvite =
@@ -2784,6 +3055,14 @@ export const EventsCaseWorkflowModal: React.FC<
         directVerdictAccepted: validationInput.directVerdictAccepted,
         closingReason: validationInput.closingReason,
         closingReasonNote: validationInput.closingReasonNote,
+        executionOrderNumber: validationInput.executionOrderNumber,
+        executionOrderDate: validationInput.executionOrderDate,
+        executionAmountRials: validationInput.executionAmountRials,
+        installmentAmountRials: validationInput.installmentAmountRials,
+        installmentCount: validationInput.installmentCount,
+        installmentStartDate: validationInput.installmentStartDate,
+        forgivenPenaltyRials: validationInput.forgivenPenaltyRials,
+        executiveObjectionOutcome: validationInput.executiveObjectionOutcome,
         outOfDeadline: validationResult.outOfDeadline || undefined,
         outOfDeadlineNote: validationResult.outOfDeadline
           ? outOfDeadlineNote.trim() || undefined
@@ -2904,6 +3183,9 @@ export const EventsCaseWorkflowModal: React.FC<
     selectedType === 'final_sheet_issued' ||
     selectedType === 'supreme_complaint' ||
     selectedType === 'amended_assessment_issued' ||
+    selectedType === 'executive_order_issued' ||
+    selectedType === 'objection_216_executive' ||
+    selectedType === 'executive_verdict_216' ||
     isBoardVerdictAdjust;
 
   // Preview message above submit buttons
@@ -3534,6 +3816,148 @@ export const EventsCaseWorkflowModal: React.FC<
                     </div>
                   )}
 
+                  {selectedType === 'executive_order_issued' && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                          مبلغ مورد اجرا (ریال — اختیاری)
+                        </label>
+                        <FormattedNumberInput
+                          value={executionAmountInput}
+                          onChange={setExecutionAmountInput}
+                          placeholder={String(derived.effectiveDebtRials || 0)}
+                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+                        />
+                        {showErrors &&
+                          validationResult.fieldErrors.executionAmountRials && (
+                            <p className="text-[11px] text-[var(--p-error-text)] mt-1">
+                              {validationResult.fieldErrors.executionAmountRials}
+                            </p>
+                          )}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                          تاریخ صدور برگ اجرایی *
+                        </label>
+                        <JalaliDatePicker
+                          value={issueDate}
+                          onChange={setIssueDate}
+                          placeholder="انتخاب تاریخ..."
+                          ariaLabel="تاریخ صدور برگ اجرایی"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedType === 'installment_agreement' && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                          مبلغ هر قسط / تقسیط (ریال) *
+                        </label>
+                        <FormattedNumberInput
+                          value={installmentAmountInput}
+                          onChange={setInstallmentAmountInput}
+                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+                        />
+                        {showErrors &&
+                          validationResult.fieldErrors.installmentAmountRials && (
+                            <p className="text-[11px] text-[var(--p-error-text)] mt-1">
+                              {validationResult.fieldErrors.installmentAmountRials}
+                            </p>
+                          )}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                          تعداد اقساط *
+                        </label>
+                        <FormattedNumberInput
+                          value={installmentCountInput}
+                          onChange={setInstallmentCountInput}
+                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+                        />
+                        {showErrors &&
+                          validationResult.fieldErrors.installmentCount && (
+                            <p className="text-[11px] text-[var(--p-error-text)] mt-1">
+                              {validationResult.fieldErrors.installmentCount}
+                            </p>
+                          )}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                          تاریخ شروع اقساط *
+                        </label>
+                        <JalaliDatePicker
+                          value={installmentStartDate}
+                          onChange={setInstallmentStartDate}
+                          placeholder="انتخاب تاریخ..."
+                          ariaLabel="تاریخ شروع اقساط"
+                        />
+                        {showErrors &&
+                          validationResult.fieldErrors.installmentStartDate && (
+                            <p className="text-[11px] text-[var(--p-error-text)] mt-1">
+                              {validationResult.fieldErrors.installmentStartDate}
+                            </p>
+                          )}
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedType === 'penalty_forgiveness_191' && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                          مبلغ جریمه بخشوده‌شده (ریال) *
+                        </label>
+                        <FormattedNumberInput
+                          value={forgivenPenaltyInput}
+                          onChange={setForgivenPenaltyInput}
+                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+                        />
+                        {showErrors &&
+                          validationResult.fieldErrors.forgivenPenaltyRials && (
+                            <p className="text-[11px] text-[var(--p-error-text)] mt-1">
+                              {validationResult.fieldErrors.forgivenPenaltyRials}
+                            </p>
+                          )}
+                      </div>
+                      <div className="flex items-end pb-2 text-[11px] text-[var(--p-text-muted)] tabular-nums">
+                        بدهی مؤثر فعلی پرونده:{' '}
+                        <strong className="mr-1 text-[var(--p-text)]">
+                          {formatRials(derived.effectiveDebtRials)}
+                        </strong>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedType === 'executive_verdict_216' && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                          تاریخ ابلاغ رأی ماده ۲۱۶ (اختیاری)
+                        </label>
+                        <JalaliDatePicker
+                          value={notificationDate}
+                          onChange={setNotificationDate}
+                          placeholder="انتخاب تاریخ..."
+                          ariaLabel="تاریخ ابلاغ رأی ماده ۲۱۶"
+                        />
+                      </div>
+                      {executiveObjectionOutcome === 'cancel_adjust' && (
+                        <div>
+                          <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                            مبلغ بدهی تعدیل‌شده (ریال — اختیاری)
+                          </label>
+                          <FormattedNumberInput
+                            value={executiveAdjustedAmountInput}
+                            onChange={setExecutiveAdjustedAmountInput}
+                            className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Financial Fields (2 primary upfront + compact toggle for deductions) */}
                   {usesFiguresEditor &&
                     formConfig &&
@@ -3984,14 +4408,20 @@ export const EventsCaseWorkflowModal: React.FC<
                     </div>
                   )}
 
-                  {/* Supreme Complaint Document Number */}
+                  {/* Required Document Number (Supreme Complaint / Executive / Art 216) */}
                   {requiresDocumentNumber &&
                     selectedType !== 'final_sheet_issued' &&
                     selectedType !== 'board_verdict' &&
                     selectedType !== 'amended_assessment_issued' && (
                       <div>
                         <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
-                          شماره ثبت شکایت شورای عالی *
+                          {selectedType === 'executive_order_issued'
+                            ? 'شمارهٔ برگ اجرایی *'
+                            : selectedType === 'objection_216_executive'
+                              ? 'شمارهٔ ثبت اعتراض ماده ۲۱۶ *'
+                              : selectedType === 'executive_verdict_216'
+                                ? 'شمارهٔ رأی هیأت ماده ۲۱۶ *'
+                                : 'شماره ثبت شکایت شورای عالی *'}
                         </label>
                         <input
                           type="text"

@@ -28,7 +28,7 @@ export const DEADLINE_CONFIG: StageDeadlineConfig = {
   boardInviteMinGapDays: 10, // دست‌کم ۱۰ روز فاصلهٔ ابلاغ دعوت تا تاریخ جلسه
   periodicReminderDays: 30, // یادآر پیگیری دوره‌ای (پیش‌فرض ۳۰ روز از تاریخ ابلاغ/رویداد)
   supremeCouncil: {
-    deadlineMonths: 2, // ۲ ماه شمسی برای نمایش مهلت قانونی
+    deadlineMonths: 1, // ۱ ماه شمسی مطابق قانون و نقشه گردش کار
     reminderMonths: 1, // ۱ ماه شمسی برای یادآورها و هشدارها
   },
   divanInsideMonths: 3, // ۳ ماه شمسی برای مقیم داخل کشور
@@ -72,6 +72,10 @@ export const STAGE_LEGAL_NOTES = {
   outOfDeadlineWarning: 'خارج از مهلت قانونی',
   art251SuspendedForDivanInfo:
     'پرونده هم‌زمان در دیوان عدالت اداری و هیأت ماده ۲۵۱ مکرر ثبت شده است؛ مطابق رویه اجرایی ماده ۲۵۱ مکرر، رسیدگی در هیأت ۲۵۱ مکرر تا تعیین تکلیف نهایی دیوان عدالت متوقف می‌ماند.',
+  executiveOrderActiveInfo:
+    'پرونده در مرحلهٔ عملیات اجرایی (ماده ۲۱۰ ق.م.م) قرار دارد؛ مطابق ماده ۲۱۶ ق.م.م شکایت از عملیات اجرایی بدون محدودیت مهلت ۳۰ روزه در صلاحیت هیأت حل اختلاف مالیاتی است.',
+  objection216PendingInfo:
+    'اعتراض به عملیات اجرایی (ماده ۲۱۶ ق.م.م) ثبت شده است و رسیدگی در هیأت حل اختلاف مالیاتی خارج از نوبت انجام می‌شود.',
 } as const;
 
 export const BOARD_LEVEL_LABELS: Record<CaseBoardLevel, string> = {
@@ -304,6 +308,24 @@ export const STAGE_DEFINITIONS: Record<CaseStageStateId, StageDefinition> = {
     isFinalized: false,
     isClosed: false,
   },
+  executive_order_active: {
+    id: 'executive_order_active',
+    label: 'برگ اجرایی صادره (در حال اجرا)',
+    shortLabel: 'برگ اجرایی',
+    stepIndex: 4,
+    isDispute: false,
+    isFinalized: true,
+    isClosed: false,
+  },
+  executive_216_pending: {
+    id: 'executive_216_pending',
+    label: 'اعتراض ماده ۲۱۶ (در حال رسیدگی)',
+    shortLabel: 'ماده ۲۱۶',
+    stepIndex: 4,
+    isDispute: true,
+    isFinalized: false,
+    isClosed: false,
+  },
   closed: {
     id: 'closed',
     label: 'مختومه',
@@ -413,8 +435,8 @@ export const EVENT_ACTION_CATALOG: Record<CaseEventType, StageActionConfig> = {
   },
   divan_official_expert: {
     eventType: 'divan_official_expert',
-    title: 'ثبت ارجاع به کارشناس رسمی دیوان',
-    subtitle: 'ثبت تاریخ ارجاع و نام کارشناس رسمی دادگستری',
+    title: 'ثبت ارجاع / تمدید کارشناس رسمی دیوان',
+    subtitle: 'ثبت تاریخ ارجاع یا تمدید و نام کارشناس رسمی دادگستری',
   },
   divan_final_verdict: {
     eventType: 'divan_final_verdict',
@@ -430,7 +452,7 @@ export const EVENT_ACTION_CATALOG: Record<CaseEventType, StageActionConfig> = {
   art251_verdict: {
     eventType: 'art251_verdict',
     title: 'ثبت رأی نهایی ماده ۲۵۱ مکرر',
-    subtitle: 'ثبت ارقام جدید بدون قرار کارشناسی و مختومه شدن',
+    subtitle: 'تأیید عین (مختومه) یا تعدیل (انتظار صدور برگ قطعی اصلاحی)',
   },
   case_closed: {
     eventType: 'case_closed',
@@ -477,6 +499,7 @@ export interface StageAllowedContext {
   hasDivanVisitedOnCurrentSheet?: boolean;
   hasActiveDivan?: boolean;
   hasActiveArt251?: boolean;
+  hasFinalSheetAfterArt251Adjust?: boolean;
   canFileArt251AfterClosed?: boolean;
 }
 
@@ -501,10 +524,7 @@ export function getAllowedActionsForStage(
       ];
 
     case 'awaiting_final_sheet':
-      return [
-        EVENT_ACTION_CATALOG.amended_assessment_issued,
-        EVENT_ACTION_CATALOG.final_sheet_issued,
-      ];
+      return [EVENT_ACTION_CATALOG.final_sheet_issued];
 
     case 'awaiting_amended_assessment':
       return [EVENT_ACTION_CATALOG.amended_assessment_issued];
@@ -534,7 +554,11 @@ export function getAllowedActionsForStage(
 
     case 'final_sheet_issued': {
       const actions: StageActionConfig[] = [];
-      if (flags.allowSupremeCouncil && !ctx.hasSupremeCouncilVisited) {
+      if (
+        flags.allowSupremeCouncil &&
+        !ctx.hasSupremeCouncilVisited &&
+        !ctx.hasFinalSheetAfterArt251Adjust
+      ) {
         actions.push(EVENT_ACTION_CATALOG.supreme_complaint);
       }
       if (flags.allowDivan) {
@@ -551,6 +575,13 @@ export function getAllowedActionsForStage(
       }
       if (flags.allowDirectClosing) {
         actions.push(EVENT_ACTION_CATALOG.case_closed);
+      }
+      if (!ctx.hasFinalSheetAfterArt251Adjust) {
+        actions.push(
+          EVENT_ACTION_CATALOG.executive_order_issued,
+          EVENT_ACTION_CATALOG.installment_agreement,
+          EVENT_ACTION_CATALOG.penalty_forgiveness_191,
+        );
       }
       return actions;
     }
@@ -578,7 +609,10 @@ export function getAllowedActionsForStage(
 
     case 'divan_official_expert_pending': {
       const actions: StageActionConfig[] = ctx.hasOfficialExpertRecorded
-        ? [EVENT_ACTION_CATALOG.divan_final_verdict]
+        ? [
+            EVENT_ACTION_CATALOG.divan_official_expert,
+            EVENT_ACTION_CATALOG.divan_final_verdict,
+          ]
         : [EVENT_ACTION_CATALOG.divan_official_expert];
       if (flags.allowArt251Bis && !ctx.hasArt251Visited) {
         actions.push(EVENT_ACTION_CATALOG.art251_objection);
@@ -601,6 +635,26 @@ export function getAllowedActionsForStage(
       }
       return actions;
     }
+
+    case 'executive_order_active': {
+      const actions: StageActionConfig[] = [
+        EVENT_ACTION_CATALOG.objection_216_executive,
+        EVENT_ACTION_CATALOG.installment_agreement,
+        EVENT_ACTION_CATALOG.lift_seizure,
+        EVENT_ACTION_CATALOG.penalty_forgiveness_191,
+      ];
+      if (flags.allowDirectClosing) {
+        actions.push(EVENT_ACTION_CATALOG.case_closed);
+      }
+      return actions;
+    }
+
+    case 'executive_216_pending':
+      return [
+        EVENT_ACTION_CATALOG.executive_verdict_216,
+        EVENT_ACTION_CATALOG.installment_agreement,
+        EVENT_ACTION_CATALOG.lift_seizure,
+      ];
 
     case 'closed':
       if (

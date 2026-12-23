@@ -41,6 +41,7 @@ import {
 } from '../../utils/caseLifecycle';
 import {
   addDaysToJalali,
+  addDeadlineDays,
   formatGroupedDigits,
   formatRials,
   getTodayJalali,
@@ -217,7 +218,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
   const dialogRef = useModalAccessibility<HTMLDivElement>(true, onClose);
   const today = getTodayJalali();
   const todayStr = getTodayJalaliString();
-  const defaultDue = addDaysToJalali(today.jy, today.jm, today.jd, 30);
+  const defaultDue = addDeadlineDays(todayStr, 30) ?? addDaysToJalali(today.jy, today.jm, today.jd, 30);
   const defaultHearingDue = addDaysToJalali(today.jy, today.jm, today.jd, 15);
 
   const currentStage = getEffectiveWorkflowStage(taxCase);
@@ -814,9 +815,9 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
   const [error, setError] = useState('');
 
   const syncPlus30 = (nextDate: string, setter: (v: string) => void) => {
-    const parsed = parseJalaliString(nextDate);
-    if (parsed) {
-      setter(addDaysToJalali(parsed.jy, parsed.jm, parsed.jd, 30));
+    const adjusted = addDeadlineDays(nextDate, 30);
+    if (adjusted) {
+      setter(adjusted);
     }
   };
 

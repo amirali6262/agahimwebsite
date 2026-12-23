@@ -10,3 +10,4 @@ public/translations/
 src/weglot/metadata-*
 src/weglot/*.log
 dev-dist/
+out/

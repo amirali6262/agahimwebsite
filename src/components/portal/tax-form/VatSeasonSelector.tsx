@@ -1,5 +1,5 @@
 import React from 'react';
-import {TaxSeason, TAX_SEASONS} from '../../../types/tax';
+import {TaxSeason} from '../../../types/tax';
 
 export interface VatSeasonTab {
   season: TaxSeason;

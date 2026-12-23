@@ -176,6 +176,32 @@ function getEventBadgeAndDetails(
         : `دلیل ختم: ${evt.closingReason}`,
     );
   }
+  if (evt.type === 'executive_order_issued') {
+    if (evt.executionOrderNumber) {
+      tags.push(`شماره برگ اجرایی: ${toPersianDigits(evt.executionOrderNumber)}`);
+    }
+    if (evt.executionAmountRials !== undefined) {
+      tags.push(`مبلغ مورد اجرا: ${formatRials(evt.executionAmountRials)}`);
+    }
+  }
+  if (evt.type === 'installment_agreement') {
+    if (evt.installmentCount) {
+      tags.push(`${toPersianDigits(evt.installmentCount)} قسط`);
+    }
+    if (evt.installmentAmountRials !== undefined) {
+      tags.push(`مبلغ قسط: ${formatRials(evt.installmentAmountRials)}`);
+    }
+  }
+  if (evt.type === 'penalty_forgiveness_191' && evt.forgivenPenaltyRials) {
+    tags.push(`بخشودگی ۱۹۱: ${formatRials(evt.forgivenPenaltyRials)}`);
+  }
+  if (evt.type === 'executive_verdict_216' && evt.executiveObjectionOutcome) {
+    tags.push(
+      evt.executiveObjectionOutcome === 'cancel_adjust'
+        ? 'ابطال / تعدیل عملیات اجرایی'
+        : 'تأیید عملیات اجرایی',
+    );
+  }
 
   return {subtitle, tags};
 }
@@ -191,6 +217,7 @@ function getDotToneForEvent(evt: TaxCaseEvent): DotTone {
     case 'divan_complaint':
     case 'divan_recomplaint':
     case 'art251_objection':
+    case 'objection_216_executive':
     case 'deadline_expired_no_action':
     case 'case_closed':
       return 'red';
@@ -201,15 +228,19 @@ function getDotToneForEvent(evt: TaxCaseEvent): DotTone {
         evt.art238Outcome === 'agreement_referral'
         ? 'red'
         : 'green';
-    // برگ تشخیص / توافق / برگ قطعی -> سبز
+    // برگ تشخیص / توافق / برگ قطعی / تقسیط / رفع توقیف / بخشودگی ۱۹۱ -> سبز
     case 'accept_assessment':
     case 'final_sheet_issued':
+    case 'installment_agreement':
+    case 'lift_seizure':
+    case 'penalty_forgiveness_191':
       return 'green';
-    // ابلاغ دعوت به هیأت‌ها و قرارهای کارشناسی پیش از رأی -> زرد
+    // ابلاغ دعوت به هیأت‌ها و قرارهای کارشناسی / صدور برگ اجرایی -> زرد
     case 'board_invite':
     case 'art238_expert_order':
     case 'board_expert_order':
     case 'divan_official_expert':
+    case 'executive_order_issued':
       return 'yellow';
     // آراء هیأت‌ها و مراجع عالی -> آبی
     case 'board_verdict':
@@ -218,6 +249,7 @@ function getDotToneForEvent(evt: TaxCaseEvent): DotTone {
     case 'divan_direct_decision':
     case 'divan_final_verdict':
     case 'art251_verdict':
+    case 'executive_verdict_216':
       return 'blue';
     default:
       return 'yellow';
@@ -860,6 +892,11 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
                     {dueBadge && (
                       <span className={`mr-1 ${dueBadge.className}`}>
                         ({dueBadge.label})
+                      </span>
+                    )}
+                    {derived.nextDeadline.holidayWarning && (
+                      <span className="mr-1.5 font-sans text-[10px] text-[var(--p-warning-text)]">
+                        ({derived.nextDeadline.holidayWarning})
                       </span>
                     )}
                   </>

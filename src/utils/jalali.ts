@@ -1,3 +1,9 @@
+import {
+  HOLIDAY_CALENDAR_CONFIG,
+  HolidayCalendarConfig,
+  MISSING_HOLIDAYS_WARNING_TEXT,
+} from '../config/iranHolidays';
+
 export const JALALI_YEAR_MIN = 1380;
 export const JALALI_YEAR_MAX = 1500;
 
@@ -342,6 +348,107 @@ export function addDaysToJalali(
   const jdn = j2d(jy, jm, jd) + days;
   const res = d2j(jdn);
   return formatJalaliDate(res.jy, res.jm, res.jd);
+}
+
+export interface DeadlineAdjustmentResult {
+  /** Final due date in 'YYYY/MM/DD' shifted forward to the first working day when needed. */
+  date: string;
+  /** Raw unshifted date before weekend/holiday rollover. */
+  rawDate: string;
+  /** True when the due date was shifted forward due to Friday/Thursday/official holiday. */
+  shifted: boolean;
+  /** Years checked during calculation/rollover whose official holiday list is missing. */
+  missingHolidayYears: number[];
+  /** Persian warning message when any checked year lacks an official holiday list. */
+  holidayWarning?: string;
+}
+
+/**
+ * Adds `days` to a Jalali date and moves the final due date forward to the
+ * first working day if it lands on a Friday (or Thursday if configured) or on
+ * an official holiday from the year-by-year holiday table.
+ */
+export function calculateDeadlineDate(
+  startDateStr: string,
+  days: number,
+  config: HolidayCalendarConfig = HOLIDAY_CALENDAR_CONFIG,
+): DeadlineAdjustmentResult | null {
+  const parsed = parseJalaliString(startDateStr);
+  if (!parsed) return null;
+  const rawDate = addDaysToJalali(parsed.jy, parsed.jm, parsed.jd, days);
+  const rawParsed = parseJalaliString(rawDate);
+  if (!rawParsed) return null;
+
+  let currentJdn = j2d(rawParsed.jy, rawParsed.jm, rawParsed.jd);
+  const missingYears = new Set<number>();
+  const holidayCache = new Map<number, Set<string> | null>();
+
+  const getYearHolidays = (jy: number): Set<string> | null => {
+    if (holidayCache.has(jy)) return holidayCache.get(jy)!;
+    const list = config.holidaysByYear[jy];
+    if (!list) {
+      missingYears.add(jy);
+      holidayCache.set(jy, null);
+      return null;
+    }
+    const normalized = new Set(list.map((d) => toEnglishDigits(d).trim()));
+    holidayCache.set(jy, normalized);
+    return normalized;
+  };
+
+  let shifted = false;
+  for (let i = 0; i < 366; i++) {
+    const cur = d2j(currentJdn);
+    const curStr = formatJalaliDate(cur.jy, cur.jm, cur.jd);
+    const weekday = getJalaliWeekdayIndex(cur.jy, cur.jm, cur.jd); // 0=Sat, 5=Thu, 6=Fri
+    const yearHolidays = getYearHolidays(cur.jy);
+    const isFriday = config.treatFridayAsHoliday && weekday === 6;
+    const isThursday = config.treatThursdayAsHoliday && weekday === 5;
+    const isOfficialHoliday = Boolean(yearHolidays?.has(curStr));
+
+    if (!isFriday && !isThursday && !isOfficialHoliday) {
+      break;
+    }
+    shifted = true;
+    currentJdn += 1;
+  }
+
+  const finalParts = d2j(currentJdn);
+  const date = formatJalaliDate(finalParts.jy, finalParts.jm, finalParts.jd);
+  const missingHolidayYears = Array.from(missingYears).sort((a, b) => a - b);
+
+  return {
+    date,
+    rawDate,
+    shifted,
+    missingHolidayYears,
+    holidayWarning:
+      missingHolidayYears.length > 0
+        ? MISSING_HOLIDAYS_WARNING_TEXT
+        : undefined,
+  };
+}
+
+/** Convenience wrapper returning only the adjusted deadline date string. */
+export function addDeadlineDays(
+  startDateStr: string,
+  days: number,
+  config: HolidayCalendarConfig = HOLIDAY_CALENDAR_CONFIG,
+): string | null {
+  return calculateDeadlineDate(startDateStr, days, config)?.date ?? null;
+}
+
+/** Returns a warning if the official holiday list is missing for the year of `dateStr`. */
+export function getMissingHolidayWarning(
+  dateStr: string | null | undefined,
+  config: HolidayCalendarConfig = HOLIDAY_CALENDAR_CONFIG,
+): string | undefined {
+  if (!dateStr) return undefined;
+  const parsed = parseJalaliString(dateStr);
+  if (!parsed) return undefined;
+  return config.holidaysByYear[parsed.jy]
+    ? undefined
+    : MISSING_HOLIDAYS_WARNING_TEXT;
 }
 
 /**

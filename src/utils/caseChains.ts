@@ -91,7 +91,9 @@ export function getEffectiveWorkflowStage(item: TaxCase): WorkflowStageId {
 
 export function canOpenWorkflow(item: TaxCase): boolean {
   return (
-    isAssessmentDocument(item.documentType) || item.documentType === 'برگ قطعی'
+    isAssessmentDocument(item.documentType) ||
+    item.documentType === 'برگ قطعی' ||
+    item.documentType === 'برگ اجرایی'
   );
 }
 
@@ -110,6 +112,7 @@ export function getWorkflowBadgeInfo(item: TaxCase): {
       st === 'divan_recomplaint_pending' ||
       st === 'supreme_council_pending' ||
       st === 'art251_pending' ||
+      st === 'executive_216_pending' ||
       st === 'board_primary_verdict_issued'
     ) {
       return {
@@ -125,7 +128,8 @@ export function getWorkflowBadgeInfo(item: TaxCase): {
       st === 'awaiting_amended_assessment' ||
       st.endsWith('_waiting_invite') ||
       st.endsWith('_invited') ||
-      st === 'divan_official_expert_pending'
+      st === 'divan_official_expert_pending' ||
+      st === 'executive_order_active'
     ) {
       return {
         label,

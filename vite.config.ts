@@ -9,13 +9,98 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 const configDir = path.dirname(fileURLToPath(import.meta.url));
 
-export default defineConfig(({mode}) => {
+async function canUseWeglot(apiKey: string): Promise<boolean> {
+  const settingsUrl =
+    process.env.WEGLOT_SETTINGS_URL || 'https://api.weglot.com/project-settings';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3500);
+  try {
+    const res = await fetch(
+      `${settingsUrl}?api_key=${encodeURIComponent(apiKey)}`,
+      {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Key ${apiKey}`,
+        },
+        signal: controller.signal,
+      },
+    );
+    if (!res.ok) {
+      console.warn(
+        `[Weglot] Disabled for this run: project settings returned HTTP ${res.status}.`,
+      );
+      return false;
+    }
+    const data = (await res.json()) as {product?: string};
+    if (data.product !== '2.0') {
+      console.warn(
+        '[Weglot] Disabled for this run: unsupported Weglot project version.',
+      );
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn(
+      `[Weglot] Disabled for this run: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function weglotVirtualFallbackPlugin() {
+  const VIRTUAL_CONFIG_ID = '\0virtual:weglot-config';
+  const VIRTUAL_CLIENT_ID = '\0virtual:locale-resolver.client';
+  const VIRTUAL_SERVER_ID = '\0virtual:locale-resolver.server';
+  return {
+    name: 'weglot-virtual-fallback',
+    enforce: 'pre' as const,
+    resolveId(id: string) {
+      if (id === '@weglot/translate-react/virtual/config') {
+        return VIRTUAL_CONFIG_ID;
+      }
+      if (id === '@weglot/translate-react/virtual/locale/client') {
+        return VIRTUAL_CLIENT_ID;
+      }
+      if (id === '@weglot/translate-react/virtual/locale/server') {
+        return VIRTUAL_SERVER_ID;
+      }
+      return null;
+    },
+    load(id: string) {
+      if (id === VIRTUAL_CONFIG_ID) {
+        return [
+          'export const serverUrl = undefined;',
+          'export const cacheDir = "";',
+          'export const sourceLocale = "fa";',
+          'export const apiLocales = {};',
+          'export const translationEngine = 3;',
+          'export const apiBaseUrl = "https://api.weglot.com";',
+        ].join('\n');
+      }
+      if (id === VIRTUAL_CLIENT_ID) {
+        return 'export function getClientLocale() { return "fa"; }\nexport function persistLocale() {}';
+      }
+      if (id === VIRTUAL_SERVER_ID) {
+        return 'export async function getServerLocale() { return "fa"; }';
+      }
+      return null;
+    },
+  };
+}
+
+export default defineConfig(async ({mode}) => {
   const WEGLOT_API_KEY = loadEnv(mode, '.', '').WEGLOT_API_KEY;
+  const useWeglot =
+    Boolean(WEGLOT_API_KEY) &&
+    mode !== 'test' &&
+    (await canUseWeglot(WEGLOT_API_KEY));
   return {
     plugins: [
-      ...(WEGLOT_API_KEY && mode !== 'test'
-        ? [weglotPlugin({apiKey: WEGLOT_API_KEY, sourceRoot: 'src'})]
-        : []),
+      useWeglot
+        ? weglotPlugin({apiKey: WEGLOT_API_KEY, sourceRoot: 'src'})
+        : weglotVirtualFallbackPlugin(),
       react(),
       tailwindcss(),
       VitePWA({

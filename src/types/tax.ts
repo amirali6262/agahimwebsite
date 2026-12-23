@@ -239,6 +239,8 @@ export type CaseStageStateId =
   | 'divan_recomplaint_pending'
   | 'divan_official_expert_pending'
   | 'art251_pending'
+  | 'executive_order_active'
+  | 'executive_216_pending'
   | 'closed';
 
 export type CaseEventType =

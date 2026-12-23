@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React from 'react';
 import {BellRing, CalendarDays, ChevronLeft, Clock} from 'lucide-react';
 import {TaxCase} from '../../../types/tax';
 import {formatDocumentTitle, TaxCaseChain} from '../../../utils/caseChains';

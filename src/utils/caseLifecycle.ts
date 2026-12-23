@@ -35,8 +35,8 @@ import {
   WorkflowStageId,
 } from '../types/tax';
 import {
-  addDaysToJalali,
   addMonthsToJalaliString,
+  calculateDeadlineDate,
   compareJalaliDates,
   getTodayJalaliString,
   parseJalaliString,
@@ -50,6 +50,7 @@ export interface DerivedDeadlineInfo {
   kind: 'user_action' | 'informational' | 'none';
   label: string;
   note?: string;
+  holidayWarning?: string;
 }
 
 export interface DerivedTaxCaseState {
@@ -62,6 +63,7 @@ export interface DerivedTaxCaseState {
   isPostExpertHearingPending?: boolean;
   isCurrentBoardSessionHearing?: boolean;
   isPostAmendedAssessment?: boolean;
+  pendingPrimaryHearingAfterAmended?: boolean;
   canReappealToDivanAfterParallel: boolean;
   hasOfficialExpertRecorded: boolean;
   hasSupremeCouncilVisited?: boolean;
@@ -69,8 +71,18 @@ export interface DerivedTaxCaseState {
   hasArt251Visited?: boolean;
   hasActiveDivan?: boolean;
   hasActiveArt251?: boolean;
+  hasArt251AdjustedAwaitingFinalSheet?: boolean;
+  hasFinalSheetAfterArt251Adjust?: boolean;
   isArt251SuspendedForDivan?: boolean;
   hasDivanVisitedOnCurrentSheet?: boolean;
+  hasActiveExecutiveOrder?: boolean;
+  hasActiveObjection216?: boolean;
+  hasInstallmentAgreement?: boolean;
+  hasSeizureLifted?: boolean;
+  forgivenPenaltyTotalRials?: number;
+  executiveOrderNumber?: string;
+  executiveOrderDate?: string;
+  executiveAmountRials?: number;
   canFileArt251AfterClosed?: boolean;
   lastRemandOrigin?: 'supreme_council' | 'divan';
   closingReason?: CaseClosingReason;
@@ -188,9 +200,15 @@ export const LEGACY_DISPUTE_STAGES = new Set<WorkflowStageId>([
 ]);
 
 export function resolveCaseEngine(taxCase: TaxCase): TaxCaseEngine {
-  // هر پرونده با نوع برگ غیر از «تشخیص/مطالبه» (از جمله برگ قطعی مستقل، استرداد، اجرایی، دعوت‌نامه)
-  // یا دارای parentCaseId یا workflowEvents یا سوابق قدیمی، همواره legacy است.
-  if (!isAssessmentDocument(taxCase.documentType)) {
+  // پرونده‌های «تشخیص/مطالبه»، «برگ قطعی» مستقیم و «برگ اجرایی» مستقیم وارد موتور events می‌شوند
+  // مگر اینکه دارای سوابق/زنجیره قدیمی legacy باشند.
+  const isDirectFinalSheet = taxCase.documentType === 'برگ قطعی';
+  const isDirectExecutiveOrder = taxCase.documentType === 'برگ اجرایی';
+  if (
+    !isAssessmentDocument(taxCase.documentType) &&
+    !isDirectFinalSheet &&
+    !isDirectExecutiveOrder
+  ) {
     return 'legacy';
   }
   const hasLegacyWorkflow =
@@ -205,12 +223,17 @@ export function resolveCaseEngine(taxCase: TaxCase): TaxCaseEngine {
         taxCase.boardVerdictNumber,
     ) ||
     Boolean(
-      taxCase.workflowStage && taxCase.workflowStage !== 'initial_assessment',
+      taxCase.workflowStage &&
+        taxCase.workflowStage !== 'initial_assessment' &&
+        !(isDirectFinalSheet && taxCase.workflowStage === 'finalized') &&
+        !(isDirectExecutiveOrder && taxCase.workflowStage === 'finalized'),
     ) ||
     Boolean(
       taxCase.workflowStatus &&
         taxCase.workflowStatus !== 'برگ تشخیص اولیه' &&
-        taxCase.workflowStatus !== 'برگ مطالبه اولیه',
+        taxCase.workflowStatus !== 'برگ مطالبه اولیه' &&
+        !(isDirectFinalSheet && taxCase.workflowStatus === 'برگ قطعی صادره') &&
+        !(isDirectExecutiveOrder && taxCase.workflowStatus === 'ثبت‌شده'),
     );
   if (hasLegacyWorkflow) {
     return 'legacy';
@@ -351,10 +374,8 @@ export function getActiveCaseEvents(taxCase: TaxCase): TaxCaseEvent[] {
   return (taxCase.events ?? []).filter((e) => !e.voided);
 }
 
-function addDaysFromJalaliStr(dateStr: string, days: number): string | null {
-  const parsed = parseJalaliString(dateStr);
-  if (!parsed) return null;
-  return addDaysToJalali(parsed.jy, parsed.jm, parsed.jd, days);
+function computeDeadlineFromJalaliStr(dateStr: string, days: number) {
+  return calculateDeadlineDate(dateStr, days);
 }
 
 function deriveLegacyState(taxCase: TaxCase): DerivedTaxCaseState {
@@ -435,12 +456,19 @@ export function deriveTaxCaseState(
   const activeEvents = allEvents.filter((e) => !e.voided);
   const allEventsNewestFirst = [...allEvents].reverse();
 
-  let stageId: CaseStageStateId = 'assessment_notified';
+  const isDirectFinalSheet = taxCase.documentType === 'برگ قطعی';
+  const isDirectExecutiveOrder = taxCase.documentType === 'برگ اجرایی';
+  let stageId: CaseStageStateId = isDirectExecutiveOrder
+    ? 'executive_order_active'
+    : isDirectFinalSheet
+      ? 'final_sheet_issued'
+      : 'assessment_notified';
 
   let boardLevel: CaseBoardLevel | undefined;
   let isPostExpertHearingPending = false;
   let isCurrentBoardSessionHearing = false;
   let isPostAmendedAssessment = false;
+  let pendingPrimaryHearingAfterAmended = false;
   let lastRemandOrigin: 'supreme_council' | 'divan' | undefined;
   let canReappealToDivanAfterParallel = false;
   let hasOfficialExpertRecorded = false;
@@ -449,36 +477,97 @@ export function deriveTaxCaseState(
   let hasArt251Visited = false;
   let hasActiveDivan = false;
   let hasActiveArt251 = false;
+  let hasArt251AdjustedAwaitingFinalSheet = false;
+  let hasFinalSheetAfterArt251Adjust = false;
   let isArt251SuspendedForDivan = false;
   let hasDivanVisitedOnCurrentSheet = false;
-  let closedByManualAction = false;
+  let hasActiveExecutiveOrder = isDirectExecutiveOrder;
+  let hasActiveObjection216 = false;
+  let hasInstallmentAgreement = false;
+  let hasSeizureLifted = false;
+  let forgivenPenaltyTotalRials = 0;
+  let executiveOrderNumber: string | undefined = isDirectExecutiveOrder
+    ? taxCase.documentNumber || undefined
+    : undefined;
+  let executiveOrderDate: string | undefined = isDirectExecutiveOrder
+    ? taxCase.issueDate || undefined
+    : undefined;
+  let executiveAmountRials: number | undefined = isDirectExecutiveOrder
+    ? taxCase.taxDebtRials ?? taxCase.amountRials
+    : undefined;
   let closingReason: CaseClosingReason | undefined;
   let effectiveFigures = extractRootFigures(taxCase);
   let effectivePenaltyBreakdown = taxCase.penaltyBreakdown;
   const notes: string[] = [];
 
   const rootBaseDate = taxCase.notificationDate || taxCase.issueDate;
-  const computedInitialDueDate = rootBaseDate
-    ? addDaysFromJalaliStr(
-        rootBaseDate,
-        DEADLINE_CONFIG.assessmentObjectionDays,
-      )
-    : null;
+  const computedInitialDueResult =
+    !isDirectFinalSheet && !isDirectExecutiveOrder && rootBaseDate
+      ? computeDeadlineFromJalaliStr(
+          rootBaseDate,
+          DEADLINE_CONFIG.assessmentObjectionDays,
+        )
+      : null;
+  const computedInitialDueDate = computedInitialDueResult?.date ?? null;
   const storedInitialDue = taxCase.dueDate || null;
   const hasCustomInitialDueDate = Boolean(
-    storedInitialDue &&
+    !isDirectFinalSheet &&
+      !isDirectExecutiveOrder &&
+      storedInitialDue &&
       computedInitialDueDate &&
       storedInitialDue !== computedInitialDueDate,
   );
   const initialDueDate = storedInitialDue ?? computedInitialDueDate ?? null;
 
-  let nextDeadline: DerivedDeadlineInfo = {
-    date: initialDueDate,
-    kind: initialDueDate ? 'user_action' : 'none',
-    label: `مهلت اعتراض به برگ (${toPersianDigits(DEADLINE_CONFIG.assessmentObjectionDays)} روز از ابلاغ)`,
-  };
-
+  let nextDeadline: DerivedDeadlineInfo;
   let informationalDeadline: DerivedDeadlineInfo | undefined;
+  if (isDirectExecutiveOrder) {
+    notes.push(STAGE_LEGAL_NOTES.executiveOrderActiveInfo);
+    nextDeadline = {
+      date: null,
+      kind: 'none',
+      label: 'عملیات اجرایی فعال (امکان اعتراض ماده ۲۱۶، تقسیط یا رفع توقیف)',
+      note: STAGE_LEGAL_NOTES.executiveOrderActiveInfo,
+    };
+  } else if (isDirectFinalSheet) {
+    const displayDeadlineDate = rootBaseDate
+      ? addMonthsToJalaliString(
+          rootBaseDate,
+          DEADLINE_CONFIG.supremeCouncil.deadlineMonths,
+        )
+      : null;
+    const reminderDeadlineDate = rootBaseDate
+      ? addMonthsToJalaliString(
+          rootBaseDate,
+          DEADLINE_CONFIG.supremeCouncil.reminderMonths,
+        )
+      : null;
+    const divanDeadlineDate = rootBaseDate
+      ? addMonthsToJalaliString(rootBaseDate, DEADLINE_CONFIG.divanInsideMonths)
+      : null;
+    notes.push(STAGE_LEGAL_NOTES.supremeDeadlineAccountantCheck);
+    nextDeadline = {
+      date: displayDeadlineDate,
+      reminderDate: reminderDeadlineDate,
+      kind: displayDeadlineDate ? 'user_action' : 'none',
+      label: `مهلت شکایت به شورای عالی (${toPersianDigits(DEADLINE_CONFIG.supremeCouncil.deadlineMonths)} ماه از ابلاغ)`,
+      note: STAGE_LEGAL_NOTES.supremeDeadlineAccountantCheck,
+    };
+    informationalDeadline = divanDeadlineDate
+      ? {
+          date: divanDeadlineDate,
+          kind: 'informational',
+          label: `مهلت شکایت به دیوان عدالت (${toPersianDigits(DEADLINE_CONFIG.divanInsideMonths)} ماه از ابلاغ)`,
+        }
+      : undefined;
+  } else {
+    nextDeadline = {
+      date: initialDueDate,
+      kind: initialDueDate ? 'user_action' : 'none',
+      label: `مهلت اعتراض به برگ (${toPersianDigits(DEADLINE_CONFIG.assessmentObjectionDays)} روز از ابلاغ)`,
+      holidayWarning: computedInitialDueResult?.holidayWarning,
+    };
+  }
   let minActionDate = '';
 
   for (const evt of activeEvents) {
@@ -524,16 +613,17 @@ export function deriveTaxCaseState(
       case 'objection_238': {
         stageId = 'art238_pending';
         boardLevel = undefined;
-        const infoDate = addDaysFromJalaliStr(
+        const infoResult = computeDeadlineFromJalaliStr(
           evt.eventDate,
           DEADLINE_CONFIG.art238ReviewInfoDays,
         );
-        informationalDeadline = infoDate
+        informationalDeadline = infoResult
           ? {
-              date: infoDate,
+              date: infoResult.date,
               kind: 'informational',
               label: `حداکثر مهلت رسیدگی اداره در ماده ۲۳۸ (${toPersianDigits(DEADLINE_CONFIG.art238ReviewInfoDays)} روز — اطلاع‌رسانی)`,
               note: STAGE_LEGAL_NOTES.art238ReviewInfo,
+              holidayWarning: infoResult.holidayWarning,
             }
           : undefined;
         nextDeadline = {
@@ -589,6 +679,7 @@ export function deriveTaxCaseState(
 
       case 'art238_result': {
         informationalDeadline = undefined;
+        pendingPrimaryHearingAfterAmended = false;
         if (evt.art238Outcome === 'agreement') {
           stageId = 'awaiting_amended_assessment';
           boardLevel = undefined;
@@ -600,12 +691,13 @@ export function deriveTaxCaseState(
         } else if (evt.art238Outcome === 'agreement_referral') {
           stageId = 'awaiting_amended_assessment';
           boardLevel = 'primary';
+          pendingPrimaryHearingAfterAmended = true;
           isPostExpertHearingPending = false;
           isCurrentBoardSessionHearing = false;
           nextDeadline = {
             date: null,
             kind: 'none',
-            label: 'در انتظار صدور برگ تشخیص یا مطالبه اصلاحی',
+            label: 'در انتظار صدور برگ تشخیص یا مطالبه اصلاحی (و سپس ارجاع به هیأت بدوی)',
           };
         } else if (evt.art238Outcome === 'compliance') {
           stageId = 'awaiting_final_sheet';
@@ -687,38 +779,33 @@ export function deriveTaxCaseState(
         boardLevel = lvl;
         isPostExpertHearingPending = false;
         isCurrentBoardSessionHearing = false;
+        pendingPrimaryHearingAfterAmended = false;
         informationalDeadline = undefined;
-        if (evt.verdictOutcome === 'adjust') {
-          if (lvl === 'parallel') {
-            // هیئت همعرض: تعدیل → برگ قطعی اصلاحی
-            stageId = 'awaiting_final_sheet';
-            nextDeadline = {
-              date: null,
-              kind: 'none',
-              label: 'منتظر صدور برگ قطعی اصلاحی',
-            };
-          } else {
-            // هیئت بدوی/تجدیدنظر: تعدیل → برگ تشخیص اصلاحی
+        if (lvl === 'primary') {
+          if (evt.verdictOutcome === 'adjust') {
+            // هیئت بدوی: تعدیل → برگ تشخیص اصلاحی (و سپس بررسی پذیرش/اعتراض رأی بدوی)
             stageId = 'awaiting_amended_assessment';
             nextDeadline = {
               date: null,
               kind: 'none',
               label: 'در انتظار صدور برگ تشخیص یا مطالبه اصلاحی',
             };
-          }
-        } else if (lvl === 'primary') {
-          stageId = 'board_primary_verdict_issued';
-          const verdictNotif = evt.notificationDate || evt.eventDate;
-          nextDeadline = {
-            date: addDaysFromJalaliStr(
+          } else {
+            stageId = 'board_primary_verdict_issued';
+            const verdictNotif = evt.notificationDate || evt.eventDate;
+            const verdictDeadlineResult = computeDeadlineFromJalaliStr(
               verdictNotif,
               DEADLINE_CONFIG.boardPrimaryVerdictObjectionDays,
-            ),
-            kind: 'user_action',
-            label: `مهلت اعتراض به رأی بدوی (${toPersianDigits(DEADLINE_CONFIG.boardPrimaryVerdictObjectionDays)} روز از ابلاغ رأی)`,
-          };
+            );
+            nextDeadline = {
+              date: verdictDeadlineResult?.date ?? null,
+              kind: 'user_action',
+              label: `مهلت اعتراض به رأی بدوی (${toPersianDigits(DEADLINE_CONFIG.boardPrimaryVerdictObjectionDays)} روز از ابلاغ رأی)`,
+              holidayWarning: verdictDeadlineResult?.holidayWarning,
+            };
+          }
         } else {
-          // پس از رأی تجدیدنظر یا همعرض: همیشه منتظر برگ قطعی
+          // پس از رأی تجدیدنظر یا همعرض (چه تأیید و چه تعدیل): برگ تشخیص جدید صادر نمی‌شود، همیشه منتظر برگ قطعی
           stageId = 'awaiting_final_sheet';
           if (lvl === 'parallel' && lastRemandOrigin === 'divan') {
             canReappealToDivanAfterParallel = true;
@@ -732,7 +819,10 @@ export function deriveTaxCaseState(
           nextDeadline = {
             date: null,
             kind: 'none',
-            label: 'منتظر صدور برگ قطعی',
+            label:
+              evt.verdictOutcome === 'adjust'
+                ? 'منتظر صدور برگ قطعی اصلاحی'
+                : 'منتظر صدور برگ قطعی',
           };
         }
         break;
@@ -741,6 +831,7 @@ export function deriveTaxCaseState(
       case 'board_primary_post_verdict': {
         isPostExpertHearingPending = false;
         isCurrentBoardSessionHearing = false;
+        pendingPrimaryHearingAfterAmended = false;
         if (evt.primaryPostVerdictChoice === 'objection') {
           stageId = 'board_appeal_waiting_invite';
           boardLevel = 'appeal';
@@ -763,20 +854,34 @@ export function deriveTaxCaseState(
 
       case 'amended_assessment_issued': {
         // ثبت برگ تشخیص جدید (اصلاحی)
-        if (boardLevel === 'primary') {
-          // در صورت ارجاع به هیأت (توافق نهایی نشد): پس از صدور برگ تشخیص اصلاحی → تعیین تکلیف هیأت بدوی
+        if (boardLevel === 'primary' && pendingPrimaryHearingAfterAmended) {
+          // تعدیل بدون توافق در ماده ۲۳۸: پس از برگ تشخیص اصلاحی → ارجاع به هیأت بدوی (انتظار دعوت‌نامه)
+          stageId = 'board_primary_waiting_invite';
+          isPostExpertHearingPending = false;
+          isCurrentBoardSessionHearing = false;
+          isPostAmendedAssessment = false;
+          pendingPrimaryHearingAfterAmended = false;
+          nextDeadline = {
+            date: null,
+            kind: 'none',
+            label: `در انتظار ابلاغ دعوت ${BOARD_LEVEL_LABELS.primary}`,
+          };
+        } else if (boardLevel === 'primary') {
+          // پس از رأی تعدیل هیأت بدوی: برگ تشخیص اصلاحی → پذیرش/اعتراض به رأی بدوی (مهلت ۲۰ روز)
           stageId = 'board_primary_verdict_issued';
           isPostExpertHearingPending = false;
           isCurrentBoardSessionHearing = false;
           isPostAmendedAssessment = true;
           const amendedNotif = evt.notificationDate || evt.issueDate || evt.eventDate;
+          const amendedDeadlineResult = computeDeadlineFromJalaliStr(
+            amendedNotif,
+            DEADLINE_CONFIG.boardPrimaryVerdictObjectionDays,
+          );
           nextDeadline = {
-            date: addDaysFromJalaliStr(
-              amendedNotif,
-              DEADLINE_CONFIG.boardPrimaryVerdictObjectionDays,
-            ),
+            date: amendedDeadlineResult?.date ?? null,
             kind: 'user_action',
             label: `مهلت اعتراض به رأی بدوی (${toPersianDigits(DEADLINE_CONFIG.boardPrimaryVerdictObjectionDays)} روز از ابلاغ رأی)`,
+            holidayWarning: amendedDeadlineResult?.holidayWarning,
           };
         } else {
           stageId = 'awaiting_final_sheet';
@@ -802,7 +907,20 @@ export function deriveTaxCaseState(
             'اعتراض ماده ۲۵۱ مکرر قبلاً ثبت شده و فعال است؛ در صورت عدم شکایت مجدد به دیوان عدالت اداری می‌توانید رأی نهایی هیأت ۲۵۱ مکرر را ثبت کنید.',
           );
         }
-        if (hasSupremeCouncilVisited || hasParallelBoardAfterSupreme) {
+        if (hasArt251AdjustedAwaitingFinalSheet) {
+          hasArt251AdjustedAwaitingFinalSheet = false;
+          hasFinalSheetAfterArt251Adjust = true;
+          const notifDate = evt.notificationDate || evt.eventDate;
+          const divanDeadlineDate = addMonthsToJalaliString(
+            notifDate,
+            DEADLINE_CONFIG.divanInsideMonths,
+          );
+          nextDeadline = {
+            date: divanDeadlineDate,
+            kind: divanDeadlineDate ? 'user_action' : 'none',
+            label: `مهلت شکایت به دیوان عدالت (${toPersianDigits(DEADLINE_CONFIG.divanInsideMonths)} ماه از ابلاغ برگ قطعی اصلاحی)`,
+          };
+        } else if (hasSupremeCouncilVisited || hasParallelBoardAfterSupreme) {
           // مهلت شکایت مجدد به دیوان پس از رأی هم‌عرض: ۳ ماه (مقیم داخل) / ۶ ماه (مقیم خارج)
           if (canReappealToDivanAfterParallel) {
             const parallelNotifDate =
@@ -1047,14 +1165,7 @@ export function deriveTaxCaseState(
 
       case 'divan_final_verdict': {
         hasActiveDivan = false;
-        if (evt.verdictOutcome === 'adjust') {
-          // verdict تعدیل: برگ قطعی اصلاحی
-          stageId = 'awaiting_final_sheet';
-        } else if (evt.verdictOutcome === 'confirm_as_is') {
-          // verdict تأیید عین: بسته شود
-          stageId = 'closed';
-          closingReason = 'رأی نهایی صادر شد';
-        } else if (hasActiveArt251) {
+        if (hasActiveArt251 && evt.verdictOutcome !== 'adjust') {
           stageId = 'art251_pending';
           isArt251SuspendedForDivan = false;
           closingReason = undefined;
@@ -1067,6 +1178,11 @@ export function deriveTaxCaseState(
         } else {
           stageId = 'closed';
           closingReason = 'رأی نهایی صادر شد';
+          nextDeadline = {
+            date: null,
+            kind: 'none',
+            label: 'پرونده مختومه شده است',
+          };
         }
         break;
       }
@@ -1074,7 +1190,6 @@ export function deriveTaxCaseState(
       case 'art251_objection': {
         hasArt251Visited = true;
         hasActiveArt251 = true;
-        closedByManualAction = false;
         if (hasActiveDivan) {
           // طبق رویه اجرایی ماده ۲۵۱ مکرر، رسیدگی تا تعیین تکلیف دیوان متوقف می‌ماند
           isArt251SuspendedForDivan = true;
@@ -1092,30 +1207,25 @@ export function deriveTaxCaseState(
       }
 
       case 'art251_verdict': {
+        hasArt251Visited = true;
+        hasActiveArt251 = false;
+        isArt251SuspendedForDivan = false;
+        informationalDeadline = undefined;
         if (evt.verdictOutcome === 'adjust') {
-          if (evt.boardLevel === 'parallel') {
-            // هیئت همعرض: تعدیل → برگ قطعی اصلاحی
-            stageId = 'awaiting_final_sheet';
-          } else {
-            // هیئت بدوی/تجدیدنظر: تعدیل → برگ تشخیص اصلاحی
-            stageId = 'awaiting_amended_assessment';
-          }
-          hasArt251Visited = true;
-          hasActiveArt251 = false;
-          isArt251SuspendedForDivan = false;
+          // رأی تعدیل ماده ۲۵۱ مکرر: انتظار صدور برگ قطعی اصلاحی (بدون مهلت یا یادآور)
+          stageId = 'awaiting_final_sheet';
+          boardLevel = undefined;
+          hasArt251AdjustedAwaitingFinalSheet = true;
+          closingReason = undefined;
           nextDeadline = {
             date: null,
             kind: 'none',
-            label: evt.boardLevel === 'parallel'
-              ? 'منتظر صدور برگ قطعی اصلاحی'
-              : 'در انتظار صدور برگ تشخیص یا مطالبه اصلاحی',
+            label: 'منتظر صدور برگ قطعی اصلاحی',
           };
         } else {
-          // تأیید عین: پرونده مختومه می‌شود
+          // رأی تأیید عین ماده ۲۵۱ مکرر: پرونده مستقیم مختومه می‌شود
           stageId = 'closed';
-          hasArt251Visited = true;
-          hasActiveArt251 = false;
-          isArt251SuspendedForDivan = false;
+          hasArt251AdjustedAwaitingFinalSheet = false;
           closingReason = 'رأی نهایی صادر شد';
           nextDeadline = {
             date: null,
@@ -1126,9 +1236,115 @@ export function deriveTaxCaseState(
         break;
       }
 
+      case 'executive_order_issued': {
+        stageId = 'executive_order_active';
+        hasActiveExecutiveOrder = true;
+        hasActiveObjection216 = false;
+        executiveOrderNumber =
+          evt.executionOrderNumber || evt.documentNumber || executiveOrderNumber;
+        executiveOrderDate =
+          evt.executionOrderDate || evt.issueDate || evt.eventDate;
+        if (evt.executionAmountRials !== undefined) {
+          executiveAmountRials = evt.executionAmountRials;
+        }
+        informationalDeadline = undefined;
+        notes.push(STAGE_LEGAL_NOTES.executiveOrderActiveInfo);
+        nextDeadline = {
+          date: null,
+          kind: 'none',
+          label: 'عملیات اجرایی فعال (امکان اعتراض ماده ۲۱۶، تقسیط یا رفع توقیف)',
+          note: STAGE_LEGAL_NOTES.executiveOrderActiveInfo,
+        };
+        break;
+      }
+
+      case 'installment_agreement': {
+        hasInstallmentAgreement = true;
+        notes.push(
+          `قرارداد تقسیط رسمی (ماده ۱۶۷) ثبت شد${evt.installmentCount ? ` (${toPersianDigits(evt.installmentCount)} قسط)` : ''}.`,
+        );
+        break;
+      }
+
+      case 'lift_seizure': {
+        hasSeizureLifted = true;
+        notes.push('رفع اثر / رفع توقیف اجرایی در سوابق ثبت شد.');
+        break;
+      }
+
+      case 'penalty_forgiveness_191': {
+        const forgiven = Math.max(0, evt.forgivenPenaltyRials ?? 0);
+        if (forgiven > 0) {
+          forgivenPenaltyTotalRials += forgiven;
+          const prevPenalty = effectiveFigures.taxPenaltiesRials;
+          effectiveFigures = {
+            ...effectiveFigures,
+            taxPenaltiesRials:
+              prevPenalty !== undefined
+                ? Math.max(0, prevPenalty - forgiven)
+                : undefined,
+            taxDebtRials: Math.max(0, effectiveFigures.taxDebtRials - forgiven),
+          };
+          notes.push(
+            `بخشودگی جرائم (ماده ۱۹۱) به مبلغ ${toPersianDigits(forgiven.toLocaleString('en-US'))} ریال از بدهی کسر شد.`,
+          );
+        }
+        break;
+      }
+
+      case 'objection_216_executive': {
+        stageId = 'executive_216_pending';
+        hasActiveObjection216 = true;
+        informationalDeadline = undefined;
+        notes.push(STAGE_LEGAL_NOTES.objection216PendingInfo);
+        nextDeadline = {
+          date: null,
+          kind: 'none',
+          label: 'در انتظار رأی هیأت حل اختلاف مالیاتی (ماده ۲۱۶)',
+          note: STAGE_LEGAL_NOTES.objection216PendingInfo,
+        };
+        break;
+      }
+
+      case 'executive_verdict_216': {
+        hasActiveObjection216 = false;
+        informationalDeadline = undefined;
+        if (evt.executiveObjectionOutcome === 'cancel_adjust') {
+          hasActiveExecutiveOrder = false;
+          stageId = 'final_sheet_issued';
+          if (evt.finalAmountRials !== undefined) {
+            effectiveFigures = {
+              ...effectiveFigures,
+              taxDebtRials: evt.finalAmountRials,
+            };
+          }
+          notes.push(
+            'رأی هیأت ماده ۲۱۶ بر ابطال یا تعدیل عملیات اجرایی صادر شد.',
+          );
+          nextDeadline = {
+            date: null,
+            kind: 'none',
+            label: 'ابطال/تعدیل عملیات اجرایی (امکان رفع توقیف، صدور مجدد یا مختومه‌سازی)',
+          };
+        } else {
+          stageId = 'executive_order_active';
+          hasActiveExecutiveOrder = true;
+          notes.push(
+            'رأی هیأت ماده ۲۱۶ بر تأیید عملیات اجرایی صادر شد.',
+          );
+          nextDeadline = {
+            date: null,
+            kind: 'none',
+            label: 'عملیات اجرایی تأییدشده (ادامه اجرا، تقسیط یا رفع توقیف)',
+          };
+        }
+        break;
+      }
+
       case 'case_closed': {
         stageId = 'closed';
-        closedByManualAction = true;
+        hasActiveExecutiveOrder = false;
+        hasActiveObjection216 = false;
         closingReason = evt.closingReason ?? 'سایر';
         nextDeadline = {
           date: null,
@@ -1148,20 +1364,25 @@ export function deriveTaxCaseState(
   const isWaitingStage =
     stageId === 'awaiting_final_sheet' ||
     stageId.endsWith('_waiting_invite');
-  if (isWaitingStage && (nextDeadline.kind === 'none' || !nextDeadline.date)) {
+  if (
+    isWaitingStage &&
+    !(stageId === 'awaiting_final_sheet' && hasArt251AdjustedAwaitingFinalSheet) &&
+    (nextDeadline.kind === 'none' || !nextDeadline.date)
+  ) {
     const baseDate = minActionDate || rootBaseDate;
-    const reminderDate = baseDate
-      ? addDaysFromJalaliStr(baseDate, DEADLINE_CONFIG.periodicReminderDays)
+    const reminderResult = baseDate
+      ? computeDeadlineFromJalaliStr(baseDate, DEADLINE_CONFIG.periodicReminderDays)
       : null;
     nextDeadline = {
-      date: reminderDate,
+      date: reminderResult?.date ?? null,
       kind: 'informational',
       label: `یادآر پیگیری دوره‌ای (${toPersianDigits(DEADLINE_CONFIG.periodicReminderDays)} روز از ${toPersianDigits(baseDate)})`,
       note: 'یادآر پیگیری دوره‌ای برای مراحل انتظار',
+      holidayWarning: reminderResult?.holidayWarning,
     };
   }
 
-  const canFileArt251AfterClosed = !hasArt251Visited && !closedByManualAction;
+  const canFileArt251AfterClosed = !hasArt251Visited;
   const stageDef = STAGE_DEFINITIONS[stageId];
   const allowedActions = getAllowedActionsForStage(
     stageId,
@@ -1173,6 +1394,7 @@ export function deriveTaxCaseState(
       hasDivanVisitedOnCurrentSheet,
       hasActiveDivan,
       hasActiveArt251,
+      hasFinalSheetAfterArt251Adjust,
       canFileArt251AfterClosed,
     },
     POST_FINAL_SHEET_CONFIG,
@@ -1221,6 +1443,7 @@ export function deriveTaxCaseState(
     isPostExpertHearingPending,
     isCurrentBoardSessionHearing,
     isPostAmendedAssessment,
+    pendingPrimaryHearingAfterAmended,
     canReappealToDivanAfterParallel,
     hasOfficialExpertRecorded,
     hasSupremeCouncilVisited,
@@ -1228,8 +1451,18 @@ export function deriveTaxCaseState(
     hasArt251Visited,
     hasActiveDivan,
     hasActiveArt251,
+    hasArt251AdjustedAwaitingFinalSheet,
+    hasFinalSheetAfterArt251Adjust,
     isArt251SuspendedForDivan,
     hasDivanVisitedOnCurrentSheet,
+    hasActiveExecutiveOrder,
+    hasActiveObjection216,
+    hasInstallmentAgreement,
+    hasSeizureLifted,
+    forgivenPenaltyTotalRials,
+    executiveOrderNumber,
+    executiveOrderDate,
+    executiveAmountRials,
     canFileArt251AfterClosed,
     lastRemandOrigin,
     closingReason,
@@ -1327,6 +1560,15 @@ export interface CaseEventValidationInput {
   directVerdictAccepted?: boolean;
   closingReason?: CaseClosingReason;
   closingReasonNote?: string;
+  // اجراییات و اعتراض ماده ۲۱۶
+  executionOrderNumber?: string;
+  executionOrderDate?: string;
+  executionAmountRials?: number;
+  installmentAmountRials?: number;
+  installmentCount?: number;
+  installmentStartDate?: string;
+  forgivenPenaltyRials?: number;
+  executiveObjectionOutcome?: 'confirm' | 'cancel_adjust';
   outOfDeadlineNote?: string;
   description?: string;
 }
@@ -1602,6 +1844,69 @@ export function validateCaseEventInput(
     fieldErrors.closingReason = 'دلیل مختومه شدن پرونده را انتخاب کنید.';
   }
 
+  if (input.type === 'executive_order_issued') {
+    const orderNum = (input.executionOrderNumber || input.documentNumber || '').trim();
+    if (!orderNum) {
+      fieldErrors.documentNumber = 'شمارهٔ برگ اجرایی الزامی است.';
+    }
+    const orderDate = input.executionOrderDate || input.issueDate || input.eventDate;
+    if (!orderDate || !parseJalaliString(orderDate)) {
+      fieldErrors.issueDate = 'تاریخ صدور برگ اجرایی معتبر نیست.';
+    }
+    if (
+      input.executionAmountRials !== undefined &&
+      (!Number.isFinite(input.executionAmountRials) || input.executionAmountRials < 0)
+    ) {
+      fieldErrors.executionAmountRials = 'مبلغ برگ اجرایی نمی‌تواند منفی باشد.';
+    }
+  }
+
+  if (input.type === 'installment_agreement') {
+    if (
+      input.installmentAmountRials === undefined ||
+      !Number.isFinite(input.installmentAmountRials) ||
+      input.installmentAmountRials <= 0
+    ) {
+      fieldErrors.installmentAmountRials = 'مبلغ قسط / تقسیط باید بیشتر از صفر باشد.';
+    }
+    if (
+      input.installmentCount === undefined ||
+      !Number.isInteger(input.installmentCount) ||
+      input.installmentCount <= 0
+    ) {
+      fieldErrors.installmentCount = 'تعداد اقساط باید عدد صحیح بزرگ‌تر از صفر باشد.';
+    }
+    const startDate = input.installmentStartDate || input.eventDate;
+    if (!startDate || !parseJalaliString(startDate)) {
+      fieldErrors.installmentStartDate = 'تاریخ شروع تقسیط معتبر نیست.';
+    }
+  }
+
+  if (input.type === 'penalty_forgiveness_191') {
+    if (
+      input.forgivenPenaltyRials === undefined ||
+      !Number.isFinite(input.forgivenPenaltyRials) ||
+      input.forgivenPenaltyRials <= 0
+    ) {
+      fieldErrors.forgivenPenaltyRials = 'مبلغ جریمه بخشوده‌شده باید بیشتر از صفر باشد.';
+    }
+  }
+
+  if (input.type === 'objection_216_executive') {
+    if (!input.documentNumber?.trim()) {
+      fieldErrors.documentNumber = 'شمارهٔ ثبت اعتراض ماده ۲۱۶ الزامی است.';
+    }
+  }
+
+  if (input.type === 'executive_verdict_216') {
+    if (!input.executiveObjectionOutcome) {
+      fieldErrors.executiveObjectionOutcome = 'نتیجهٔ رأی هیأت ماده ۲۱۶ را انتخاب کنید.';
+    }
+    if (!input.documentNumber?.trim()) {
+      fieldErrors.documentNumber = 'شمارهٔ رأی هیأت ماده ۲۱۶ الزامی است.';
+    }
+  }
+
   // 4. Out-of-deadline detection (never blocks submission!)
   let outOfDeadline = false;
   let outOfDeadlineBasisLabel: string | undefined;
@@ -1780,6 +2085,14 @@ function eventToValidationInput(evt: TaxCaseEvent): CaseEventValidationInput {
     directVerdictAccepted: evt.directVerdictAccepted,
     closingReason: evt.closingReason,
     closingReasonNote: evt.closingReasonNote,
+    executionOrderNumber: evt.executionOrderNumber,
+    executionOrderDate: evt.executionOrderDate,
+    executionAmountRials: evt.executionAmountRials,
+    installmentAmountRials: evt.installmentAmountRials,
+    installmentCount: evt.installmentCount,
+    installmentStartDate: evt.installmentStartDate,
+    forgivenPenaltyRials: evt.forgivenPenaltyRials,
+    executiveObjectionOutcome: evt.executiveObjectionOutcome,
     outOfDeadlineNote: evt.outOfDeadlineNote,
   };
 }

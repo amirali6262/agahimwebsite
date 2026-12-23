@@ -56,8 +56,9 @@ import {
   formatTaxTypeLabel,
 } from '../../utils/caseChains';
 import {
-  addDaysToJalali,
+  addDeadlineDays,
   compareJalaliDates,
+  getMissingHolidayWarning,
   formatRials,
   formatRialsInWords,
   getTodayJalaliString,
@@ -526,9 +527,7 @@ function computeDueDate(
   notificationStr: string,
   deadlineDays: number,
 ): string {
-  const parsed = parseJalaliString(notificationStr);
-  if (!parsed) return '';
-  return addDaysToJalali(parsed.jy, parsed.jm, parsed.jd, deadlineDays);
+  return addDeadlineDays(notificationStr, deadlineDays) ?? '';
 }
 
 function fileMimeFallback(file: File): string {
@@ -604,7 +603,7 @@ const PenaltyHintLabel: React.FC<{label: string; hint: string}> = ({
 export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   businessId,
   businessName,
-  businessEntityType,
+  businessEntityType: _businessEntityType,
   existingCases = [],
   initialCase,
   draftTemplate,
@@ -4874,6 +4873,11 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                                       aria-hidden="true"
                                     />
                                   </div>
+                                  {rowDue && getMissingHolidayWarning(rowDue) && (
+                                    <p className="text-[10px] text-[var(--p-warning-text)] mt-0.5 leading-snug">
+                                      {getMissingHolidayWarning(rowDue)}
+                                    </p>
+                                  )}
                                 </div>
                                 <div className="min-w-0 lg:col-span-1 flex items-end justify-center gap-1 pt-5">
                                   <button
@@ -5056,15 +5060,13 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                                   (o) => o.stage === nextStage,
                                 );
                                 if (meta && parseJalaliString(advancedActionDate)) {
-                                  const p = parseJalaliString(advancedActionDate)!;
-                                  setAdvancedDueDate(
-                                    addDaysToJalali(
-                                      p.jy,
-                                      p.jm,
-                                      p.jd,
-                                      meta.defaultDueDays,
-                                    ),
+                                  const nextDue = addDeadlineDays(
+                                    advancedActionDate,
+                                    meta.defaultDueDays,
                                   );
+                                  if (nextDue) {
+                                    setAdvancedDueDate(nextDue);
+                                  }
                                 }
                               }}
                               className="w-full h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40"
@@ -5089,17 +5091,15 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                               onChange={(nextDate) => {
                                 setAdvancedActionDate(nextDate);
                                 clearFieldError('advancedActionDate');
-                                const p = parseJalaliString(nextDate);
-                                if (p && !selectedAdvancedMeta.needsInviteFields) {
-                                  setAdvancedDueDate(
-                                    addDaysToJalali(
-                                      p.jy,
-                                      p.jm,
-                                      p.jd,
-                                      selectedAdvancedMeta.defaultDueDays,
-                                    ),
+                                if (parseJalaliString(nextDate) && !selectedAdvancedMeta.needsInviteFields) {
+                                  const nextDue = addDeadlineDays(
+                                    nextDate,
+                                    selectedAdvancedMeta.defaultDueDays,
                                   );
-                                  clearFieldError('advancedDueDate');
+                                  if (nextDue) {
+                                    setAdvancedDueDate(nextDue);
+                                    clearFieldError('advancedDueDate');
+                                  }
                                 }
                               }}
                               ariaLabel="تاریخ ثبت یا ابلاغ مرحله فعلی"

@@ -2970,6 +2970,11 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                                 {derived.nextDeadline.note}
                               </p>
                             )}
+                            {isEvents && derived?.nextDeadline.holidayWarning && (
+                              <p className="text-[10px] text-[var(--p-warning-text)] font-sans mt-0.5">
+                                {derived.nextDeadline.holidayWarning}
+                              </p>
+                            )}
                           </td>
                           <td className="py-3 px-4 font-bold tabular-nums">
                             {formatRials(primaryDebt)}
