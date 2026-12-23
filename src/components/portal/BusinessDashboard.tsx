@@ -124,6 +124,8 @@ interface BusinessDashboardProps {
   onSendDeadlineSms: (taxCase: TaxCase, daysRemaining: number) => void;
   activeTab: DashboardTab;
   onChangeTab: (tab: DashboardTab) => void;
+  sidebarCompact?: boolean;
+  onToggleSidebar?: () => void;
 }
 
 export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
@@ -141,6 +143,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   onSendDeadlineSms,
   activeTab,
   onChangeTab,
+  sidebarCompact: controlledSidebarCompact,
+  onToggleSidebar: controlledToggleSidebar,
 }) => {
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [editingCase, setEditingCase] = useState<TaxCase | null>(null);
@@ -163,19 +167,26 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   const [deleteConfirmChain, setDeleteConfirmChain] =
     useState<TaxCaseChain | null>(null);
   const [paymentsCaseId, setPaymentsCaseId] = useState<string | null>(null);
-  const [sidebarCompact, setSidebarCompact] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem('agahim_sidebar_compact') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [localSidebarCompact, setLocalSidebarCompact] = useState<boolean>(
+    () => {
+      try {
+        return window.localStorage.getItem('agahim_sidebar_compact') === 'true';
+      } catch {
+        return false;
+      }
+    },
+  );
+  const sidebarCompact = controlledSidebarCompact ?? localSidebarCompact;
   const [expandedBreakdowns, setExpandedBreakdowns] = useState<
     Record<string, boolean>
   >({});
 
   const toggleSidebarPinned = () => {
-    setSidebarCompact((prev) => {
+    if (controlledToggleSidebar) {
+      controlledToggleSidebar();
+      return;
+    }
+    setLocalSidebarCompact((prev) => {
       const next = !prev;
       try {
         window.localStorage.setItem('agahim_sidebar_compact', String(next));
@@ -1720,16 +1731,16 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         </p>
       </div>
 
-      {/* Main RTL Two-Column Workspace */}
+      {/* Main RTL Full-Width Workspace */}
       <div
         dir="rtl"
-        className="flex flex-col lg:flex-row gap-4 items-start"
+        className="flex flex-col lg:flex-row items-stretch min-h-[calc(100vh-3.5rem)] w-full"
       >
-        {/* Pinned Right-Aligned Sidebar (Manual toggle — NO auto-collapse on hover) */}
+        {/* Pinned Right-Aligned Full-Height Sidebar (seamlessly aligned with top brand header) */}
         <aside
           aria-label="منوی عمودی پرتال مشتریان"
-          className={`no-print w-full shrink-0 lg:sticky lg:top-[72px] rounded-2xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] flex flex-col gap-4 transition-[width] duration-150 ${
-            sidebarCompact ? 'p-4 lg:p-3 lg:w-fit' : 'p-4 lg:w-fit'
+          className={`no-print w-full shrink-0 lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:overflow-y-auto bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] border-l border-[var(--p-sidebar-border)] flex flex-col gap-4 transition-[width] duration-150 ${
+            sidebarCompact ? 'p-3 lg:w-[72px]' : 'p-4 lg:w-[248px]'
           }`}
         >
           {/* Business Identity & Manual Collapse Toggle */}
@@ -1885,7 +1896,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         </aside>
 
         {/* Main Content Viewport */}
-        <div className="flex-1 min-w-0 w-full flex flex-col gap-4">
+        <div className="flex-1 min-w-0 w-full flex flex-col gap-3 p-3 sm:p-4">
           {/* Active Section Header Strip */}
           <section className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0">

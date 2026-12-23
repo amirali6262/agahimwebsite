@@ -585,7 +585,7 @@ function buildStageSpec(
 
     case 'awaiting_final_sheet':
       return {
-        question: 'مشخصات برگ قطعی صادرشده را ثبت کنید',
+        question: '',
         options: [
           {
             id: 'final_sheet_issued',
@@ -3171,8 +3171,7 @@ export const EventsCaseWorkflowModal: React.FC<
             <>
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--p-warning-bg)] border border-[var(--p-warning)]/35 px-3 py-1 font-bold text-[var(--p-warning-text)]">
                 <span>
-                  ویرایش مرحلهٔ {toPersianDigits(clampedCursor + 1)} از{' '}
-                  {toPersianDigits(tipActiveEvents.length)}:{' '}
+                  ویرایش:{' '}
                   {getCaseEventDisplayTitle(
                     editingEvent,
                     tipActiveEvents.slice(0, clampedCursor),
@@ -3192,14 +3191,14 @@ export const EventsCaseWorkflowModal: React.FC<
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--p-surface-card)] border border-[var(--p-border)] px-3 py-1 font-bold text-[var(--p-text)]">
               {tipActiveEvents.length === 0
-                ? 'ثبت رویداد · مرحلهٔ ۱ (نخستین اقدام روی برگ)'
+                ? `ثبت رویداد · ${derived.statusLabel}`
                 : (derived.stageId === 'closed' ||
                       derived.stageId === 'awaiting_amended_assessment') &&
                     derived.allowedActions.length === 0
                   ? derived.stageId === 'awaiting_amended_assessment'
-                    ? `در انتظار صدور برگ تشخیص یا مطالبه اصلاحی · ${toPersianDigits(tipActiveEvents.length)} مرحله ثبت‌شده`
-                    : `وضعیت نهایی پرونده (مختومه) · ${toPersianDigits(tipActiveEvents.length)} مرحله ثبت‌شده`
-                  : `ثبت رویداد جدید (مرحلهٔ ${toPersianDigits(tipActiveEvents.length + 1)})`}
+                    ? 'در انتظار صدور برگ تشخیص یا مطالبه اصلاحی'
+                    : 'وضعیت نهایی پرونده (مختومه)'
+                  : `ثبت رویداد جدید · ${derived.statusLabel}`}
             </span>
           )}
         </div>
@@ -3384,38 +3383,63 @@ export const EventsCaseWorkflowModal: React.FC<
               }`}
             >
               {/* RIGHT COLUMN (or Top Heading when single option): Question + Radio Options */}
-              <div
-                className={
-                  showMultipleChoiceCards
-                    ? 'lg:col-span-5 space-y-2'
-                    : 'w-full space-y-1.5'
+              {(() => {
+                const visibleNotes =
+                  selectedType === 'final_sheet_issued' ||
+                  derived.stageId === 'awaiting_final_sheet'
+                    ? derived.notes.filter(
+                        (n) =>
+                          n !== STAGE_LEGAL_NOTES.boardInviteMinGapWarning,
+                      )
+                    : derived.notes;
+                const hasNotes =
+                  Boolean(derived.pendingNoActionProposal) ||
+                  visibleNotes.length > 0;
+                if (
+                  !showMultipleChoiceCards &&
+                  !displayQuestion &&
+                  !hasNotes
+                ) {
+                  return null;
                 }
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm sm:text-base font-extrabold text-[var(--p-text)]">
-                    {displayQuestion}
-                  </h3>
-                </div>
-
-                {(derived.pendingNoActionProposal || derived.notes.length > 0) && (
-                  <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-2.5 py-1.5 space-y-0.5 text-[10px] text-[var(--p-text)]">
-                    {derived.pendingNoActionProposal && (
-                      <p className="flex items-center gap-1.5 font-bold text-[var(--p-warning-text)]">
-                        <BellRing className="w-3.5 h-3.5 shrink-0" />
-                        <span>
-                          مهلت اعتراض سپری شده است؛ در صورت عدم اعتراض، گزینهٔ
-                          «مهلت گذشت و اقدامی نشد» را انتخاب کنید.
-                        </span>
-                      </p>
+                return (
+                  <div
+                    className={
+                      showMultipleChoiceCards
+                        ? 'lg:col-span-5 space-y-2'
+                        : 'w-full space-y-1.5'
+                    }
+                  >
+                    {displayQuestion && (
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm sm:text-base font-extrabold text-[var(--p-text)]">
+                          {displayQuestion}
+                        </h3>
+                      </div>
                     )}
-                    {derived.notes.map((n) => (
-                      <p key={n} className="flex items-start gap-1.5 text-[var(--p-text-muted)]">
-                        <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--p-primary-text)]" />
-                        <span>{n}</span>
-                      </p>
-                    ))}
-                  </div>
-                )}
+
+                    {hasNotes && (
+                      <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-2.5 py-1.5 space-y-0.5 text-[10px] text-[var(--p-text)]">
+                        {derived.pendingNoActionProposal && (
+                          <p className="flex items-center gap-1.5 font-bold text-[var(--p-warning-text)]">
+                            <BellRing className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              مهلت اعتراض سپری شده است؛ در صورت عدم اعتراض،
+                              گزینهٔ «مهلت گذشت و اقدامی نشد» را انتخاب کنید.
+                            </span>
+                          </p>
+                        )}
+                        {visibleNotes.map((n) => (
+                          <p
+                            key={n}
+                            className="flex items-start gap-1.5 text-[var(--p-text-muted)]"
+                          >
+                            <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--p-primary-text)]" />
+                            <span>{n}</span>
+                          </p>
+                        ))}
+                      </div>
+                    )}
 
                 {showMultipleChoiceCards && (
                   <div
@@ -3471,7 +3495,9 @@ export const EventsCaseWorkflowModal: React.FC<
                     })}
                   </div>
                 )}
-              </div>
+                    </div>
+                  );
+                })()}
 
               {/* LEFT COLUMN (or Full-Width Form Grid): Progressive Fields + Preview Banner */}
               {selectedType && (
