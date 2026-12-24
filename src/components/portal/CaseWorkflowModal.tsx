@@ -1038,9 +1038,7 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
     selectedAction === 'art238_disagree_final' ||
     selectedAction === 'primary_verdict_final';
   const mustIssueFinalOnBoardAppeal =
-    boardAuthority === 'appeal' &&
-    (selectedAction === 'board_verdict_confirm' ||
-      selectedAction === 'board_verdict_adjust');
+    boardAuthority === 'appeal' && selectedAction === 'board_verdict_adjust';
 
   const currentOption =
     availableActions.find((a) => a.id === selectedAction) ??

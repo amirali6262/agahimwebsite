@@ -73,6 +73,7 @@ export interface DerivedTaxCaseState {
   hasActiveArt251?: boolean;
   hasArt251AdjustedAwaitingFinalSheet?: boolean;
   hasFinalSheetAfterArt251Adjust?: boolean;
+  isAwaitingAmendedFinalSheet?: boolean;
   isArt251SuspendedForDivan?: boolean;
   hasDivanVisitedOnCurrentSheet?: boolean;
   hasActiveExecutiveOrder?: boolean;
@@ -479,6 +480,8 @@ export function deriveTaxCaseState(
   let hasActiveArt251 = false;
   let hasArt251AdjustedAwaitingFinalSheet = false;
   let hasFinalSheetAfterArt251Adjust = false;
+  let hasDivanAdjustedAwaitingFinalSheet = false;
+  let isAwaitingAmendedFinalSheet = false;
   let isArt251SuspendedForDivan = false;
   let hasDivanVisitedOnCurrentSheet = false;
   let hasActiveExecutiveOrder = isDirectExecutiveOrder;
@@ -637,6 +640,7 @@ export function deriveTaxCaseState(
       case 'accept_assessment': {
         stageId = 'awaiting_final_sheet';
         boardLevel = undefined;
+        isAwaitingAmendedFinalSheet = false;
         informationalDeadline = undefined;
         nextDeadline = {
           date: null,
@@ -662,6 +666,7 @@ export function deriveTaxCaseState(
         } else {
           stageId = 'awaiting_final_sheet';
           boardLevel = undefined;
+          isAwaitingAmendedFinalSheet = false;
           nextDeadline = {
             date: null,
             kind: 'none',
@@ -702,6 +707,7 @@ export function deriveTaxCaseState(
         } else if (evt.art238Outcome === 'compliance') {
           stageId = 'awaiting_final_sheet';
           boardLevel = undefined;
+          isAwaitingAmendedFinalSheet = false;
           nextDeadline = {
             date: null,
             kind: 'none',
@@ -805,8 +811,6 @@ export function deriveTaxCaseState(
             };
           }
         } else {
-          // پس از رأی تجدیدنظر یا همعرض (چه تأیید و چه تعدیل): برگ تشخیص جدید صادر نمی‌شود، همیشه منتظر برگ قطعی
-          stageId = 'awaiting_final_sheet';
           if (lvl === 'parallel' && lastRemandOrigin === 'divan') {
             canReappealToDivanAfterParallel = true;
           }
@@ -816,14 +820,75 @@ export function deriveTaxCaseState(
           ) {
             hasParallelBoardAfterSupreme = true;
           }
-          nextDeadline = {
-            date: null,
-            kind: 'none',
-            label:
-              evt.verdictOutcome === 'adjust'
-                ? 'منتظر صدور برگ قطعی اصلاحی'
-                : 'منتظر صدور برگ قطعی',
-          };
+
+          if (evt.verdictOutcome === 'adjust') {
+            // رأی تعدیل تجدیدنظر یا همعرض → منتظر صدور برگ قطعی اصلاحی
+            stageId = 'awaiting_final_sheet';
+            isAwaitingAmendedFinalSheet = true;
+            nextDeadline = {
+              date: null,
+              kind: 'none',
+              label: 'منتظر صدور برگ قطعی اصلاحی',
+            };
+          } else {
+            // رأی تأیید عین برگ در تجدیدنظر یا همعرض → بدون نیاز به صدور برگ قطعی مجدد/اصلاحی
+            stageId = 'final_sheet_issued';
+            boardLevel = undefined;
+            isAwaitingAmendedFinalSheet = false;
+            hasActiveDivan = false;
+            hasDivanVisitedOnCurrentSheet = false;
+            informationalDeadline = undefined;
+            const verdictNotif = evt.notificationDate || evt.eventDate;
+            if (lvl === 'parallel') {
+              if (canReappealToDivanAfterParallel) {
+                const divanDeadlineDate = addMonthsToJalaliString(
+                  verdictNotif,
+                  DEADLINE_CONFIG.divanInsideMonths,
+                );
+                nextDeadline = {
+                  date: divanDeadlineDate,
+                  kind: divanDeadlineDate ? 'user_action' : 'none',
+                  label: `مهلت شکایت مجدد به دیوان عدالت (${toPersianDigits(DEADLINE_CONFIG.divanInsideMonths)} ماه از ابلاغ رأی هم‌عرض)`,
+                };
+              } else {
+                nextDeadline = {
+                  date: null,
+                  kind: 'none',
+                  label: hasActiveArt251
+                    ? 'تأیید عین برگ در هیأت هم‌عرض (امکان شکایت دیوان یا ثبت رأی ۲۵۱ مکرر)'
+                    : 'تأیید عین برگ در هیأت هم‌عرض (قابل شکایت به دیوان عدالت یا ماده ۲۵۱ مکرر)',
+                };
+              }
+            } else {
+              const supremeDeadlineDate = addMonthsToJalaliString(
+                verdictNotif,
+                DEADLINE_CONFIG.supremeCouncil.deadlineMonths,
+              );
+              const reminderDeadlineDate = addMonthsToJalaliString(
+                verdictNotif,
+                DEADLINE_CONFIG.supremeCouncil.reminderMonths,
+              );
+              const divanDeadlineDate = addMonthsToJalaliString(
+                verdictNotif,
+                DEADLINE_CONFIG.divanInsideMonths,
+              );
+              notes.push(STAGE_LEGAL_NOTES.supremeDeadlineAccountantCheck);
+              nextDeadline = {
+                date: supremeDeadlineDate,
+                reminderDate: reminderDeadlineDate,
+                kind: supremeDeadlineDate ? 'user_action' : 'none',
+                label: `مهلت شکایت به شورای عالی (${toPersianDigits(DEADLINE_CONFIG.supremeCouncil.deadlineMonths)} ماه از ابلاغ رأی تجدیدنظر)`,
+                note: STAGE_LEGAL_NOTES.supremeDeadlineAccountantCheck,
+              };
+              informationalDeadline = divanDeadlineDate
+                ? {
+                    date: divanDeadlineDate,
+                    kind: 'informational',
+                    label: `مهلت شکایت به دیوان عدالت (${toPersianDigits(DEADLINE_CONFIG.divanInsideMonths)} ماه از ابلاغ رأی تجدیدنظر)`,
+                  }
+                : undefined;
+            }
+          }
         }
         break;
       }
@@ -843,6 +908,7 @@ export function deriveTaxCaseState(
         } else {
           stageId = 'awaiting_final_sheet';
           boardLevel = undefined;
+          isAwaitingAmendedFinalSheet = false;
           nextDeadline = {
             date: null,
             kind: 'none',
@@ -885,6 +951,7 @@ export function deriveTaxCaseState(
           };
         } else {
           stageId = 'awaiting_final_sheet';
+          isAwaitingAmendedFinalSheet = false;
           nextDeadline = {
             date: null,
             kind: 'none',
@@ -898,6 +965,7 @@ export function deriveTaxCaseState(
       case 'final_sheet_issued': {
         stageId = 'final_sheet_issued';
         boardLevel = undefined;
+        isAwaitingAmendedFinalSheet = false;
         informationalDeadline = undefined;
         hasActiveDivan = false;
         hasDivanVisitedOnCurrentSheet = false;
@@ -907,7 +975,17 @@ export function deriveTaxCaseState(
             'اعتراض ماده ۲۵۱ مکرر قبلاً ثبت شده و فعال است؛ در صورت عدم شکایت مجدد به دیوان عدالت اداری می‌توانید رأی نهایی هیأت ۲۵۱ مکرر را ثبت کنید.',
           );
         }
-        if (hasArt251AdjustedAwaitingFinalSheet) {
+        if (hasDivanAdjustedAwaitingFinalSheet) {
+          hasDivanAdjustedAwaitingFinalSheet = false;
+          hasDivanVisitedOnCurrentSheet = true;
+          nextDeadline = {
+            date: null,
+            kind: 'none',
+            label: hasActiveArt251
+              ? 'برگ قطعی اصلاحی دیوان صادر شد (امکان ثبت رأی ۲۵۱ مکرر یا مختومه‌سازی)'
+              : 'برگ قطعی اصلاحی دیوان صادر شد (قابل مختومه‌سازی یا اعتراض ماده ۲۵۱ مکرر)',
+          };
+        } else if (hasArt251AdjustedAwaitingFinalSheet) {
           hasArt251AdjustedAwaitingFinalSheet = false;
           hasFinalSheetAfterArt251Adjust = true;
           const notifDate = evt.notificationDate || evt.eventDate;
@@ -1165,7 +1243,22 @@ export function deriveTaxCaseState(
 
       case 'divan_final_verdict': {
         hasActiveDivan = false;
-        if (hasActiveArt251 && evt.verdictOutcome !== 'adjust') {
+        if (evt.verdictOutcome === 'adjust') {
+          // رأی نهایی تعدیل دیوان عدالت → انتظار صدور برگ قطعی اصلاحی
+          stageId = 'awaiting_final_sheet';
+          boardLevel = undefined;
+          hasDivanAdjustedAwaitingFinalSheet = true;
+          isAwaitingAmendedFinalSheet = true;
+          if (hasActiveArt251) {
+            isArt251SuspendedForDivan = false;
+          }
+          closingReason = undefined;
+          nextDeadline = {
+            date: null,
+            kind: 'none',
+            label: 'منتظر صدور برگ قطعی اصلاحی',
+          };
+        } else if (hasActiveArt251) {
           stageId = 'art251_pending';
           isArt251SuspendedForDivan = false;
           closingReason = undefined;
@@ -1216,6 +1309,7 @@ export function deriveTaxCaseState(
           stageId = 'awaiting_final_sheet';
           boardLevel = undefined;
           hasArt251AdjustedAwaitingFinalSheet = true;
+          isAwaitingAmendedFinalSheet = true;
           closingReason = undefined;
           nextDeadline = {
             date: null,
@@ -1226,6 +1320,7 @@ export function deriveTaxCaseState(
           // رأی تأیید عین ماده ۲۵۱ مکرر: پرونده مستقیم مختومه می‌شود
           stageId = 'closed';
           hasArt251AdjustedAwaitingFinalSheet = false;
+          isAwaitingAmendedFinalSheet = false;
           closingReason = 'رأی نهایی صادر شد';
           nextDeadline = {
             date: null,
@@ -1453,6 +1548,7 @@ export function deriveTaxCaseState(
     hasActiveArt251,
     hasArt251AdjustedAwaitingFinalSheet,
     hasFinalSheetAfterArt251Adjust,
+    isAwaitingAmendedFinalSheet,
     isArt251SuspendedForDivan,
     hasDivanVisitedOnCurrentSheet,
     hasActiveExecutiveOrder,

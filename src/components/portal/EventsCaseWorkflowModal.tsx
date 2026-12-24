@@ -583,26 +583,31 @@ function buildStageSpec(
         ],
       };
 
-    case 'awaiting_final_sheet':
+    case 'awaiting_final_sheet': {
+      const isAmendedFinal = Boolean(
+        derived.isAwaitingAmendedFinalSheet ||
+          derived.hasArt251AdjustedAwaitingFinalSheet,
+      );
       return {
         question: '',
         options: [
           {
             id: 'final_sheet_issued',
-            title: derived.hasArt251AdjustedAwaitingFinalSheet
-              ? 'ثبت برگ قطعی اصلاحی'
-              : 'ثبت برگ قطعی',
+            title: isAmendedFinal ? 'ثبت برگ قطعی اصلاحی' : 'ثبت برگ قطعی',
             subtitle: 'شماره، تاریخ صدور، تاریخ ابلاغ و ارقام نهایی',
             eventType: 'final_sheet_issued',
             previewText: derived.hasArt251AdjustedAwaitingFinalSheet
               ? 'با ثبت برگ قطعی اصلاحی، می‌توانید پرونده را مختومه کنید یا به دیوان عدالت اداری شکایت نمایید (امکان شورای عالی و ماده ۲۵۱ مکرر مجدد وجود ندارد).'
-              : derived.hasParallelBoardAfterSupreme ||
-                  derived.hasSupremeCouncilVisited
-                ? 'با ثبت برگ قطعی، دیگر امکان ارجاع مجدد به شورای عالی وجود ندارد؛ اما می‌توانید به دیوان عدالت اداری یا ماده ۲۵۱ مکرر اعتراض کنید یا پرونده را مختومه نمایید.'
-                : 'با ثبت، مهلت ۱ ماههٔ شکایت به شورای عالی و مهلت ۳/۶ ماههٔ دیوان عدالت فعال می‌شود.',
+              : isAmendedFinal
+                ? 'با ثبت برگ قطعی اصلاحی، ارقام جدید به‌روزرسانی شده و می‌توانید اقدامات قانونی بعدی را ثبت یا پرونده را مختومه کنید.'
+                : derived.hasParallelBoardAfterSupreme ||
+                    derived.hasSupremeCouncilVisited
+                  ? 'با ثبت برگ قطعی، دیگر امکان ارجاع مجدد به شورای عالی وجود ندارد؛ اما می‌توانید به دیوان عدالت اداری یا ماده ۲۵۱ مکرر اعتراض کنید یا پرونده را مختومه نمایید.'
+                  : 'با ثبت، مهلت ۱ ماههٔ شکایت به شورای عالی و مهلت ۳/۶ ماههٔ دیوان عدالت فعال می‌شود.',
           },
         ],
       };
+    }
 
     case 'board_primary_waiting_invite':
     case 'board_appeal_waiting_invite':
@@ -648,7 +653,7 @@ function buildStageSpec(
             verdictOutcome: 'confirm_as_is',
             previewText: isPrimary
               ? 'با ثبت، مهلت ۲۰ روزهٔ اعتراض به رأی هیأت بدوی محاسبه می‌شود.'
-              : 'با ثبت، پرونده به مرحلهٔ «منتظر برگ قطعی» می‌رود.',
+              : 'با ثبت، بدون نیاز به صدور برگ قطعی مجدد/اصلاحی، امکان شکایت به مراجع بعدی یا مختومه‌سازی فعال می‌شود.',
           },
           {
             id: 'board_adjust',
@@ -958,11 +963,11 @@ function buildStageSpec(
         opts.push({
           id: 'divan_final_verdict_adjust',
           title: 'تعدیل',
-          subtitle: 'ثبت رأی نهایی تعدیل و مختومه کردن پرونده',
+          subtitle: 'انتقال به مرحلهٔ انتظار صدور برگ قطعی اصلاحی',
           eventType: 'divan_final_verdict',
           verdictOutcome: 'adjust',
           previewText:
-            'با ثبت، رأی نهایی دیوان ثبت شده و پرونده مختومه می‌شود (امکان اعتراض ماده ۲۵۱ مکرر محفوظ است).',
+            'با ثبت رأی تعدیل دیوان عدالت اداری، پرونده به مرحلهٔ «منتظر صدور برگ قطعی اصلاحی» می‌رود تا ارقام جدید ثبت شوند.',
         });
       } else {
         opts.push({
