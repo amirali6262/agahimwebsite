@@ -226,9 +226,15 @@ describe('Confirm vs Adjust final/amended sheet rules', () => {
       },
     ]);
     const state = deriveTaxCaseState(parallelConfirm, '1403/07/10');
-    expect(state.stageId).toBe('final_sheet_issued');
+    expect(state.stageId).toBe('board_parallel_divan_confirmed');
     expect(state.canReappealToDivanAfterParallel).toBe(true);
+    expect(state.hasDivanFinalComplaintVisited).toBe(true);
     expect(state.nextDeadline.date).toBe('1403/10/06');
+    expect(state.allowedActions.map((a) => a.eventType)).toEqual([
+      'divan_recomplaint',
+      'art251_objection',
+      'case_closed',
+    ]);
   });
 
   it('requires amended final sheet on Divan final verdict adjust and returns to final_sheet_issued once issued', () => {
@@ -378,5 +384,213 @@ describe('Confirm vs Adjust final/amended sheet rules', () => {
     const adjustState = deriveTaxCaseState(art63Adjust, '1403/05/15');
     expect(adjustState.stageId).toBe('awaiting_final_sheet');
     expect(adjustState.isAwaitingAmendedFinalSheet).toBe(true);
+  });
+
+  it('hides art251_objection on board_parallel_divan_confirmed when Art 251 was already visited and handles adjust amended sheet', () => {
+    const withArt251Visited = makeFinalSheetCase([
+      {
+        id: 'e0',
+        type: 'art251_objection',
+        eventDate: '1403/04/10',
+        createdAt: '2024-06-30T00:00:00.000Z',
+      },
+      {
+        id: 'e1',
+        type: 'divan_complaint',
+        eventDate: '1403/04/20',
+        documentNumber: 'DV-300',
+        createdAt: '2024-07-10T00:00:00.000Z',
+      },
+      {
+        id: 'e2',
+        type: 'divan_verdict',
+        eventDate: '1403/06/01',
+        notificationDate: '1403/06/02',
+        divanOutcome: 'remand',
+        createdAt: '2024-08-22T00:00:00.000Z',
+      },
+      {
+        id: 'e3',
+        type: 'board_invite',
+        boardLevel: 'parallel',
+        eventDate: '1403/06/15',
+        notificationDate: '1403/06/15',
+        hearingDate: '1403/07/01',
+        createdAt: '2024-09-05T00:00:00.000Z',
+      },
+      {
+        id: 'e4',
+        type: 'board_verdict',
+        boardLevel: 'parallel',
+        eventDate: '1403/07/05',
+        notificationDate: '1403/07/06',
+        verdictOutcome: 'confirm_as_is',
+        createdAt: '2024-09-26T00:00:00.000Z',
+      },
+    ]);
+    const confirmedState = deriveTaxCaseState(withArt251Visited, '1403/07/10');
+    expect(confirmedState.stageId).toBe('board_parallel_divan_confirmed');
+    const confirmedActions = confirmedState.allowedActions.map((a) => a.eventType);
+    expect(confirmedActions).not.toContain('art251_objection');
+    expect(confirmedActions).not.toContain('divan_complaint');
+    expect(confirmedActions).toContain('divan_recomplaint');
+    expect(confirmedActions).toContain('art251_verdict');
+    expect(confirmedActions).toContain('case_closed');
+
+    const parallelAdjustAfterDivan = makeFinalSheetCase([
+      {
+        id: 'e1',
+        type: 'divan_complaint',
+        eventDate: '1403/04/20',
+        documentNumber: 'DV-301',
+        createdAt: '2024-07-10T00:00:00.000Z',
+      },
+      {
+        id: 'e2',
+        type: 'divan_verdict',
+        eventDate: '1403/06/01',
+        notificationDate: '1403/06/02',
+        divanOutcome: 'remand',
+        createdAt: '2024-08-22T00:00:00.000Z',
+      },
+      {
+        id: 'e3',
+        type: 'board_invite',
+        boardLevel: 'parallel',
+        eventDate: '1403/06/15',
+        notificationDate: '1403/06/15',
+        hearingDate: '1403/07/01',
+        createdAt: '2024-09-05T00:00:00.000Z',
+      },
+      {
+        id: 'e4',
+        type: 'board_verdict',
+        boardLevel: 'parallel',
+        eventDate: '1403/07/05',
+        notificationDate: '1403/07/06',
+        verdictOutcome: 'adjust',
+        createdAt: '2024-09-26T00:00:00.000Z',
+      },
+      {
+        id: 'e5',
+        type: 'final_sheet_issued',
+        eventDate: '1403/07/20',
+        issueDate: '1403/07/20',
+        notificationDate: '1403/07/22',
+        documentNumber: 'FS-PAR-ADJ',
+        createdAt: '2024-10-11T00:00:00.000Z',
+      },
+    ]);
+    const adjFinalState = deriveTaxCaseState(parallelAdjustAfterDivan, '1403/07/25');
+    expect(adjFinalState.stageId).toBe('final_sheet_issued');
+    expect(adjFinalState.nextDeadline.date).toBe('1403/10/06');
+    expect(adjFinalState.allowedActions.map((a) => a.eventType)).toEqual([
+      'divan_recomplaint',
+      'art251_objection',
+      'case_closed',
+    ]);
+  });
+
+  it('locks both Divan first appeal and Article 63 globally after Divan rejection while keeping Art 251 active, and allows Divan first appeal after Supreme Council parallel board', () => {
+    const divanRejectedWithArt251 = makeFinalSheetCase([
+      {
+        id: 'e0',
+        type: 'art251_objection',
+        eventDate: '1403/04/10',
+        createdAt: '2024-06-30T00:00:00.000Z',
+      },
+      {
+        id: 'e1',
+        type: 'divan_complaint',
+        eventDate: '1403/04/20',
+        documentNumber: 'DV-400',
+        createdAt: '2024-07-10T00:00:00.000Z',
+      },
+      {
+        id: 'e2',
+        type: 'divan_verdict',
+        eventDate: '1403/05/15',
+        notificationDate: '1403/05/16',
+        divanOutcome: 'reject',
+        createdAt: '2024-08-05T00:00:00.000Z',
+      },
+    ]);
+    const art251State = deriveTaxCaseState(divanRejectedWithArt251, '1403/05/20');
+    expect(art251State.stageId).toBe('art251_pending');
+    expect(art251State.hasDivanFinalComplaintVisited).toBe(true);
+    expect(art251State.hasDivanFinalComplaintRejected).toBe(true);
+    expect(art251State.allowedActions.map((a) => a.eventType)).toEqual([
+      'art251_verdict',
+    ]);
+
+    const afterArt251AdjustSheet = makeFinalSheetCase([
+      ...divanRejectedWithArt251.events!,
+      {
+        id: 'e3',
+        type: 'art251_verdict',
+        eventDate: '1403/06/10',
+        verdictOutcome: 'adjust',
+        createdAt: '2024-08-31T00:00:00.000Z',
+      },
+      {
+        id: 'e4',
+        type: 'final_sheet_issued',
+        eventDate: '1403/07/01',
+        issueDate: '1403/07/01',
+        notificationDate: '1403/07/02',
+        documentNumber: 'FS-AFTER-251',
+        createdAt: '2024-09-22T00:00:00.000Z',
+      },
+    ]);
+    const lockedFinalActions = deriveTaxCaseState(
+      afterArt251AdjustSheet,
+      '1403/07/05',
+    ).allowedActions.map((a) => a.eventType);
+    expect(lockedFinalActions).not.toContain('divan_complaint');
+    expect(lockedFinalActions).not.toContain('divan_recomplaint');
+
+    const supremeParallelConfirm = makeFinalSheetCase([
+      {
+        id: 'e1',
+        type: 'supreme_complaint',
+        eventDate: '1403/04/10',
+        documentNumber: 'SC-100',
+        createdAt: '2024-06-30T00:00:00.000Z',
+      },
+      {
+        id: 'e2',
+        type: 'supreme_verdict',
+        eventDate: '1403/05/01',
+        notificationDate: '1403/05/02',
+        supremeOutcome: 'remand',
+        createdAt: '2024-07-22T00:00:00.000Z',
+      },
+      {
+        id: 'e3',
+        type: 'board_invite',
+        boardLevel: 'parallel',
+        eventDate: '1403/05/15',
+        notificationDate: '1403/05/15',
+        hearingDate: '1403/06/01',
+        createdAt: '2024-08-05T00:00:00.000Z',
+      },
+      {
+        id: 'e4',
+        type: 'board_verdict',
+        boardLevel: 'parallel',
+        eventDate: '1403/06/05',
+        notificationDate: '1403/06/06',
+        verdictOutcome: 'confirm_as_is',
+        createdAt: '2024-08-26T00:00:00.000Z',
+      },
+    ]);
+    const supremeParallelState = deriveTaxCaseState(
+      supremeParallelConfirm,
+      '1403/06/10',
+    );
+    expect(supremeParallelState.stageId).toBe('final_sheet_issued');
+    expect(supremeParallelState.allowedActions.map((a) => a.eventType)).toContain(
+      'divan_complaint',
+    );
   });
 });

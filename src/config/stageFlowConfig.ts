@@ -254,6 +254,15 @@ export const STAGE_DEFINITIONS: Record<CaseStageStateId, StageDefinition> = {
     boardLevel: 'parallel',
     boardSubstate: 'verdict_issued',
   },
+  board_parallel_divan_confirmed: {
+    id: 'board_parallel_divan_confirmed',
+    label: 'رأی هیأت هم‌عرض دیوان (تأیید عین برگ)',
+    shortLabel: 'هم‌عرض دیوان · تأیید عین',
+    stepIndex: 4,
+    isDispute: true,
+    isFinalized: false,
+    isClosed: false,
+  },
   final_sheet_issued: {
     id: 'final_sheet_issued',
     label: 'برگ قطعی صادرشده',
@@ -498,6 +507,8 @@ export interface StageAllowedContext {
   hasSupremeCouncilVisited?: boolean;
   hasArt251Visited?: boolean;
   hasDivanVisitedOnCurrentSheet?: boolean;
+  hasDivanFinalComplaintVisited?: boolean;
+  hasDivanFinalComplaintRejected?: boolean;
   hasActiveDivan?: boolean;
   hasActiveArt251?: boolean;
   hasFinalSheetAfterArt251Adjust?: boolean;
@@ -553,20 +564,42 @@ export function getAllowedActionsForStage(
       }
       return [EVENT_ACTION_CATALOG.board_primary_post_verdict];
 
+    case 'board_parallel_divan_confirmed': {
+      const actions: StageActionConfig[] = [];
+      if (flags.allowDivan && !ctx.hasDivanFinalComplaintRejected) {
+        actions.push(EVENT_ACTION_CATALOG.divan_recomplaint);
+      }
+      if (flags.allowArt251Bis && !ctx.hasArt251Visited) {
+        actions.push(EVENT_ACTION_CATALOG.art251_objection);
+      } else if (ctx.hasActiveArt251) {
+        actions.push(EVENT_ACTION_CATALOG.art251_verdict);
+      }
+      if (flags.allowDirectClosing) {
+        actions.push(EVENT_ACTION_CATALOG.case_closed);
+      }
+      return actions;
+    }
+
     case 'final_sheet_issued': {
       const actions: StageActionConfig[] = [];
       if (
         flags.allowSupremeCouncil &&
         !ctx.hasSupremeCouncilVisited &&
-        !ctx.hasFinalSheetAfterArt251Adjust
+        !ctx.hasFinalSheetAfterArt251Adjust &&
+        !ctx.canReappealToDivanAfterParallel
       ) {
         actions.push(EVENT_ACTION_CATALOG.supreme_complaint);
       }
       if (flags.allowDivan) {
-        actions.push(
-          EVENT_ACTION_CATALOG.divan_complaint,
-          EVENT_ACTION_CATALOG.divan_recomplaint,
-        );
+        if (
+          !ctx.hasDivanFinalComplaintVisited &&
+          !ctx.canReappealToDivanAfterParallel
+        ) {
+          actions.push(EVENT_ACTION_CATALOG.divan_complaint);
+        }
+        if (!ctx.hasDivanFinalComplaintRejected) {
+          actions.push(EVENT_ACTION_CATALOG.divan_recomplaint);
+        }
       }
       if (flags.allowArt251Bis && !ctx.hasArt251Visited) {
         actions.push(EVENT_ACTION_CATALOG.art251_objection);
@@ -621,10 +654,15 @@ export function getAllowedActionsForStage(
         !ctx.hasActiveDivan &&
         !ctx.hasDivanVisitedOnCurrentSheet
       ) {
-        actions.push(
-          EVENT_ACTION_CATALOG.divan_complaint,
-          EVENT_ACTION_CATALOG.divan_recomplaint,
-        );
+        if (
+          !ctx.hasDivanFinalComplaintVisited &&
+          !ctx.canReappealToDivanAfterParallel
+        ) {
+          actions.push(EVENT_ACTION_CATALOG.divan_complaint);
+        }
+        if (!ctx.hasDivanFinalComplaintRejected) {
+          actions.push(EVENT_ACTION_CATALOG.divan_recomplaint);
+        }
       }
       return actions;
     }

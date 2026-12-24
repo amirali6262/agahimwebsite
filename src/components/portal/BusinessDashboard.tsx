@@ -1181,6 +1181,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         case 'board_appeal_verdict_issued':
         case 'board_parallel_verdict_issued':
           return 'ثبت اعتراض / پذیرش';
+        case 'board_parallel_divan_confirmed':
+          return 'اعتراض م ۶۳ / ختم';
         case 'final_sheet_issued':
           return 'ثبت شکایت / ختم';
         case 'supreme_council_pending':

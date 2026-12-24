@@ -113,7 +113,8 @@ export function getWorkflowBadgeInfo(item: TaxCase): {
       st === 'supreme_council_pending' ||
       st === 'art251_pending' ||
       st === 'executive_216_pending' ||
-      st === 'board_primary_verdict_issued'
+      st === 'board_primary_verdict_issued' ||
+      st === 'board_parallel_divan_confirmed'
     ) {
       return {
         label,

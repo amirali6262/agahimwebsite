@@ -233,6 +233,7 @@ export type CaseStageStateId =
   | 'board_parallel_waiting_invite'
   | 'board_parallel_invited'
   | 'board_parallel_verdict_issued'
+  | 'board_parallel_divan_confirmed'
   | 'final_sheet_issued'
   | 'supreme_council_pending'
   | 'divan_pending'

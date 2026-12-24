@@ -76,6 +76,8 @@ export interface DerivedTaxCaseState {
   isAwaitingAmendedFinalSheet?: boolean;
   isArt251SuspendedForDivan?: boolean;
   hasDivanVisitedOnCurrentSheet?: boolean;
+  hasDivanFinalComplaintVisited?: boolean;
+  hasDivanFinalComplaintRejected?: boolean;
   hasActiveExecutiveOrder?: boolean;
   hasActiveObjection216?: boolean;
   hasInstallmentAgreement?: boolean;
@@ -484,6 +486,8 @@ export function deriveTaxCaseState(
   let isAwaitingAmendedFinalSheet = false;
   let isArt251SuspendedForDivan = false;
   let hasDivanVisitedOnCurrentSheet = false;
+  let hasDivanFinalComplaintVisited = false;
+  let hasDivanFinalComplaintRejected = false;
   let hasActiveExecutiveOrder = isDirectExecutiveOrder;
   let hasActiveObjection216 = false;
   let hasInstallmentAgreement = false;
@@ -832,7 +836,6 @@ export function deriveTaxCaseState(
             };
           } else {
             // رأی تأیید عین برگ در تجدیدنظر یا همعرض → بدون نیاز به صدور برگ قطعی مجدد/اصلاحی
-            stageId = 'final_sheet_issued';
             boardLevel = undefined;
             isAwaitingAmendedFinalSheet = false;
             hasActiveDivan = false;
@@ -841,6 +844,7 @@ export function deriveTaxCaseState(
             const verdictNotif = evt.notificationDate || evt.eventDate;
             if (lvl === 'parallel') {
               if (canReappealToDivanAfterParallel) {
+                stageId = 'board_parallel_divan_confirmed';
                 const divanDeadlineDate = addMonthsToJalaliString(
                   verdictNotif,
                   DEADLINE_CONFIG.divanInsideMonths,
@@ -848,9 +852,10 @@ export function deriveTaxCaseState(
                 nextDeadline = {
                   date: divanDeadlineDate,
                   kind: divanDeadlineDate ? 'user_action' : 'none',
-                  label: `مهلت شکایت مجدد به دیوان عدالت (${toPersianDigits(DEADLINE_CONFIG.divanInsideMonths)} ماه از ابلاغ رأی هم‌عرض)`,
+                  label: `مهلت اعتراض هم‌عرض / رأی مستقیم م ۶۳ (${toPersianDigits(DEADLINE_CONFIG.divanInsideMonths)} ماه از ابلاغ رأی هم‌عرض)`,
                 };
               } else {
+                stageId = 'final_sheet_issued';
                 nextDeadline = {
                   date: null,
                   kind: 'none',
@@ -860,6 +865,7 @@ export function deriveTaxCaseState(
                 };
               }
             } else {
+              stageId = 'final_sheet_issued';
               const supremeDeadlineDate = addMonthsToJalaliString(
                 verdictNotif,
                 DEADLINE_CONFIG.supremeCouncil.deadlineMonths,
@@ -998,8 +1004,12 @@ export function deriveTaxCaseState(
             kind: divanDeadlineDate ? 'user_action' : 'none',
             label: `مهلت شکایت به دیوان عدالت (${toPersianDigits(DEADLINE_CONFIG.divanInsideMonths)} ماه از ابلاغ برگ قطعی اصلاحی)`,
           };
-        } else if (hasSupremeCouncilVisited || hasParallelBoardAfterSupreme) {
-          // مهلت شکایت مجدد به دیوان پس از رأی هم‌عرض: ۳ ماه (مقیم داخل) / ۶ ماه (مقیم خارج)
+        } else if (
+          hasSupremeCouncilVisited ||
+          hasParallelBoardAfterSupreme ||
+          canReappealToDivanAfterParallel
+        ) {
+          // مهلت اعتراض هم‌عرض / رأی مستقیم م ۶۳ پس از رأی هم‌عرض دیوان: ۳ ماه (مقیم داخل) / ۶ ماه (مقیم خارج)
           if (canReappealToDivanAfterParallel) {
             const parallelNotifDate =
               [...activeEvents]
@@ -1019,7 +1029,7 @@ export function deriveTaxCaseState(
             nextDeadline = {
               date: divanDeadlineDate,
               kind: 'user_action',
-              label: `مهلت شکایت مجدد به دیوان عدالت (${toPersianDigits(DEADLINE_CONFIG.divanInsideMonths)} ماه از ابلاغ رأی هم‌عرض)`,
+              label: `مهلت اعتراض هم‌عرض / رأی مستقیم م ۶۳ (${toPersianDigits(DEADLINE_CONFIG.divanInsideMonths)} ماه از ابلاغ رأی هم‌عرض)`,
             };
           } else {
             nextDeadline = {
@@ -1103,6 +1113,7 @@ export function deriveTaxCaseState(
       case 'divan_complaint': {
         stageId = 'divan_pending';
         hasDivanVisitedOnCurrentSheet = true;
+        hasDivanFinalComplaintVisited = true;
         hasActiveDivan = true;
         if (hasActiveArt251) {
           isArt251SuspendedForDivan = true;
@@ -1147,6 +1158,7 @@ export function deriveTaxCaseState(
             label: `در انتظار ابلاغ دعوت ${BOARD_LEVEL_LABELS.parallel}`,
           };
         } else if (hasActiveArt251) {
+          hasDivanFinalComplaintRejected = true;
           stageId = 'art251_pending';
           isArt251SuspendedForDivan = false;
           closingReason = undefined;
@@ -1154,9 +1166,10 @@ export function deriveTaxCaseState(
             date: null,
             kind: 'none',
             label:
-              'در انتظار رأی نهایی هیأت ماده ۲۵۱ مکرر (رفع توقف پس از رأی دیوان)',
+              'در انتظار رأی نهایی هیأت ماده ۲۵۱ مکرر (رفع توقف پس از رد شکایت دیوان — م ۶۳ قفل شد)',
           };
         } else {
+          hasDivanFinalComplaintRejected = true;
           stageId = 'closed';
           closingReason = 'رد شد';
           nextDeadline = {
@@ -1487,6 +1500,8 @@ export function deriveTaxCaseState(
       hasSupremeCouncilVisited,
       hasArt251Visited,
       hasDivanVisitedOnCurrentSheet,
+      hasDivanFinalComplaintVisited,
+      hasDivanFinalComplaintRejected,
       hasActiveDivan,
       hasActiveArt251,
       hasFinalSheetAfterArt251Adjust,
@@ -1551,6 +1566,8 @@ export function deriveTaxCaseState(
     isAwaitingAmendedFinalSheet,
     isArt251SuspendedForDivan,
     hasDivanVisitedOnCurrentSheet,
+    hasDivanFinalComplaintVisited,
+    hasDivanFinalComplaintRejected,
     hasActiveExecutiveOrder,
     hasActiveObjection216,
     hasInstallmentAgreement,

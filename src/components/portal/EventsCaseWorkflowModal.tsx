@@ -653,7 +653,10 @@ function buildStageSpec(
             verdictOutcome: 'confirm_as_is',
             previewText: isPrimary
               ? 'با ثبت، مهلت ۲۰ روزهٔ اعتراض به رأی هیأت بدوی محاسبه می‌شود.'
-              : 'با ثبت، بدون نیاز به صدور برگ قطعی مجدد/اصلاحی، امکان شکایت به مراجع بعدی یا مختومه‌سازی فعال می‌شود.',
+              : derived.stageId === 'board_parallel_invited' &&
+                  derived.lastRemandOrigin === 'divan'
+                ? 'با ثبت، بدون نیاز به صدور برگ قطعی اصلاحی، پرونده به مرحلهٔ «رأی هیأت هم‌عرض دیوان (تأیید عین برگ)» می‌رود و مهلت ۳ ماههٔ اعتراض هم‌عرض / رأی مستقیم (م ۶۳) فعال می‌شود.'
+                : 'با ثبت، بدون نیاز به صدور برگ قطعی مجدد/اصلاحی، امکان شکایت به مراجع بعدی یا مختومه‌سازی فعال می‌شود.',
           },
           {
             id: 'board_adjust',
@@ -756,6 +759,57 @@ function buildStageSpec(
         ],
       };
 
+    case 'board_parallel_divan_confirmed': {
+      const opts: StageQuestionOption[] = [];
+      if (allowedSet.has('divan_recomplaint')) {
+        opts.push({
+          id: 'divan_recomplaint',
+          title: 'اعتراض هم‌عرض / رأی مستقیم (م ۶۳)',
+          subtitle:
+            'اعتراض به رأی تأیید عین برگ هیأت هم‌عرض دیوان با درخواست رأی مستقیم ماده ۶۳',
+          badgeText: 'ماده ۶۳',
+          eventType: 'divan_recomplaint',
+          previewText:
+            'با ثبت، پرونده به مرحلهٔ «اعتراض هم‌عرض / رأی مستقیم (م ۶۳)» می‌رود؛ دیوان یا شکایت را رد می‌کند (بدون نیاز به برگ قطعی اصلاحی) یا رأی مستقیم بر تعدیل می‌دهد (نیاز به برگ قطعی اصلاحی).',
+        });
+      }
+      if (allowedSet.has('art251_objection')) {
+        opts.push({
+          id: 'art251_objection',
+          title: 'اعتراض ماده ۲۵۱ مکرر',
+          subtitle: 'ثبت اعتراض فوق‌العاده (چون قبلاً به ۲۵۱ مکرر ارجاع نشده است)',
+          badgeText: 'مجاز در این مرحله',
+          eventType: 'art251_objection',
+          previewText:
+            'با ثبت، پرونده به مرحلهٔ «ماده ۲۵۱ مکرر (در حال رسیدگی)» می‌رود.',
+        });
+      } else if (allowedSet.has('art251_verdict')) {
+        opts.push({
+          id: 'art251_verdict',
+          title: 'ثبت رأی نهایی ماده ۲۵۱ مکرر',
+          subtitle: 'تکمیل اعتراض قبلی ماده ۲۵۱ مکرر با ثبت ارقام نهایی',
+          badgeText: 'در حال رسیدگی',
+          eventType: 'art251_verdict',
+          previewText:
+            'با ثبت، اعتراض ماده ۲۵۱ مکرر که قبلاً ثبت شده بود با ارقام نهایی تعیین تکلیف می‌شود.',
+        });
+      }
+      if (allowedSet.has('case_closed')) {
+        opts.push({
+          id: 'case_closed',
+          title: 'مختومه کردن پرونده',
+          subtitle: 'پایان پیگیری و ثبت دلیل ختم پرونده',
+          eventType: 'case_closed',
+          previewText: 'با ثبت، پرونده در وضعیت «مختومه» بسته می‌شود.',
+        });
+      }
+      return {
+        question:
+          'عین برگ در هیأت هم‌عرض دیوان تأیید شد (بدون نیاز به برگ قطعی اصلاحی). اقدام بعدی چیست؟',
+        options: opts,
+      };
+    }
+
     case 'final_sheet_issued': {
       const opts: StageQuestionOption[] = [];
       if (allowedSet.has('case_closed')) {
@@ -824,7 +878,9 @@ function buildStageSpec(
         });
       }
       return {
-        question: 'تصمیم بعدی برای برگ قطعی چیست؟',
+        question: derived.canReappealToDivanAfterParallel
+          ? 'تصمیم بعدی پس از برگ قطعی اصلاحی هیأت هم‌عرض دیوان چیست؟'
+          : 'تصمیم بعدی برای برگ قطعی چیست؟',
         options: opts,
       };
     }
@@ -865,8 +921,8 @@ function buildStageSpec(
           eventType: 'divan_verdict',
           divanOutcome: 'reject',
           previewText: derived.hasActiveArt251
-            ? 'با ثبت، توقف اعتراض ماده ۲۵۱ مکرر برداشته شده و پرونده به مرحلهٔ «ماده ۲۵۱ مکرر (در حال رسیدگی)» منتقل می‌شود.'
-            : 'با ثبت، پرونده با دلیل «رد شد» مختومه می‌شود (امکان اعتراض ماده ۲۵۱ مکرر همچنان محفوظ است).',
+            ? 'با ثبت، توقف اعتراض ماده ۲۵۱ مکرر برداشته شده و پرونده به مرحلهٔ «ماده ۲۵۱ مکرر (در حال رسیدگی)» منتقل می‌شود (امکان اعتراض ماده ۶۳ در کل پرونده قفل می‌شود).'
+            : 'با ثبت، پرونده با دلیل «رد شد» مختومه می‌شود و امکان اعتراض ماده ۶۳ در کل پرونده قفل می‌شود (امکان اعتراض ماده ۲۵۱ مکرر همچنان محفوظ است).',
         },
         {
           id: 'divan_remand',
