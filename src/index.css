@@ -25,6 +25,10 @@
 }
 
 @theme {
+  /* Primary App Font Stack (IRANSans first, Vazirmatn fallback until licensed .woff2 files are provided) */
+  --font-sans: 'IRANSansX', 'IRANSans', 'IRANSansWeb', 'Vazirmatn', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IRANSansX', 'IRANSans', 'IRANSansWeb', 'Vazirmatn', system-ui, -apple-system, sans-serif;
+
   /* Light Mode Default Scale anchored to Palette 1 (#F4EAD5 / #1E3B2F) */
   --color-slate-50: #F4EAD5;
   --color-slate-100: #EDE0C6;
@@ -77,14 +81,64 @@
   --color-amber-950: #231505;
 }
 
+/*
+  فایل‌های وب‌فونت رسمی ایران‌سنس (IRANSansX / IRANSans) دارای مجوز تجاری هستند
+  و به‌صورت عمومی در مخزن/CDN آزاد وجود ندارند.
+  پس از قرار دادن فایل‌های مجاز .woff2 در مسیر public/fonts/، بخش زیر را فعال کنید:
+
+@font-face {
+  font-family: 'IRANSansX';
+  src: url('/fonts/IRANSansX-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IRANSansX';
+  src: url('/fonts/IRANSansX-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IRANSansX';
+  src: url('/fonts/IRANSansX-DemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IRANSansX';
+  src: url('/fonts/IRANSansX-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IRANSansX';
+  src: url('/fonts/IRANSansX-ExtraBold.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+*/
+
 @layer base {
-  html {
-    font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+  html,
+  body {
+    font-family: var(--font-sans);
     scroll-behavior: smooth;
   }
 
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
   .font-mono-num {
-    font-family: 'JetBrains Mono', 'Vazirmatn', monospace;
+    font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
   }
 
