@@ -319,4 +319,64 @@ describe('Confirm vs Adjust final/amended sheet rules', () => {
     expect(finalState.isAwaitingAmendedFinalSheet).toBe(false);
     expect(finalState.hasDivanVisitedOnCurrentSheet).toBe(true);
   });
+
+  it('exposes both Divan final and Article 63 options on final_sheet_issued and handles direct reject vs adjust', () => {
+    const fsState = deriveTaxCaseState(makeFinalSheetCase(), '1403/04/10');
+    const actionTypes = fsState.allowedActions.map((a) => a.eventType);
+    expect(actionTypes).toContain('divan_complaint');
+    expect(actionTypes).toContain('divan_recomplaint');
+
+    const art63Case = makeFinalSheetCase([
+      {
+        id: 'e1',
+        type: 'divan_recomplaint',
+        eventDate: '1403/04/20',
+        documentNumber: 'DV-63',
+        createdAt: '2024-07-10T00:00:00.000Z',
+      },
+    ]);
+    const art63Pending = deriveTaxCaseState(art63Case, '1403/04/25');
+    expect(art63Pending.stageId).toBe('divan_recomplaint_pending');
+    expect(art63Pending.allowedActions.map((a) => a.eventType)).toContain(
+      'divan_final_verdict',
+    );
+
+    const art63Reject = makeFinalSheetCase([
+      {
+        id: 'e1',
+        type: 'divan_recomplaint',
+        eventDate: '1403/04/20',
+        documentNumber: 'DV-63',
+        createdAt: '2024-07-10T00:00:00.000Z',
+      },
+      {
+        id: 'e2',
+        type: 'divan_direct_decision',
+        eventDate: '1403/05/10',
+        directVerdictAccepted: false,
+        createdAt: '2024-07-31T00:00:00.000Z',
+      },
+    ]);
+    expect(deriveTaxCaseState(art63Reject, '1403/05/15').stageId).toBe('closed');
+
+    const art63Adjust = makeFinalSheetCase([
+      {
+        id: 'e1',
+        type: 'divan_recomplaint',
+        eventDate: '1403/04/20',
+        documentNumber: 'DV-63',
+        createdAt: '2024-07-10T00:00:00.000Z',
+      },
+      {
+        id: 'e2',
+        type: 'divan_final_verdict',
+        eventDate: '1403/05/10',
+        verdictOutcome: 'adjust',
+        createdAt: '2024-07-31T00:00:00.000Z',
+      },
+    ]);
+    const adjustState = deriveTaxCaseState(art63Adjust, '1403/05/15');
+    expect(adjustState.stageId).toBe('awaiting_final_sheet');
+    expect(adjustState.isAwaitingAmendedFinalSheet).toBe(true);
+  });
 });

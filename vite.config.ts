@@ -149,7 +149,7 @@ export default defineConfig(async ({mode}) => {
           ],
         },
         devOptions: {
-          enabled: process.env.DISABLE_HMR !== 'true',
+          enabled: false,
           type: 'module',
         },
       }),

@@ -90,6 +90,7 @@ describe('Article 251 bis verdict workflow', () => {
     expect(state.nextDeadline.kind).toBe('user_action');
     expect(state.allowedActions.map((a) => a.eventType)).toEqual([
       'divan_complaint',
+      'divan_recomplaint',
       'case_closed',
     ]);
   });

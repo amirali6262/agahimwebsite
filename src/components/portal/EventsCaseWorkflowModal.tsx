@@ -778,25 +778,28 @@ function buildStageSpec(
             'با ثبت، پرونده به مرحلهٔ «شورای عالی مالیاتی (در حال رسیدگی)» می‌رود.',
         });
       }
-      if (allowedSet.has('divan_recomplaint')) {
-        opts.push({
-          id: 'divan_recomplaint',
-          title: 'شکایت مجدد به دیوان عدالت اداری',
-          subtitle: 'با امکان درخواست صدور رأی مستقیم از دیوان',
-          badgeText: 'مجاز از همین‌جا',
-          eventType: 'divan_recomplaint',
-          previewText:
-            'با ثبت، پرونده در انتظار رأی یا تصمیم رأی مستقیم دیوان قرار می‌گیرد.',
-        });
-      } else if (allowedSet.has('divan_complaint')) {
+      if (allowedSet.has('divan_complaint')) {
         opts.push({
           id: 'divan_complaint',
-          title: 'شکایت به دیوان عدالت اداری',
-          subtitle: 'مهلت قانونی ۳ ماه مقیم داخل / ۶ ماه مقیم خارج کشور',
+          title: 'اعتراض به رأی قطعی مالیاتی (دیوان عدالت اداری)',
+          subtitle:
+            'شکایت به دیوان علیه برگ قطعی صادره (مهلت ۳ ماه مقیم داخل / ۶ ماه مقیم خارج)',
           badgeText: 'مجاز از همین‌جا',
           eventType: 'divan_complaint',
           previewText:
-            'با ثبت، پرونده به مرحلهٔ «دیوان عدالت اداری (در حال رسیدگی)» می‌رود.',
+            'با ثبت، پرونده به مرحلهٔ «دیوان عدالت اداری (در حال رسیدگی)» می‌رود و نتیجه می‌تواند رد شکایت یا نقض و ارجاع به هیأت هم‌عرض باشد.',
+        });
+      }
+      if (allowedSet.has('divan_recomplaint')) {
+        opts.push({
+          id: 'divan_recomplaint',
+          title: 'اعتراض هم‌عرض / رأی مستقیم (م ۶۳)',
+          subtitle:
+            'اعتراض به رأی هیأت هم‌عرض با درخواست صدور رأی مستقیم طبق ماده ۶۳ دیوان',
+          badgeText: 'ماده ۶۳',
+          eventType: 'divan_recomplaint',
+          previewText:
+            'با ثبت، پرونده به مرحلهٔ «اعتراض هم‌عرض / رأی مستقیم (م ۶۳)» می‌رود؛ دیوان یا شکایت را رد می‌کند (بدون نیاز به برگ قطعی اصلاحی) یا رأی مستقیم بر تعدیل می‌دهد (نیاز به برگ قطعی اصلاحی).',
         });
       }
       if (allowedSet.has('art251_objection')) {
@@ -898,25 +901,35 @@ function buildStageSpec(
     case 'divan_recomplaint_pending': {
       const opts: StageQuestionOption[] = [
         {
-          id: 'direct_accept',
-          title: 'پذیرش و ارجاع به کارشناس رسمی',
-          subtitle: 'انتقال پرونده به مرحلهٔ تعیین کارشناس رسمی دیوان',
-          eventType: 'divan_direct_decision',
-          directVerdictAccepted: true,
-          previewText:
-            'با ثبت، مرحلهٔ بعدی «ارجاع به کارشناس رسمی دیوان» خواهد بود.',
-        },
-        {
           id: 'direct_reject',
-          title: 'رد درخواست (مختومه)',
+          title: 'رد شکایت (مختومه)',
           subtitle: derived.hasActiveArt251
             ? 'پایان رسیدگی دیوان و رفع توقف اعتراض ماده ۲۵۱ مکرر'
-            : 'رد درخواست رأی مستقیم و مختومه شدن پرونده',
+            : 'بدون نیاز به صدور برگ قطعی اصلاحی',
           eventType: 'divan_direct_decision',
           directVerdictAccepted: false,
           previewText: derived.hasActiveArt251
             ? 'با ثبت، توقف اعتراض ماده ۲۵۱ مکرر برداشته شده و پرونده به مرحلهٔ «ماده ۲۵۱ مکرر (در حال رسیدگی)» منتقل می‌شود.'
-            : 'با ثبت، پرونده با دلیل «رد شد» مختومه می‌شود (امکان اعتراض ماده ۲۵۱ مکرر همچنان محفوظ است).',
+            : 'با ثبت، پرونده بدون نیاز به صدور برگ قطعی اصلاحی با دلیل «رد شد» مختومه می‌شود.',
+        },
+        {
+          id: 'direct_verdict_adjust',
+          title: 'رأی مستقیم بر تعدیل',
+          subtitle: 'انتقال به مرحلهٔ انتظار صدور برگ قطعی اصلاحی',
+          eventType: 'divan_final_verdict',
+          verdictOutcome: 'adjust',
+          previewText:
+            'با ثبت رأی مستقیم تعدیل دیوان عدالت اداری (ماده ۶۳)، پرونده به مرحلهٔ «منتظر صدور برگ قطعی اصلاحی» می‌رود.',
+        },
+        {
+          id: 'direct_accept',
+          title: 'ارجاع به کارشناس رسمی دیوان',
+          subtitle:
+            'در صورت نیاز دیوان به نظر کارشناس رسمی دادگستری پیش از رأی مستقیم تعدیل',
+          eventType: 'divan_direct_decision',
+          directVerdictAccepted: true,
+          previewText:
+            'با ثبت، مرحلهٔ بعدی «ارجاع به کارشناس رسمی دیوان» خواهد بود.',
         },
       ];
       if (allowedSet.has('art251_objection')) {
@@ -932,7 +945,7 @@ function buildStageSpec(
         });
       }
       return {
-        question: 'تصمیم دیوان دربارهٔ درخواست رأی مستقیم چه شد؟',
+        question: 'نتیجهٔ اعتراض هم‌عرض / رأی مستقیم (ماده ۶۳) در دیوان چه شد؟',
         options: opts,
       };
     }
@@ -1020,27 +1033,28 @@ function buildStageSpec(
             'با ثبت، پرونده به مرحلهٔ «منتظر صدور برگ قطعی اصلاحی» می‌رود و ارقام جدید در آن مرحله ثبت می‌شوند.',
         },
       ];
-      if (allowedSet.has('divan_recomplaint')) {
-        opts.push({
-          id: 'divan_recomplaint_parallel',
-          title: 'ثبت هم‌زمان شکایت مجدد به دیوان عدالت اداری',
-          subtitle:
-            'حفظ مهلت قانونی دیوان؛ رسیدگی ۲۵۱ مکرر تا رأی دیوان متوقف می‌شود',
-          badgeText: 'ثبت هم‌زمان',
-          eventType: 'divan_recomplaint',
-          previewText:
-            'با ثبت، پرونده وارد دیوان عدالت اداری می‌شود و رسیدگی ماده ۲۵۱ مکرر تا تعیین تکلیف نهایی دیوان در حالت توقف باقی می‌ماند.',
-        });
-      } else if (allowedSet.has('divan_complaint')) {
+      if (allowedSet.has('divan_complaint')) {
         opts.push({
           id: 'divan_complaint_parallel',
-          title: 'ثبت هم‌زمان شکایت به دیوان عدالت اداری',
+          title: 'ثبت هم‌زمان اعتراض به رأی قطعی مالیاتی (دیوان عدالت)',
           subtitle:
-            'حفظ مهلت قانونی ۳/۶ ماهه؛ رسیدگی ۲۵۱ مکرر تا رأی دیوان متوقف می‌شود',
+            'شکایت به دیوان علیه برگ قطعی؛ رسیدگی ۲۵۱ مکرر تا رأی دیوان متوقف می‌شود',
           badgeText: 'ثبت هم‌زمان',
           eventType: 'divan_complaint',
           previewText:
             'با ثبت، پرونده وارد دیوان عدالت اداری می‌شود و رسیدگی ماده ۲۵۱ مکرر تا تعیین تکلیف نهایی دیوان در حالت توقف باقی می‌ماند.',
+        });
+      }
+      if (allowedSet.has('divan_recomplaint')) {
+        opts.push({
+          id: 'divan_recomplaint_parallel',
+          title: 'ثبت هم‌زمان اعتراض هم‌عرض / رأی مستقیم (م ۶۳)',
+          subtitle:
+            'درخواست رأی مستقیم طبق ماده ۶۳؛ رسیدگی ۲۵۱ مکرر تا رأی دیوان متوقف می‌شود',
+          badgeText: 'ماده ۶۳',
+          eventType: 'divan_recomplaint',
+          previewText:
+            'با ثبت، پرونده وارد مرحلهٔ «اعتراض هم‌عرض / رأی مستقیم (م ۶۳)» می‌شود و رسیدگی ماده ۲۵۱ مکرر تا تعیین تکلیف نهایی دیوان متوقف می‌ماند.',
         });
       }
       return {
@@ -1587,9 +1601,6 @@ export const EventsCaseWorkflowModal: React.FC<
   const [residency, setResidency] = useState<DivanResidencyType>(
     () => editingEvent?.residency ?? 'inside',
   );
-  const [directVerdictRequested, setDirectVerdictRequested] = useState(
-    () => editingEvent?.directVerdictRequested ?? true,
-  );
   const [closingReason, setClosingReason] = useState<CaseClosingReason>(
     () => editingEvent?.closingReason ?? 'قطعی شد',
   );
@@ -1705,7 +1716,6 @@ export const EventsCaseWorkflowModal: React.FC<
     );
     setObjector(targetEvt?.objector ?? 'مودی');
     setResidency(targetEvt?.residency ?? 'inside');
-    setDirectVerdictRequested(targetEvt?.directVerdictRequested ?? true);
     setClosingReason(targetEvt?.closingReason ?? 'قطعی شد');
     setClosingReasonNote(targetEvt?.closingReasonNote ?? '');
     setExecutionAmountInput(
@@ -2560,7 +2570,7 @@ export const EventsCaseWorkflowModal: React.FC<
           ...baseInput,
           documentNumber: toEnglishDigits(documentNumber).trim() || undefined,
           residency,
-          directVerdictRequested,
+          directVerdictRequested: true,
         };
       case 'divan_direct_decision':
         return {
@@ -2661,7 +2671,6 @@ export const EventsCaseWorkflowModal: React.FC<
     residency,
     supremeOutcome,
     divanOutcome,
-    directVerdictRequested,
     directVerdictAccepted,
     closingReason,
     closingReasonNote,
@@ -3627,19 +3636,6 @@ export const EventsCaseWorkflowModal: React.FC<
                           </button>
                         </div>
                       </div>
-                      {selectedType === 'divan_recomplaint' && (
-                        <label className="flex items-center gap-2 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-bold text-[var(--p-text)] cursor-pointer min-h-[38px]">
-                          <input
-                            type="checkbox"
-                            checked={directVerdictRequested}
-                            onChange={(e) =>
-                              setDirectVerdictRequested(e.target.checked)
-                            }
-                            className="rounded border-[var(--p-border)] accent-[var(--p-primary)]"
-                          />
-                          <span>درخواست صدور رأی مستقیم از دیوان</span>
-                        </label>
-                      )}
                     </div>
                   )}
 

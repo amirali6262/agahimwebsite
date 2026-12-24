@@ -283,8 +283,8 @@ export const STAGE_DEFINITIONS: Record<CaseStageStateId, StageDefinition> = {
   },
   divan_recomplaint_pending: {
     id: 'divan_recomplaint_pending',
-    label: 'دیوان عدالت · بررسی درخواست رأی مستقیم',
-    shortLabel: 'دیوان · رأی مستقیم',
+    label: 'دیوان عدالت · اعتراض هم‌عرض / رأی مستقیم (م ۶۳)',
+    shortLabel: 'دیوان · م ۶۳',
     stepIndex: 4,
     isDispute: true,
     isFinalized: false,
@@ -414,8 +414,8 @@ export const EVENT_ACTION_CATALOG: Record<CaseEventType, StageActionConfig> = {
   },
   divan_complaint: {
     eventType: 'divan_complaint',
-    title: 'شکایت به دیوان عدالت اداری',
-    subtitle: 'مجاز از همین‌جا (۳ ماه مقیم داخل / ۶ ماه مقیم خارج کشور)',
+    title: 'اعتراض به رأی قطعی مالیاتی (دیوان عدالت اداری)',
+    subtitle: 'شکایت به دیوان علیه برگ قطعی صادره (مهلت ۳ ماه مقیم داخل / ۶ ماه مقیم خارج)',
     badgeText: 'مجاز از همین‌جا',
   },
   divan_verdict: {
@@ -425,13 +425,14 @@ export const EVENT_ACTION_CATALOG: Record<CaseEventType, StageActionConfig> = {
   },
   divan_recomplaint: {
     eventType: 'divan_recomplaint',
-    title: 'شکایت مجدد به دیوان عدالت اداری',
-    subtitle: 'پس از نقض قبلی دیوان و صدور برگ قطعی هم‌عرض (با گزینه درخواست رأی مستقیم)',
+    title: 'اعتراض هم‌عرض / رأی مستقیم (م ۶۳)',
+    subtitle: 'اعتراض به رأی هیأت هم‌عرض با درخواست صدور رأی مستقیم طبق ماده ۶۳ دیوان',
+    badgeText: 'ماده ۶۳',
   },
   divan_direct_decision: {
     eventType: 'divan_direct_decision',
-    title: 'ثبت تصمیم دیوان درباره درخواست رأی مستقیم',
-    subtitle: 'پذیرش و ارجاع به کارشناس رسمی یا رد درخواست و مختومه‌شدن',
+    title: 'ثبت تصمیم دیوان درباره درخواست رأی مستقیم (م ۶۳)',
+    subtitle: 'رد شکایت (مختومه) یا ارجاع به کارشناس رسمی دیوان',
   },
   divan_official_expert: {
     eventType: 'divan_official_expert',
@@ -562,11 +563,10 @@ export function getAllowedActionsForStage(
         actions.push(EVENT_ACTION_CATALOG.supreme_complaint);
       }
       if (flags.allowDivan) {
-        if (ctx.canReappealToDivanAfterParallel) {
-          actions.push(EVENT_ACTION_CATALOG.divan_recomplaint);
-        } else {
-          actions.push(EVENT_ACTION_CATALOG.divan_complaint);
-        }
+        actions.push(
+          EVENT_ACTION_CATALOG.divan_complaint,
+          EVENT_ACTION_CATALOG.divan_recomplaint,
+        );
       }
       if (flags.allowArt251Bis && !ctx.hasArt251Visited) {
         actions.push(EVENT_ACTION_CATALOG.art251_objection);
@@ -593,6 +593,7 @@ export function getAllowedActionsForStage(
     case 'divan_recomplaint_pending': {
       const actions: StageActionConfig[] = [
         EVENT_ACTION_CATALOG.divan_direct_decision,
+        EVENT_ACTION_CATALOG.divan_final_verdict,
       ];
       if (flags.allowArt251Bis && !ctx.hasArt251Visited) {
         actions.push(EVENT_ACTION_CATALOG.art251_objection);
@@ -621,9 +622,8 @@ export function getAllowedActionsForStage(
         !ctx.hasDivanVisitedOnCurrentSheet
       ) {
         actions.push(
-          ctx.canReappealToDivanAfterParallel
-            ? EVENT_ACTION_CATALOG.divan_recomplaint
-            : EVENT_ACTION_CATALOG.divan_complaint,
+          EVENT_ACTION_CATALOG.divan_complaint,
+          EVENT_ACTION_CATALOG.divan_recomplaint,
         );
       }
       return actions;

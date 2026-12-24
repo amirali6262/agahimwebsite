@@ -1175,13 +1175,13 @@ export function deriveTaxCaseState(
           isArt251SuspendedForDivan = true;
           notes.push(STAGE_LEGAL_NOTES.art251SuspendedForDivanInfo);
         }
-        if (evt.directVerdictRequested) {
+        if (evt.directVerdictRequested !== false) {
           stageId = 'divan_recomplaint_pending';
           hasOfficialExpertRecorded = false;
           nextDeadline = {
             date: null,
             kind: 'none',
-            label: 'در انتظار تصمیم دیوان درباره درخواست رأی مستقیم',
+            label: 'در انتظار رأی مستقیم یا رد شکایت دیوان عدالت (ماده ۶۳)',
           };
         } else {
           stageId = 'divan_pending';
