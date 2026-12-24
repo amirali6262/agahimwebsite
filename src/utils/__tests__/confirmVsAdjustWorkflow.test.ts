@@ -589,8 +589,188 @@ describe('Confirm vs Adjust final/amended sheet rules', () => {
       '1403/06/10',
     );
     expect(supremeParallelState.stageId).toBe('final_sheet_issued');
-    expect(supremeParallelState.allowedActions.map((a) => a.eventType)).toContain(
+    expect(supremeParallelState.allowedActions.map((a) => a.eventType)).toEqual([
       'divan_complaint',
+      'art251_objection',
+      'case_closed',
+    ]);
+  });
+
+  it('hides both Divan options after appeal board until Supreme Council resolves, unlocks first Divan appeal on affirm/parallel, and keeps Art 251 pending independent', () => {
+    const appealBase: NonNullable<TaxCase['events']> = [
+      {
+        id: 'e1',
+        type: 'objection_238',
+        eventDate: '1403/02/15',
+        createdAt: '2024-05-04T00:00:00.000Z',
+      },
+      {
+        id: 'e2',
+        type: 'art238_result',
+        eventDate: '1403/02/25',
+        art238Outcome: 'disagreement',
+        createdAt: '2024-05-14T00:00:00.000Z',
+      },
+      {
+        id: 'e3',
+        type: 'board_invite',
+        boardLevel: 'primary',
+        eventDate: '1403/03/01',
+        notificationDate: '1403/03/01',
+        hearingDate: '1403/03/10',
+        createdAt: '2024-05-21T00:00:00.000Z',
+      },
+      {
+        id: 'e4',
+        type: 'board_verdict',
+        boardLevel: 'primary',
+        eventDate: '1403/03/15',
+        notificationDate: '1403/03/16',
+        verdictOutcome: 'confirm_as_is',
+        createdAt: '2024-06-04T00:00:00.000Z',
+      },
+      {
+        id: 'e5',
+        type: 'board_primary_post_verdict',
+        eventDate: '1403/03/20',
+        primaryPostVerdictChoice: 'objection',
+        createdAt: '2024-06-09T00:00:00.000Z',
+      },
+      {
+        id: 'e6',
+        type: 'board_invite',
+        boardLevel: 'appeal',
+        eventDate: '1403/04/01',
+        notificationDate: '1403/04/01',
+        hearingDate: '1403/04/20',
+        createdAt: '2024-06-21T00:00:00.000Z',
+      },
+      {
+        id: 'e7',
+        type: 'board_verdict',
+        boardLevel: 'appeal',
+        eventDate: '1403/04/25',
+        notificationDate: '1403/04/26',
+        verdictOutcome: 'confirm_as_is',
+        createdAt: '2024-07-15T00:00:00.000Z',
+      },
+    ];
+
+    const beforeSupremeState = deriveTaxCaseState(
+      makeAssessmentCase(appealBase),
+      '1403/05/01',
     );
+    expect(beforeSupremeState.stageId).toBe('final_sheet_issued');
+    expect(beforeSupremeState.hasAppealBoardVisited).toBe(true);
+    expect(beforeSupremeState.allowedActions.map((a) => a.eventType)).toEqual([
+      'supreme_complaint',
+      'art251_objection',
+      'case_closed',
+    ]);
+
+    const afterSupremeAffirm = deriveTaxCaseState(
+      makeAssessmentCase([
+        ...appealBase,
+        {
+          id: 'e8',
+          type: 'supreme_complaint',
+          eventDate: '1403/05/10',
+          documentNumber: 'SC-AFF',
+          createdAt: '2024-07-31T00:00:00.000Z',
+        },
+        {
+          id: 'e9',
+          type: 'supreme_verdict',
+          eventDate: '1403/06/01',
+          notificationDate: '1403/06/02',
+          supremeOutcome: 'affirm',
+          createdAt: '2024-08-22T00:00:00.000Z',
+        },
+      ]),
+      '1403/06/10',
+    );
+    expect(afterSupremeAffirm.stageId).toBe('final_sheet_issued');
+    expect(afterSupremeAffirm.hasSupremeCouncilAffirmed).toBe(true);
+    expect(afterSupremeAffirm.nextDeadline.date).toBe('1403/09/02');
+    expect(afterSupremeAffirm.allowedActions.map((a) => a.eventType)).toEqual([
+      'divan_complaint',
+      'art251_objection',
+      'case_closed',
+    ]);
+
+    const art251BeforeSupreme = deriveTaxCaseState(
+      makeAssessmentCase([
+        ...appealBase,
+        {
+          id: 'e8',
+          type: 'art251_objection',
+          eventDate: '1403/05/05',
+          createdAt: '2024-07-26T00:00:00.000Z',
+        },
+      ]),
+      '1403/05/10',
+    );
+    expect(art251BeforeSupreme.stageId).toBe('final_sheet_issued');
+    expect(art251BeforeSupreme.art251TrackStatus).toBe('pending');
+    expect(art251BeforeSupreme.statusLabel).toContain('۲۵۱ مکرر فعال');
+    expect(art251BeforeSupreme.nextDeadline.date).toBe('1403/05/26');
+    expect(art251BeforeSupreme.allowedActions.map((a) => a.eventType)).toEqual([
+      'supreme_complaint',
+      'art251_verdict',
+      'case_closed',
+    ]);
+
+    const art251ConfirmedWhileSupremeOpen = deriveTaxCaseState(
+      makeAssessmentCase([
+        ...appealBase,
+        {
+          id: 'e8',
+          type: 'art251_objection',
+          eventDate: '1403/05/05',
+          createdAt: '2024-07-26T00:00:00.000Z',
+        },
+        {
+          id: 'e9',
+          type: 'art251_verdict',
+          eventDate: '1403/05/12',
+          verdictOutcome: 'confirm_as_is',
+          createdAt: '2024-08-02T00:00:00.000Z',
+        },
+      ]),
+      '1403/05/15',
+    );
+    expect(art251ConfirmedWhileSupremeOpen.stageId).toBe('final_sheet_issued');
+    expect(art251ConfirmedWhileSupremeOpen.art251TrackStatus).toBe(
+      'verdict_confirmed',
+    );
+    expect(
+      art251ConfirmedWhileSupremeOpen.allowedActions.map((a) => a.eventType),
+    ).toEqual(['supreme_complaint', 'case_closed']);
+
+    const concurrentSupremeAndArt251 = deriveTaxCaseState(
+      makeAssessmentCase([
+        ...appealBase,
+        {
+          id: 'e8',
+          type: 'art251_objection',
+          eventDate: '1403/05/05',
+          createdAt: '2024-07-26T00:00:00.000Z',
+        },
+        {
+          id: 'e9',
+          type: 'supreme_complaint',
+          eventDate: '1403/05/10',
+          documentNumber: 'SC-DUAL',
+          createdAt: '2024-07-31T00:00:00.000Z',
+        },
+      ]),
+      '1403/05/15',
+    );
+    expect(concurrentSupremeAndArt251.stageId).toBe('supreme_council_pending');
+    expect(concurrentSupremeAndArt251.art251TrackStatus).toBe('pending');
+    expect(concurrentSupremeAndArt251.statusLabel).toContain('۲۵۱ مکرر فعال');
+    expect(
+      concurrentSupremeAndArt251.allowedActions.map((a) => a.eventType),
+    ).toEqual(['supreme_verdict', 'art251_verdict']);
   });
 });

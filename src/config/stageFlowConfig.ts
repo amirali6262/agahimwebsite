@@ -505,6 +505,9 @@ export interface StageAllowedContext {
   canReappealToDivanAfterParallel: boolean;
   hasOfficialExpertRecorded: boolean;
   hasSupremeCouncilVisited?: boolean;
+  hasAppealBoardVisited?: boolean;
+  hasSupremeCouncilAffirmed?: boolean;
+  hasParallelBoardAfterSupreme?: boolean;
   hasArt251Visited?: boolean;
   hasDivanVisitedOnCurrentSheet?: boolean;
   hasDivanFinalComplaintVisited?: boolean;
@@ -543,17 +546,37 @@ export function getAllowedActionsForStage(
 
     case 'board_primary_waiting_invite':
     case 'board_appeal_waiting_invite':
-    case 'board_parallel_waiting_invite':
-      return [EVENT_ACTION_CATALOG.board_invite];
+    case 'board_parallel_waiting_invite': {
+      const actions: StageActionConfig[] = [EVENT_ACTION_CATALOG.board_invite];
+      if (flags.allowArt251Bis && !ctx.hasArt251Visited) {
+        actions.push(EVENT_ACTION_CATALOG.art251_objection);
+      } else if (ctx.hasActiveArt251 && !ctx.hasActiveDivan) {
+        actions.push(EVENT_ACTION_CATALOG.art251_verdict);
+      }
+      return actions;
+    }
 
     case 'board_primary_invited':
     case 'board_appeal_invited':
-    case 'board_parallel_invited':
       return [
         EVENT_ACTION_CATALOG.board_expert_order,
         EVENT_ACTION_CATALOG.board_verdict,
         EVENT_ACTION_CATALOG.board_invite,
       ];
+
+    case 'board_parallel_invited': {
+      const actions: StageActionConfig[] = [
+        EVENT_ACTION_CATALOG.board_expert_order,
+        EVENT_ACTION_CATALOG.board_verdict,
+        EVENT_ACTION_CATALOG.board_invite,
+      ];
+      if (flags.allowArt251Bis && !ctx.hasArt251Visited) {
+        actions.push(EVENT_ACTION_CATALOG.art251_objection);
+      } else if (ctx.hasActiveArt251 && !ctx.hasActiveDivan) {
+        actions.push(EVENT_ACTION_CATALOG.art251_verdict);
+      }
+      return actions;
+    }
 
     case 'board_primary_verdict_issued':
       if (isPostAmendedAssessment) {
@@ -582,6 +605,17 @@ export function getAllowedActionsForStage(
 
     case 'final_sheet_issued': {
       const actions: StageActionConfig[] = [];
+      const blockedByPendingSupreme =
+        Boolean(ctx.hasAppealBoardVisited) &&
+        !ctx.canReappealToDivanAfterParallel &&
+        !ctx.hasSupremeCouncilAffirmed &&
+        !ctx.hasParallelBoardAfterSupreme &&
+        !ctx.hasFinalSheetAfterArt251Adjust;
+      const isAfterSupremeResult =
+        !ctx.canReappealToDivanAfterParallel &&
+        (Boolean(ctx.hasSupremeCouncilAffirmed) ||
+          Boolean(ctx.hasParallelBoardAfterSupreme));
+
       if (
         flags.allowSupremeCouncil &&
         !ctx.hasSupremeCouncilVisited &&
@@ -590,14 +624,14 @@ export function getAllowedActionsForStage(
       ) {
         actions.push(EVENT_ACTION_CATALOG.supreme_complaint);
       }
-      if (flags.allowDivan) {
+      if (flags.allowDivan && !blockedByPendingSupreme) {
         if (
           !ctx.hasDivanFinalComplaintVisited &&
           !ctx.canReappealToDivanAfterParallel
         ) {
           actions.push(EVENT_ACTION_CATALOG.divan_complaint);
         }
-        if (!ctx.hasDivanFinalComplaintRejected) {
+        if (!ctx.hasDivanFinalComplaintRejected && !isAfterSupremeResult) {
           actions.push(EVENT_ACTION_CATALOG.divan_recomplaint);
         }
       }
@@ -612,8 +646,15 @@ export function getAllowedActionsForStage(
       return actions;
     }
 
-    case 'supreme_council_pending':
-      return [EVENT_ACTION_CATALOG.supreme_verdict];
+    case 'supreme_council_pending': {
+      const actions: StageActionConfig[] = [EVENT_ACTION_CATALOG.supreme_verdict];
+      if (flags.allowArt251Bis && !ctx.hasArt251Visited) {
+        actions.push(EVENT_ACTION_CATALOG.art251_objection);
+      } else if (ctx.hasActiveArt251 && !ctx.hasActiveDivan) {
+        actions.push(EVENT_ACTION_CATALOG.art251_verdict);
+      }
+      return actions;
+    }
 
     case 'divan_pending': {
       const actions: StageActionConfig[] = [EVENT_ACTION_CATALOG.divan_verdict];
@@ -649,6 +690,15 @@ export function getAllowedActionsForStage(
 
     case 'art251_pending': {
       const actions: StageActionConfig[] = [EVENT_ACTION_CATALOG.art251_verdict];
+      if (
+        flags.allowSupremeCouncil &&
+        !ctx.hasSupremeCouncilVisited &&
+        !ctx.hasDivanFinalComplaintRejected &&
+        !ctx.hasFinalSheetAfterArt251Adjust &&
+        !ctx.canReappealToDivanAfterParallel
+      ) {
+        actions.push(EVENT_ACTION_CATALOG.supreme_complaint);
+      }
       if (
         flags.allowDivan &&
         !ctx.hasActiveDivan &&

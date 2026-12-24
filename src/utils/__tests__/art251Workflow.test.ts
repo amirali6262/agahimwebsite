@@ -95,7 +95,7 @@ describe('Article 251 bis verdict workflow', () => {
     ]);
   });
 
-  it('closes the case directly when confirm_as_is is selected', () => {
+  it('closes only the Art 251 track when confirm_as_is is selected on an open final sheet', () => {
     const tc = makeFinalSheetCase([
       {
         id: 'e1',
@@ -114,7 +114,9 @@ describe('Article 251 bis verdict workflow', () => {
     ]);
 
     const state = deriveTaxCaseState(tc, '1403/05/10');
-    expect(state.stageId).toBe('closed');
-    expect(state.closingReason).toBe('رأی نهایی صادر شد');
+    expect(state.stageId).toBe('final_sheet_issued');
+    expect(state.art251TrackStatus).toBe('verdict_confirmed');
+    expect(state.hasActiveArt251).toBe(false);
+    expect(state.allowedActions.map((a) => a.eventType)).toContain('case_closed');
   });
 });

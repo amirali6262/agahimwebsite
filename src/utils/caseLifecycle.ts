@@ -14,6 +14,7 @@ import {
   getTaxTypeFormConfig,
 } from '../config/taxCaseFormConfig';
 import {
+  Art251TrackStatus,
   BoardInviteRescheduleKind,
   CaseBoardLevel,
   CaseClosingReason,
@@ -67,8 +68,11 @@ export interface DerivedTaxCaseState {
   canReappealToDivanAfterParallel: boolean;
   hasOfficialExpertRecorded: boolean;
   hasSupremeCouncilVisited?: boolean;
+  hasAppealBoardVisited?: boolean;
+  hasSupremeCouncilAffirmed?: boolean;
   hasParallelBoardAfterSupreme?: boolean;
   hasArt251Visited?: boolean;
+  art251TrackStatus?: Art251TrackStatus;
   hasActiveDivan?: boolean;
   hasActiveArt251?: boolean;
   hasArt251AdjustedAwaitingFinalSheet?: boolean;
@@ -476,8 +480,11 @@ export function deriveTaxCaseState(
   let canReappealToDivanAfterParallel = false;
   let hasOfficialExpertRecorded = false;
   let hasSupremeCouncilVisited = false;
+  let hasAppealBoardVisited = false;
+  let hasSupremeCouncilAffirmed = false;
   let hasParallelBoardAfterSupreme = false;
   let hasArt251Visited = false;
+  let art251VerdictOutcome: 'confirm_as_is' | 'adjust' | undefined;
   let hasActiveDivan = false;
   let hasActiveArt251 = false;
   let hasArt251AdjustedAwaitingFinalSheet = false;
@@ -815,6 +822,9 @@ export function deriveTaxCaseState(
             };
           }
         } else {
+          if (lvl === 'appeal') {
+            hasAppealBoardVisited = true;
+          }
           if (lvl === 'parallel' && lastRemandOrigin === 'divan') {
             canReappealToDivanAfterParallel = true;
           }
@@ -1092,6 +1102,7 @@ export function deriveTaxCaseState(
           isCurrentBoardSessionHearing = false;
           lastRemandOrigin = 'supreme_council';
           hasParallelBoardAfterSupreme = false;
+          hasSupremeCouncilAffirmed = false;
           canReappealToDivanAfterParallel = false;
           nextDeadline = {
             date: null,
@@ -1099,12 +1110,22 @@ export function deriveTaxCaseState(
             label: `در انتظار ابلاغ دعوت ${BOARD_LEVEL_LABELS.parallel}`,
           };
         } else {
-          stageId = 'closed';
-          closingReason = 'نقض نشد';
+          hasSupremeCouncilAffirmed = true;
+          stageId = 'final_sheet_issued';
+          boardLevel = undefined;
+          isAwaitingAmendedFinalSheet = false;
+          hasActiveDivan = false;
+          hasDivanVisitedOnCurrentSheet = false;
+          informationalDeadline = undefined;
+          const verdictNotif = evt.notificationDate || evt.eventDate;
+          const divanDeadlineDate = addMonthsToJalaliString(
+            verdictNotif,
+            DEADLINE_CONFIG.divanInsideMonths,
+          );
           nextDeadline = {
-            date: null,
-            kind: 'none',
-            label: 'پرونده مختومه شده است',
+            date: divanDeadlineDate,
+            kind: divanDeadlineDate ? 'user_action' : 'none',
+            label: `عدم نقض در شورای عالی · مهلت شکایت به دیوان عدالت (${toPersianDigits(DEADLINE_CONFIG.divanInsideMonths)} ماه از ابلاغ رأی شورا)`,
           };
         }
         break;
@@ -1296,10 +1317,26 @@ export function deriveTaxCaseState(
       case 'art251_objection': {
         hasArt251Visited = true;
         hasActiveArt251 = true;
+        art251VerdictOutcome = undefined;
+        const isPostFinalMainTrackStage =
+          stageId === 'final_sheet_issued' ||
+          stageId === 'board_parallel_divan_confirmed' ||
+          stageId === 'supreme_council_pending' ||
+          stageId === 'board_parallel_waiting_invite' ||
+          stageId === 'board_parallel_invited' ||
+          stageId === 'divan_pending' ||
+          stageId === 'divan_recomplaint_pending' ||
+          stageId === 'divan_official_expert_pending';
         if (hasActiveDivan) {
           // طبق رویه اجرایی ماده ۲۵۱ مکرر، رسیدگی تا تعیین تکلیف دیوان متوقف می‌ماند
           isArt251SuspendedForDivan = true;
           notes.push(STAGE_LEGAL_NOTES.art251SuspendedForDivanInfo);
+        } else if (isPostFinalMainTrackStage) {
+          // مدل دو مسیره: مسیر اصلی (برگ قطعی/شورا/دیوان) و مهلت آن حفظ می‌شود
+          isArt251SuspendedForDivan = false;
+          notes.push(
+            'اعتراض ماده ۲۵۱ مکرر به‌صورت مستقل در کنار مسیر اصلی ثبت شد؛ مهلت‌ها و مراحل مسیر اصلی همچنان فعال است.',
+          );
         } else {
           stageId = 'art251_pending';
           isArt251SuspendedForDivan = false;
@@ -1316,8 +1353,9 @@ export function deriveTaxCaseState(
         hasArt251Visited = true;
         hasActiveArt251 = false;
         isArt251SuspendedForDivan = false;
-        informationalDeadline = undefined;
         if (evt.verdictOutcome === 'adjust') {
+          art251VerdictOutcome = 'adjust';
+          informationalDeadline = undefined;
           // رأی تعدیل ماده ۲۵۱ مکرر: انتظار صدور برگ قطعی اصلاحی (بدون مهلت یا یادآور)
           stageId = 'awaiting_final_sheet';
           boardLevel = undefined;
@@ -1330,16 +1368,25 @@ export function deriveTaxCaseState(
             label: 'منتظر صدور برگ قطعی اصلاحی',
           };
         } else {
-          // رأی تأیید عین ماده ۲۵۱ مکرر: پرونده مستقیم مختومه می‌شود
-          stageId = 'closed';
+          art251VerdictOutcome = 'confirm_as_is';
           hasArt251AdjustedAwaitingFinalSheet = false;
           isAwaitingAmendedFinalSheet = false;
-          closingReason = 'رأی نهایی صادر شد';
-          nextDeadline = {
-            date: null,
-            kind: 'none',
-            label: 'پرونده مختومه شده است',
-          };
+          if (stageId !== 'art251_pending' && stageId !== 'closed') {
+            // مدل دو مسیره: تأیید عین در ۲۵۱ مکرر فقط مسیر ۲۵۱ مکرر را می‌بندد
+            notes.push(
+              'رأی تأیید عین هیأت ماده ۲۵۱ مکرر ثبت شد و مسیر ۲۵۱ مکرر بسته شد؛ مسیر اصلی پرونده همچنان فعال است.',
+            );
+          } else {
+            // اگر مسیر اصلی دیگری باز نباشد، پرونده مختومه می‌شود
+            informationalDeadline = undefined;
+            stageId = 'closed';
+            closingReason = 'رأی نهایی صادر شد';
+            nextDeadline = {
+              date: null,
+              kind: 'none',
+              label: 'پرونده مختومه شده است',
+            };
+          }
         }
         break;
       }
@@ -1498,6 +1545,9 @@ export function deriveTaxCaseState(
       canReappealToDivanAfterParallel,
       hasOfficialExpertRecorded,
       hasSupremeCouncilVisited,
+      hasAppealBoardVisited,
+      hasSupremeCouncilAffirmed,
+      hasParallelBoardAfterSupreme,
       hasArt251Visited,
       hasDivanVisitedOnCurrentSheet,
       hasDivanFinalComplaintVisited,
@@ -1539,10 +1589,22 @@ export function deriveTaxCaseState(
           ? `${BOARD_LEVEL_LABELS[boardLevel]} · جلسه استماع`
           : stageDef.label;
 
+  const art251TrackStatus: Art251TrackStatus = hasActiveArt251
+    ? isArt251SuspendedForDivan
+      ? 'suspended_for_divan'
+      : 'pending'
+    : art251VerdictOutcome === 'adjust'
+      ? 'verdict_adjusted'
+      : art251VerdictOutcome === 'confirm_as_is'
+        ? 'verdict_confirmed'
+        : 'not_filed';
+
   const computedStatusLabel =
     isArt251SuspendedForDivan && stageId !== 'art251_pending' && stageId !== 'closed'
       ? `${baseStatusLabel} · ۲۵۱ مکرر ثبت‌شده (متوقف تا رأی دیوان)`
-      : baseStatusLabel;
+      : hasActiveArt251 && stageId !== 'art251_pending' && stageId !== 'closed'
+        ? `${baseStatusLabel} · ۲۵۱ مکرر فعال`
+        : baseStatusLabel;
 
   return {
     engine: 'events',
@@ -1557,8 +1619,11 @@ export function deriveTaxCaseState(
     canReappealToDivanAfterParallel,
     hasOfficialExpertRecorded,
     hasSupremeCouncilVisited,
+    hasAppealBoardVisited,
+    hasSupremeCouncilAffirmed,
     hasParallelBoardAfterSupreme,
     hasArt251Visited,
+    art251TrackStatus,
     hasActiveDivan,
     hasActiveArt251,
     hasArt251AdjustedAwaitingFinalSheet,

@@ -24,6 +24,8 @@ import {
   CASE_CLOSING_REASONS,
   DEADLINE_CONFIG,
   EVENT_ACTION_CATALOG,
+  POST_FINAL_SHEET_CONFIG,
+  STAGE_DEFINITIONS,
   STAGE_LEGAL_NOTES,
 } from '../../config/stageFlowConfig';
 import {
@@ -881,7 +883,11 @@ function buildStageSpec(
       return {
         question: derived.canReappealToDivanAfterParallel
           ? 'تصمیم بعدی پس از برگ قطعی اصلاحی هیأت هم‌عرض دیوان چیست؟'
-          : 'تصمیم بعدی برای برگ قطعی چیست؟',
+          : derived.hasSupremeCouncilAffirmed
+            ? 'تصمیم بعدی پس از رأی عدم نقض شورای عالی مالیاتی چیست؟'
+            : derived.hasParallelBoardAfterSupreme
+              ? 'تصمیم بعدی پس از رأی هیأت هم‌عرض شورای عالی مالیاتی چیست؟'
+              : 'تصمیم بعدی برای برگ قطعی چیست؟',
         options: opts,
       };
     }
@@ -892,11 +898,13 @@ function buildStageSpec(
         options: [
           {
             id: 'supreme_affirm',
-            title: 'عدم نقض (مختومه)',
-            subtitle: 'تأیید رأی قبلی و بسته شدن پرونده',
+            title: 'عدم نقض (تأیید رأی)',
+            subtitle:
+              'تأیید رأی قبلی و باز شدن امکان شکایت به دیوان عدالت اداری یا ماده ۲۵۱ مکرر',
             eventType: 'supreme_verdict',
             supremeOutcome: 'affirm',
-            previewText: 'با ثبت، پرونده با دلیل «نقض نشد» مختومه می‌شود.',
+            previewText:
+              'با ثبت، پرونده به مرحلهٔ «برگ قطعی» برمی‌گردد و مهلت ۳ ماههٔ اعتراض اول دیوان عدالت اداری (و ماده ۲۵۱ مکرر در صورت طی نشدن قبلی) فعال می‌شود.',
           },
           {
             id: 'supreme_remand',
@@ -1112,6 +1120,18 @@ function buildStageSpec(
           eventType: 'divan_recomplaint',
           previewText:
             'با ثبت، پرونده وارد مرحلهٔ «اعتراض هم‌عرض / رأی مستقیم (م ۶۳)» می‌شود و رسیدگی ماده ۲۵۱ مکرر تا تعیین تکلیف نهایی دیوان متوقف می‌ماند.',
+        });
+      }
+      if (allowedSet.has('supreme_complaint')) {
+        opts.push({
+          id: 'supreme_complaint_parallel',
+          title: 'ثبت هم‌زمان شکایت به شورای عالی مالیاتی',
+          subtitle:
+            'رسیدگی شورای عالی در کنار پرونده ماده ۲۵۱ مکرر به‌صورت هم‌زمان ثبت می‌شود',
+          badgeText: 'ثبت هم‌زمان',
+          eventType: 'supreme_complaint',
+          previewText:
+            'با ثبت، پرونده وارد مرحلهٔ «شورای عالی مالیاتی» می‌شود و مسیر ماده ۲۵۱ مکرر نیز فعال باقی می‌ماند.',
         });
       }
       return {
@@ -1490,6 +1510,88 @@ export const EventsCaseWorkflowModal: React.FC<
       initialSelectedEventType,
     ),
   );
+  const [activeTrackTab, setActiveTrackTab] = useState<'main' | 'art251'>(() =>
+    initialSelectedEventType === 'art251_objection' ||
+    initialSelectedEventType === 'art251_verdict'
+      ? 'art251'
+      : 'main',
+  );
+
+  const showDualTrackTabs =
+    !isInsertBeforeMode &&
+    !editingEvent &&
+    POST_FINAL_SHEET_CONFIG.allowArt251Bis &&
+    (derived.stageId === 'final_sheet_issued' ||
+      derived.stageId === 'board_parallel_divan_confirmed' ||
+      derived.stageId === 'supreme_council_pending' ||
+      derived.stageId === 'board_parallel_waiting_invite' ||
+      derived.stageId === 'board_parallel_invited' ||
+      derived.stageId === 'divan_pending' ||
+      derived.stageId === 'divan_recomplaint_pending' ||
+      derived.stageId === 'divan_official_expert_pending');
+
+  const mainTrackOptions = useMemo(
+    () =>
+      stageSpec.options.filter(
+        (o) =>
+          o.eventType !== 'art251_objection' && o.eventType !== 'art251_verdict',
+      ),
+    [stageSpec.options],
+  );
+
+  const art251TrackOptions = useMemo<StageQuestionOption[]>(() => {
+    const allowedSet = new Set(derived.allowedActions.map((a) => a.eventType));
+    if (
+      derived.art251TrackStatus === 'not_filed' &&
+      allowedSet.has('art251_objection')
+    ) {
+      return [
+        {
+          id: 'art251_objection_dual',
+          title: 'ثبت اعتراض ماده ۲۵۱ مکرر',
+          subtitle:
+            'ثبت مستقل در کنار مسیر اصلی دادرسی؛ مهلت‌های شورای عالی و دیوان حفظ می‌شوند',
+          badgeText: 'مسیر موازی',
+          eventType: 'art251_objection',
+          previewText:
+            'اعتراض ماده ۲۵۱ مکرر به‌صورت مستقل در کنار مسیر اصلی ثبت می‌شود و وضعیت یا مهلت مسیر اصلی تغییر نمی‌کند.',
+        },
+      ];
+    }
+    if (
+      derived.art251TrackStatus === 'pending' &&
+      allowedSet.has('art251_verdict')
+    ) {
+      return [
+        {
+          id: 'art251_verdict_confirm_dual',
+          title: 'برگ قطعی عیناً تأیید شد',
+          subtitle:
+            'فقط مسیر ماده ۲۵۱ مکرر بسته می‌شود؛ مسیر اصلی پرونده فعال می‌ماند',
+          eventType: 'art251_verdict',
+          verdictOutcome: 'confirm_as_is',
+          previewText:
+            'با ثبت، فقط مسیر ماده ۲۵۱ مکرر با رأی تأیید عین بسته می‌شود و مسیر اصلی (شورای عالی / دیوان / برگ قطعی) همچنان باز و فعال می‌ماند.',
+        },
+        {
+          id: 'art251_verdict_adjust_dual',
+          title: 'تعدیل مالیات صورت پذیرفت',
+          subtitle: 'انتقال به مرحلهٔ انتظار صدور برگ قطعی اصلاحی (بدون یادآور)',
+          eventType: 'art251_verdict',
+          verdictOutcome: 'adjust',
+          previewText:
+            'با ثبت، پرونده به مرحلهٔ «منتظر صدور برگ قطعی اصلاحی» می‌رود و ارقام جدید در آن مرحله ثبت می‌شوند.',
+        },
+      ];
+    }
+    return [];
+  }, [derived.art251TrackStatus, derived.allowedActions]);
+
+  const visibleOptions = showDualTrackTabs
+    ? activeTrackTab === 'art251'
+      ? art251TrackOptions
+      : mainTrackOptions
+    : stageSpec.options;
 
   const defaultInsertEventDate = targetAfterEvent?.eventDate ?? todayStr;
   const priorInviteEvent = useMemo(() => {
@@ -1742,6 +1844,11 @@ export const EventsCaseWorkflowModal: React.FC<
       ? {question: shortcutOpt.title, options: [shortcutOpt]}
       : baseSpec;
     setSelectedOptionId(findMatchingOptionId(spec.options, targetEvt, preselect));
+    setActiveTrackTab(
+      preselect === 'art251_objection' || preselect === 'art251_verdict'
+        ? 'art251'
+        : 'main',
+    );
     setEventDate(targetEvt?.eventDate ?? todayStr);
     setNotificationDate(
       targetEvt?.notificationDate ?? targetEvt?.eventDate ?? todayStr,
@@ -1880,10 +1987,10 @@ export const EventsCaseWorkflowModal: React.FC<
 
   const activeOption = useMemo(
     () =>
-      stageSpec.options.find((o) => o.id === selectedOptionId) ??
-      stageSpec.options[0] ??
+      visibleOptions.find((o) => o.id === selectedOptionId) ??
+      visibleOptions[0] ??
       null,
-    [stageSpec.options, selectedOptionId],
+    [visibleOptions, selectedOptionId],
   );
 
   const selectedType: CaseEventType | null = activeOption?.eventType ?? null;
@@ -3092,8 +3199,13 @@ export const EventsCaseWorkflowModal: React.FC<
   // Preview message above submit buttons
   const activePreviewText = activeOption?.previewText ?? '';
 
-  const showMultipleChoiceCards = stageSpec.options.length > 1;
-  const displayQuestion = stageSpec.question;
+  const showMultipleChoiceCards = visibleOptions.length > 1;
+  const displayQuestion =
+    showDualTrackTabs && activeTrackTab === 'art251'
+      ? derived.art251TrackStatus === 'pending'
+        ? 'رأی هیأت ماده ۲۵۱ مکرر را ثبت کنید'
+        : 'مسیر موازی ماده ۲۵۱ مکرر'
+      : stageSpec.question;
 
   return (
     <div
@@ -3480,8 +3592,119 @@ export const EventsCaseWorkflowModal: React.FC<
               </div>
             </div>
           ) : (
+            <div className="w-full my-auto flex flex-col gap-3">
+              {showDualTrackTabs && (() => {
+                const art251Status = derived.art251TrackStatus ?? 'not_filed';
+                const art251StatusBadge =
+                  art251Status === 'pending'
+                    ? 'در حال رسیدگی'
+                    : art251Status === 'suspended_for_divan'
+                      ? 'متوقف تا رأی دیوان'
+                      : art251Status === 'verdict_confirmed'
+                        ? 'رأی صادر شد · تأیید عین'
+                        : art251Status === 'verdict_adjusted'
+                          ? 'رأی صادر شد · تعدیل'
+                          : 'ثبت‌نشده';
+                const art251StatusColor =
+                  art251Status === 'pending'
+                    ? 'bg-[var(--p-warning-bg)] text-[var(--p-warning-text)]'
+                    : art251Status === 'suspended_for_divan'
+                      ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+                      : art251Status === 'verdict_confirmed' ||
+                          art251Status === 'verdict_adjusted'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-[var(--p-surface-low)] text-[var(--p-text-muted)]';
+                return (
+                  <div
+                    role="tablist"
+                    aria-label="مسیرهای رسیدگی پرونده"
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-2xl border border-[var(--p-border)] bg-[var(--p-surface-card)] p-1.5 shadow-sm"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTrackTab === 'main'}
+                      onClick={() => {
+                        setActiveTrackTab('main');
+                        setSelectedOptionId(mainTrackOptions[0]?.id ?? '');
+                        setShowErrors(false);
+                        setSubmitError('');
+                      }}
+                      className={`rounded-xl border px-3 py-2 text-right transition-all flex items-center justify-between gap-2 ${
+                        activeTrackTab === 'main'
+                          ? 'border-[var(--p-primary)] bg-[var(--p-surface-container)] ring-1 ring-[var(--p-primary)]'
+                          : 'border-transparent bg-transparent hover:bg-[var(--p-surface-low)]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-[var(--p-text)]">
+                          مسیر اصلی دادرسی
+                        </div>
+                        <div className="text-[10px] text-[var(--p-text-muted)] truncate">
+                          برگ قطعی · شورای عالی · دیوان عدالت
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-md bg-[var(--p-primary)] text-[var(--p-on-primary)] px-2 py-0.5 text-[10px] font-bold">
+                        {STAGE_DEFINITIONS[derived.stageId]?.shortLabel ??
+                          derived.statusLabel}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTrackTab === 'art251'}
+                      onClick={() => {
+                        setActiveTrackTab('art251');
+                        setSelectedOptionId(art251TrackOptions[0]?.id ?? '');
+                        setShowErrors(false);
+                        setSubmitError('');
+                      }}
+                      className={`rounded-xl border px-3 py-2 text-right transition-all flex items-center justify-between gap-2 ${
+                        activeTrackTab === 'art251'
+                          ? 'border-[var(--p-primary)] bg-[var(--p-surface-container)] ring-1 ring-[var(--p-primary)]'
+                          : 'border-transparent bg-transparent hover:bg-[var(--p-surface-low)]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-[var(--p-text)]">
+                          ماده ۲۵۱ مکرر (مسیر موازی)
+                        </div>
+                        <div className="text-[10px] text-[var(--p-text-muted)] truncate">
+                          ثبت و پیگیری مستقل در کنار مسیر اصلی
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold ${art251StatusColor}`}
+                      >
+                        {art251StatusBadge}
+                      </span>
+                    </button>
+                  </div>
+                );
+              })()}
+
+              {showDualTrackTabs &&
+              activeTrackTab === 'art251' &&
+              art251TrackOptions.length === 0 ? (
+                <div className="rounded-2xl border border-[var(--p-border)] bg-[var(--p-surface-card)] p-6 text-center space-y-2 shadow-sm">
+                  <h3 className="text-sm sm:text-base font-extrabold text-[var(--p-text)]">
+                    {derived.art251TrackStatus === 'suspended_for_divan'
+                      ? 'رسیدگی ماده ۲۵۱ مکرر تا صدور رأی دیوان متوقف است'
+                      : derived.art251TrackStatus === 'verdict_confirmed'
+                        ? 'رأی تأیید عین هیأت ماده ۲۵۱ مکرر ثبت شده است'
+                        : derived.art251TrackStatus === 'verdict_adjusted'
+                          ? 'رأی تعدیل هیأت ماده ۲۵۱ مکرر ثبت شده است'
+                          : 'درخواست ماده ۲۵۱ مکرر در این وضعیت قابل ثبت نیست'}
+                  </h3>
+                  <p className="text-xs text-[var(--p-text-muted)]">
+                    {derived.art251TrackStatus === 'suspended_for_divan'
+                      ? 'پس از تعیین تکلیف دیوان عدالت اداری (در صورت رد شکایت)، امکان ثبت رأی نهایی ماده ۲۵۱ مکرر دوباره فعال می‌شود.'
+                      : 'مسیر اصلی دادرسی پرونده مستقل است و می‌توانید از تب «مسیر اصلی دادرسی» ادامهٔ مراحل را ثبت کنید.'}
+                  </p>
+                </div>
+              ) : (
             <div
-              className={`w-full my-auto ${
+              className={`w-full ${
                 showMultipleChoiceCards
                   ? 'grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-start'
                   : 'flex flex-col gap-3'
@@ -3552,7 +3775,7 @@ export const EventsCaseWorkflowModal: React.FC<
                     role="radiogroup"
                     aria-label={displayQuestion}
                   >
-                    {stageSpec.options.map((opt) => {
+                    {visibleOptions.map((opt) => {
                       const selected = activeOption?.id === opt.id;
                       return (
                         <button
@@ -4792,6 +5015,8 @@ export const EventsCaseWorkflowModal: React.FC<
                     </div>
                   )}
                 </div>
+              )}
+            </div>
               )}
             </div>
           )}

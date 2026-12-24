@@ -244,6 +244,13 @@ export type CaseStageStateId =
   | 'executive_216_pending'
   | 'closed';
 
+export type Art251TrackStatus =
+  | 'not_filed'
+  | 'pending'
+  | 'suspended_for_divan'
+  | 'verdict_confirmed'
+  | 'verdict_adjusted';
+
 export type CaseEventType =
   | 'objection_238'
   | 'accept_assessment'
