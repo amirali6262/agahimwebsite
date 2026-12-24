@@ -540,7 +540,8 @@ function buildStageSpec(
           {
             id: 'art238_agreement',
             title: 'توافق شد',
-            subtitle: 'ارقام جدید را وارد می‌کنید',
+            subtitle:
+              'ارقام جدید را وارد می‌کنید، سپس برگ تشخیص اصلاحی وارد می‌شود سپس برگ قطعی صادر می‌شود',
             eventType: 'art238_result',
             art238Outcome: 'agreement',
             previewText:
@@ -558,7 +559,7 @@ function buildStageSpec(
           {
             id: 'art238_compliance',
             title: 'تمکین کردم',
-            subtitle: 'برگ تشخیص را پذیرفتم',
+            subtitle: 'برگ تشخیص را پذیرفتم، سپس برگ قطعی صادر می‌شود',
             eventType: 'art238_result',
             art238Outcome: 'compliance',
             previewText: 'با ثبت، پرونده به مرحلهٔ «منتظر برگ قطعی» می‌رود.',
