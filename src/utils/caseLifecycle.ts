@@ -1594,10 +1594,16 @@ export function validateCaseEventInput(
   const fieldErrors: Record<string, string> = {};
   const warnings: string[] = [];
 
-  // Verify action is allowed in current stage
-  const isAllowed = state.allowedActions.some(
-    (a) => a.eventType === input.type,
-  );
+  // Verify action is allowed in current stage (or is an executive row-menu shortcut on final_sheet_issued)
+  const isExecutiveShortcut =
+    state.stageId === 'final_sheet_issued' &&
+    !state.hasFinalSheetAfterArt251Adjust &&
+    (input.type === 'executive_order_issued' ||
+      input.type === 'installment_agreement' ||
+      input.type === 'penalty_forgiveness_191');
+  const isAllowed =
+    isExecutiveShortcut ||
+    state.allowedActions.some((a) => a.eventType === input.type);
   if (!isAllowed) {
     fieldErrors.form = 'این اقدام در وضعیت فعلی پرونده مجاز نیست.';
   }
@@ -2174,9 +2180,15 @@ export function updateCaseEventInPlace(
       events: simActive,
     };
     const simState = deriveTaxCaseState(simCase, todayStr);
-    const isNextAllowed = simState.allowedActions.some(
-      (a) => a.eventType === nextEvt.type,
-    );
+    const isNextExecShortcut =
+      simState.stageId === 'final_sheet_issued' &&
+      !simState.hasFinalSheetAfterArt251Adjust &&
+      (nextEvt.type === 'executive_order_issued' ||
+        nextEvt.type === 'installment_agreement' ||
+        nextEvt.type === 'penalty_forgiveness_191');
+    const isNextAllowed =
+      isNextExecShortcut ||
+      simState.allowedActions.some((a) => a.eventType === nextEvt.type);
 
     if (!isNextAllowed) {
       const remainingCount = activeEvents.length - k;
@@ -2317,9 +2329,15 @@ export function inspectEventDeletionImpact(
       events: simActive,
     };
     const simState = deriveTaxCaseState(simCase, todayStr);
-    const isNextAllowed = simState.allowedActions.some(
-      (a) => a.eventType === nextEvt.type,
-    );
+    const isNextExecShortcut =
+      simState.stageId === 'final_sheet_issued' &&
+      !simState.hasFinalSheetAfterArt251Adjust &&
+      (nextEvt.type === 'executive_order_issued' ||
+        nextEvt.type === 'installment_agreement' ||
+        nextEvt.type === 'penalty_forgiveness_191');
+    const isNextAllowed =
+      isNextExecShortcut ||
+      simState.allowedActions.some((a) => a.eventType === nextEvt.type);
     const nextVal = validateCaseEventInput(
       simCase,
       eventToValidationInput(nextEvt),
@@ -2534,9 +2552,15 @@ export function insertCaseEventsBefore(
       events: simActive,
     };
     const simState = deriveTaxCaseState(simCase, todayStr);
-    const isNextAllowed = simState.allowedActions.some(
-      (a) => a.eventType === nextEvt.type,
-    );
+    const isNextExecShortcut =
+      simState.stageId === 'final_sheet_issued' &&
+      !simState.hasFinalSheetAfterArt251Adjust &&
+      (nextEvt.type === 'executive_order_issued' ||
+        nextEvt.type === 'installment_agreement' ||
+        nextEvt.type === 'penalty_forgiveness_191');
+    const isNextAllowed =
+      isNextExecShortcut ||
+      simState.allowedActions.some((a) => a.eventType === nextEvt.type);
 
     if (!isNextAllowed) {
       const remainingCount = activeEvents.length - k;

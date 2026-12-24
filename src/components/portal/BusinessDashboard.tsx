@@ -1,18 +1,21 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
   Archive,
-  ArrowRight,
+  ArrowLeftRight,
   Banknote,
   BarChart3,
   BellRing,
   Building2,
+  CalendarClock,
   CalendarDays,
+  CheckCircle2,
   ChevronLeft,
   Clock,
   Edit3,
   FilePenLine,
   FileSpreadsheet,
   FileText,
+  FileWarning,
   FolderPlus,
   Gavel,
   History,
@@ -21,8 +24,8 @@ import {
   List,
   ListTodo,
   MessageSquare,
-  PanelRightClose,
-  PanelRightOpen,
+  MoreVertical,
+  Percent,
   Plus,
   Printer,
   ReceiptText,
@@ -124,8 +127,6 @@ interface BusinessDashboardProps {
   onSendDeadlineSms: (taxCase: TaxCase, daysRemaining: number) => void;
   activeTab: DashboardTab;
   onChangeTab: (tab: DashboardTab) => void;
-  sidebarCompact?: boolean;
-  onToggleSidebar?: () => void;
 }
 
 export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
@@ -143,8 +144,6 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   onSendDeadlineSms,
   activeTab,
   onChangeTab,
-  sidebarCompact: controlledSidebarCompact,
-  onToggleSidebar: controlledToggleSidebar,
 }) => {
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [editingCase, setEditingCase] = useState<TaxCase | null>(null);
@@ -167,35 +166,29 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   const [deleteConfirmChain, setDeleteConfirmChain] =
     useState<TaxCaseChain | null>(null);
   const [paymentsCaseId, setPaymentsCaseId] = useState<string | null>(null);
-  const [localSidebarCompact, setLocalSidebarCompact] = useState<boolean>(
-    () => {
-      try {
-        return window.localStorage.getItem('agahim_sidebar_compact') === 'true';
-      } catch {
-        return false;
-      }
-    },
-  );
-  const sidebarCompact = controlledSidebarCompact ?? localSidebarCompact;
+  const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
   const [expandedBreakdowns, setExpandedBreakdowns] = useState<
     Record<string, boolean>
   >({});
 
-  const toggleSidebarPinned = () => {
-    if (controlledToggleSidebar) {
-      controlledToggleSidebar();
-      return;
-    }
-    setLocalSidebarCompact((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem('agahim_sidebar_compact', String(next));
-      } catch {
-        // ignore storage errors
+  useEffect(() => {
+    if (!openRowMenuId) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target || !target.closest('[data-row-menu-cell]')) {
+        setOpenRowMenuId(null);
       }
-      return next;
-    });
-  };
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenRowMenuId(null);
+    };
+    document.addEventListener('click', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('click', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [openRowMenuId]);
 
   const toggleBreakdown = (caseId: string) => {
     setExpandedBreakdowns((prev) => ({...prev, [caseId]: !prev[caseId]}));
@@ -1274,19 +1267,29 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   };
 
   const renderChainsTable = (items: TaxCaseChain[]) => (
-          <div className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] overflow-hidden">
-      <div className="overflow-x-auto ml-[38px]">
-        <table className="w-full text-right border-collapse">
+    <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] overflow-visible">
+      <div className="overflow-x-auto lg:overflow-visible">
+        <table className="w-full min-w-[780px] lg:min-w-0 table-fixed text-right border-collapse">
           <thead>
-            <tr className="border-b border-[var(--p-border)] bg-[var(--p-surface-low)] text-[11px] font-semibold text-[var(--p-text-muted)]">
-              <th className="py-1.5 px-3">پرونده</th>
-              <th className="py-2.5 px-4">مبلغ کل بدهی</th>
-              <th className="py-2.5 px-4">وضعیت پرونده</th>
-              <th className="py-2.5 px-4">مهلت اقدام</th>
-              <th className="no-print py-2.5 px-4 text-left">اقدام بعدی و ابزارها</th>
+            <tr className="bg-[var(--p-surface-low)] border-b border-[var(--p-border)]">
+              <th className="w-[27%] px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)] rounded-tr-2xl">
+                پرونده و دوره
+              </th>
+              <th className="w-[22%] px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)]">
+                وضعیت و مستند
+              </th>
+              <th className="w-[14%] px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)]">
+                مهلت اقدام
+              </th>
+              <th className="w-[17%] px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)]">
+                وضعیت مالی
+              </th>
+              <th className="no-print w-[20%] px-2.5 py-2.5 text-xs font-semibold text-[var(--p-text-muted)] text-left rounded-tl-2xl">
+                اقدامات
+              </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--p-border)] text-xs">
+          <tbody className="divide-y divide-[var(--p-border)]">
             {items.map((chain) => {
               const latest = chain.latestCase;
               const isEvents = resolveCaseEngine(latest) === 'events';
@@ -1302,6 +1305,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
               const finalIssued = isEvents
                 ? (derived?.isFinalized ?? false)
                 : latest.documentType === 'برگ قطعی' ||
+                  latest.documentType === 'برگ اجرایی' ||
                   (latest.workflowStatus ?? '').includes('برگ قطعی');
               const effectiveDueDateForStatus = isEvents
                 ? (derived?.nextDeadline.date ||
@@ -1338,6 +1342,150 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   ) ?? 0),
                 0,
               );
+              const paymentSummary = getCasePaymentSummary(
+                latest,
+                chain.currentDebtRials,
+              );
+              const isClosedOrSettled =
+                paymentSummary.isFullyPaid ||
+                (isEvents && derived?.stageId === 'closed');
+              const referralCount = latest.specialistReferrals?.length ?? 0;
+              const isMenuOpen = openRowMenuId === chain.id;
+
+              const isEligibleForExecMenu = Boolean(
+                isEvents &&
+                  derived &&
+                  ((derived.stageId === 'final_sheet_issued' &&
+                    !derived.hasFinalSheetAfterArt251Adjust) ||
+                    derived.stageId === 'executive_order_active' ||
+                    derived.stageId === 'executive_216_pending'),
+              );
+              const canShowIssueExecutiveOrder = Boolean(
+                isEvents &&
+                  derived?.stageId === 'final_sheet_issued' &&
+                  !derived.hasFinalSheetAfterArt251Adjust,
+              );
+              const canShowForgiveness191 = Boolean(
+                isEvents &&
+                  derived &&
+                  ((derived.stageId === 'final_sheet_issued' &&
+                    !derived.hasFinalSheetAfterArt251Adjust) ||
+                    derived.stageId === 'executive_order_active'),
+              );
+
+              const openExecutiveShortcut = (eventType: CaseEventType) => {
+                setOpenRowMenuId(null);
+                setPreselectedEventType(eventType);
+                setWorkflowStepCursor(undefined);
+                setWorkflowInsertBeforeEventId(undefined);
+                setWorkflowCaseId(latest.id);
+              };
+
+              const secondaryMetaText = (() => {
+                if (isEvents && derived) {
+                  const lastWithHearing = [...derived.activeEvents]
+                    .reverse()
+                    .find((e) => e.type === 'board_invite' && e.hearingDate);
+                  if (
+                    derived.stageId.endsWith('_invited') &&
+                    lastWithHearing?.hearingDate
+                  ) {
+                    return `رسیدگی: ${toPersianDigits(lastWithHearing.hearingDate)}${
+                      lastWithHearing.hearingTime
+                        ? ` · ${toPersianDigits(lastWithHearing.hearingTime)}`
+                        : ''
+                    }${
+                      lastWithHearing.hearingLocation
+                        ? ` · ${lastWithHearing.hearingLocation}`
+                        : ''
+                    }`;
+                  }
+                  const lastExpert = [...derived.activeEvents]
+                    .reverse()
+                    .find(
+                      (e) =>
+                        (e.type === 'board_expert_order' ||
+                          e.type === 'art238_expert_order' ||
+                          e.type === 'divan_official_expert') &&
+                        (e.expertName || e.documentNumber),
+                    );
+                  if (lastExpert) {
+                    return `کارشناس: ${
+                      lastExpert.expertName ||
+                      toPersianDigits(lastExpert.documentNumber || '')
+                    }`;
+                  }
+                  const lastVerdict = [...derived.activeEvents]
+                    .reverse()
+                    .find(
+                      (e) =>
+                        (e.type === 'board_verdict' ||
+                          e.type === 'supreme_verdict' ||
+                          e.type === 'divan_verdict' ||
+                          e.type === 'divan_final_verdict' ||
+                          e.type === 'art251_verdict') &&
+                        e.documentNumber,
+                    );
+                  if (lastVerdict?.documentNumber) {
+                    return `رأی: ${toPersianDigits(lastVerdict.documentNumber)}${
+                      lastVerdict.eventDate
+                        ? ` (${toPersianDigits(lastVerdict.eventDate)})`
+                        : ''
+                    }`;
+                  }
+                  const lastObj = [...derived.activeEvents]
+                    .reverse()
+                    .find((e) => e.type === 'objection_238');
+                  if (lastObj) {
+                    return `اعتراض ۲۳۸: ${toPersianDigits(lastObj.eventDate)}`;
+                  }
+                  return chain.nodes.length > 1
+                    ? `زنجیره ${toPersianDigits(chain.nodes.length)} برگی`
+                    : 'پرونده جاری';
+                }
+
+                const stage = getEffectiveWorkflowStage(latest);
+                if (
+                  (stage.endsWith('_invited') ||
+                    stage.endsWith('_expert_reinvited')) &&
+                  latest.boardHearingDate
+                ) {
+                  return `رسیدگی: ${toPersianDigits(latest.boardHearingDate)}${
+                    latest.boardHearingTime
+                      ? ` · ${toPersianDigits(latest.boardHearingTime)}`
+                      : ''
+                  }${
+                    latest.boardHearingLocation
+                      ? ` · ${latest.boardHearingLocation}`
+                      : ''
+                  }`;
+                }
+                if (
+                  (stage.endsWith('_expert_order') ||
+                    stage === 'divan_direct_expert_order') &&
+                  latest.expertName
+                ) {
+                  return `کارشناس: ${latest.expertName}`;
+                }
+                if (latest.boardVerdictNumber) {
+                  return `رأی: ${toPersianDigits(latest.boardVerdictNumber)}${
+                    latest.boardVerdictDate
+                      ? ` (${toPersianDigits(latest.boardVerdictDate)})`
+                      : ''
+                  }`;
+                }
+                if (
+                  latest.article238ObjectionDate ||
+                  latest.boardObjectionDate
+                ) {
+                  return latest.boardObjectionDate
+                    ? `ثبت هیأت: ${toPersianDigits(latest.boardObjectionDate)}`
+                    : `اعتراض ۲۳۸: ${toPersianDigits(latest.article238ObjectionDate!)}`;
+                }
+                return chain.nodes.length > 1
+                  ? `زنجیره ${toPersianDigits(chain.nodes.length)} برگی`
+                  : 'پرونده جاری';
+              })();
 
               return (
                 <tr
@@ -1353,237 +1501,311 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                       setTimelineChainId(chain.id);
                     }
                   }}
-                  className="hover:bg-[var(--p-surface-low)]/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-primary)] transition-colors cursor-pointer"
+                  className="hover:bg-[var(--p-surface-low)]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-primary)] transition-colors cursor-pointer"
                 >
-                  {/* Col 1: Title + clean unboxed metadata (single line, max ~1cm row) */}
-                  <td className="py-1 px-3">
-                    <div className="flex items-center gap-1.5 flex-wrap leading-tight">
-                      <p className="font-bold text-[12px] text-[var(--p-text)] truncate max-w-[180px]">
-                        {formatDocumentTitle(latest)}
-                      </p>
-                      {chain.nodes.length > 1 && (
-                        <span className="px-1 py-0 rounded bg-[var(--p-surface-container)] text-[var(--p-primary-text)] text-[9px] font-semibold">
-                          {toPersianDigits(chain.nodes.length)} مرحله
-                        </span>
-                      )}
-                      {totalAttachments > 0 && (
-                        <span className="text-[9px] font-semibold text-[var(--p-text-muted)]">
-                          {toPersianDigits(totalAttachments)} سند
-                        </span>
-                      )}
-                      <span className="text-[9px] text-[var(--p-text-muted)] truncate">
+                  {/* Col 1: پرونده و دوره */}
+                  <td className="px-3 py-2.5 align-middle">
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-[13px] font-bold text-[var(--p-text)] truncate">
                         {latest.taxType}
-                        {latest.season ? ` · فصل ${latest.season}` : ''}
-                        {' · سال '}{toPersianDigits(latest.fiscalYear)}
+                        {latest.season ? ` · ${latest.season}` : ''}
+                        {' · '}
+                        {toPersianDigits(latest.fiscalYear)}
+                      </span>
+                      <span className="text-xs font-mono-num text-[var(--p-text-muted)] tabular-nums truncate">
+                        {latest.documentType}
+                        {latest.documentNumber
+                          ? ` · شماره ${toPersianDigits(latest.documentNumber)}`
+                          : ''}
+                        {totalAttachments > 0
+                          ? ` · ${toPersianDigits(totalAttachments)} سند`
+                          : ''}
                       </span>
                     </div>
                   </td>
 
-                  {/* Col 2: Total Debt */}
-                  <td className="py-2 px-4 whitespace-nowrap">
-                    <p className="font-bold text-[var(--p-text)] tabular-nums">
-                      {formatRials(chain.currentDebtRials)}
-                    </p>
+                  {/* Col 2: وضعیت و مستند */}
+                  <td className="px-3 py-2.5 align-middle">
+                    <div className="flex flex-col items-start gap-1 min-w-0">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-lg border text-[11px] font-semibold leading-none ${statusBadgeClass}`}
+                      >
+                        {statusLabel}
+                      </span>
+                      <span className="text-xs text-[var(--p-text-muted)] font-mono-num truncate max-w-full">
+                        {secondaryMetaText}
+                      </span>
+                    </div>
                   </td>
 
-                  {/* Col 3: Status */}
-                  <td className="py-1 px-4 whitespace-nowrap">
-                    <span
-                      className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${statusBadgeClass}`}
-                    >
-                      {statusLabel}
-                    </span>
-                    {(() => {
-                      if (isEvents && derived) {
-                        const lastWithHearing = [...derived.activeEvents]
-                          .reverse()
-                          .find((e) => e.type === 'board_invite' && e.hearingDate);
-                        if (
-                          derived.stageId.endsWith('_invited') &&
-                          lastWithHearing?.hearingDate
-                        ) {
-                          return (
-                            <p className="text-[10px] text-[var(--p-primary-text)] font-mono-num mt-1 truncate max-w-[230px]">
-                              رسیدگی: {toPersianDigits(lastWithHearing.hearingDate)}
-                              {lastWithHearing.hearingTime
-                                ? ` · ${toPersianDigits(lastWithHearing.hearingTime)}`
-                                : ''}
-                              {lastWithHearing.hearingLocation
-                                ? ` · ${lastWithHearing.hearingLocation}`
-                                : ''}
-                            </p>
-                          );
-                        }
-                        const lastExpert = [...derived.activeEvents]
-                          .reverse()
-                          .find(
-                            (e) =>
-                              (e.type === 'board_expert_order' ||
-                                e.type === 'art238_expert_order' ||
-                                e.type === 'divan_official_expert') &&
-                              (e.expertName || e.documentNumber),
-                          );
-                        if (lastExpert) {
-                          return (
-                            <p className="text-[10px] text-[var(--p-primary-text)] mt-1 font-mono-num truncate max-w-[230px]">
-                              کارشناس:{' '}
-                              {lastExpert.expertName ||
-                                toPersianDigits(lastExpert.documentNumber || '')}
-                            </p>
-                          );
-                        }
-                        const lastVerdict = [...derived.activeEvents]
-                          .reverse()
-                          .find(
-                            (e) =>
-                              (e.type === 'board_verdict' ||
-                                e.type === 'supreme_verdict' ||
-                                e.type === 'divan_verdict' ||
-                                e.type === 'divan_final_verdict' ||
-                                e.type === 'art251_verdict') &&
-                              e.documentNumber,
-                          );
-                        if (lastVerdict?.documentNumber) {
-                          return (
-                            <p className="text-[10px] text-[var(--p-text-muted)] font-mono-num mt-1">
-                              رای: {toPersianDigits(lastVerdict.documentNumber)}
-                              {lastVerdict.eventDate
-                                ? ` (${toPersianDigits(lastVerdict.eventDate)})`
-                                : ''}
-                            </p>
-                          );
-                        }
-                        const lastObj = [...derived.activeEvents]
-                          .reverse()
-                          .find((e) => e.type === 'objection_238');
-                        if (lastObj) {
-                          return (
-                            <p className="text-[10px] text-[var(--p-text-muted)] font-mono-num mt-1">
-                              اعتراض ۲۳۸: {toPersianDigits(lastObj.eventDate)}
-                            </p>
-                          );
-                        }
-                        return null;
-                      }
-
-                      const stage = getEffectiveWorkflowStage(latest);
-                      if (
-                        (stage.endsWith('_invited') ||
-                          stage.endsWith('_expert_reinvited')) &&
-                        latest.boardHearingDate
-                      ) {
-                        return (
-                          <p className="text-[10px] text-[var(--p-primary-text)] font-mono-num mt-1 truncate max-w-[230px]">
-                            رسیدگی: {toPersianDigits(latest.boardHearingDate)}
-                            {latest.boardHearingTime
-                              ? ` · ${toPersianDigits(latest.boardHearingTime)}`
-                              : ''}
-                            {latest.boardHearingLocation
-                              ? ` · ${latest.boardHearingLocation}`
-                              : ''}
-                          </p>
-                        );
-                      }
-                      if (
-                        (stage.endsWith('_expert_order') ||
-                          stage === 'divan_direct_expert_order') &&
-                        latest.expertName
-                      ) {
-                        return (
-                          <p className="text-[10px] text-[var(--p-primary-text)] mt-1">
-                            کارشناس: {latest.expertName}
-                          </p>
-                        );
-                      }
-                      if (latest.boardVerdictNumber) {
-                        return (
-                          <p className="text-[10px] text-[var(--p-text-muted)] font-mono-num mt-1">
-                            رای: {toPersianDigits(latest.boardVerdictNumber)}
-                            {latest.boardVerdictDate
-                              ? ` (${toPersianDigits(latest.boardVerdictDate)})`
-                              : ''}
-                          </p>
-                        );
-                      }
-                      if (
-                        latest.article238ObjectionDate ||
-                        latest.boardObjectionDate
-                      ) {
-                        return (
-                          <p className="text-[10px] text-[var(--p-text-muted)] font-mono-num mt-1">
-                            {latest.boardObjectionDate
-                              ? `ثبت هیأت: ${toPersianDigits(latest.boardObjectionDate)}`
-                              : `اعتراض ۲۳۸: ${toPersianDigits(latest.article238ObjectionDate!)}`}
-                          </p>
-                        );
-                      }
-                      return null;
-                    })()}
+                  {/* Col 3: مهلت اقدام */}
+                  <td className="px-3 py-2.5 align-middle">
+                    <div className="flex flex-col items-start gap-1">
+                      <span className="text-xs font-mono-num text-[var(--p-text)] tabular-nums">
+                        {effectiveDueDate ? toPersianDigits(effectiveDueDate) : '—'}
+                      </span>
+                      {isClosedOrSettled ? (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-[var(--p-tertiary-bg)] text-[var(--p-tertiary-text)] text-[11px] font-semibold leading-none">
+                          {paymentSummary.isFullyPaid ? 'تسویه‌شده' : 'مختومه'}
+                        </span>
+                      ) : daysLeftForStatus !== null ? (
+                        <span
+                          className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-semibold tabular-nums leading-none ${
+                            daysLeftForStatus < 0
+                              ? 'bg-[var(--p-error-bg)] text-[var(--p-error-text)]'
+                              : daysLeftForStatus === 0
+                                ? 'bg-[var(--p-error-bg)] text-[var(--p-error-text)]'
+                                : daysLeftForStatus <= alertSettings.leadDays ||
+                                    daysLeftForStatus <= 7
+                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200'
+                                  : 'bg-[var(--p-surface-low)] text-[var(--p-text-muted)]'
+                          }`}
+                        >
+                          {daysLeftForStatus < 0
+                            ? `${toPersianDigits(Math.abs(daysLeftForStatus))} روز تأخیر`
+                            : daysLeftForStatus === 0
+                              ? 'امروز مهلت'
+                              : `${toPersianDigits(daysLeftForStatus)} روز مانده`}
+                        </span>
+                      ) : null}
+                    </div>
                   </td>
 
-                  {/* Col 4: Action Deadline (مهلت اقدام) */}
-                  <td className="py-1 px-4 whitespace-nowrap">
-                    <p className="font-mono-num tabular-nums text-[11px] text-[var(--p-text)]">
-                      {effectiveDueDate ? toPersianDigits(effectiveDueDate) : '—'}
-                    </p>
+                  {/* Col 4: وضعیت مالی */}
+                  <td className="px-3 py-2.5 align-middle">
+                    <div className="flex flex-col min-w-0">
+                      <span
+                        className={`text-[13px] font-bold tabular-nums truncate ${
+                          paymentSummary.isFullyPaid
+                            ? 'text-[var(--p-tertiary-text)]'
+                            : 'text-[var(--p-text)]'
+                        }`}
+                      >
+                        {formatRials(chain.currentDebtRials)}
+                      </span>
+                      <span
+                        className={`text-xs tabular-nums truncate ${
+                          paymentSummary.isFullyPaid
+                            ? 'text-[var(--p-tertiary-text)]'
+                            : paymentSummary.remainingDebtRials > 0
+                              ? daysLeftForStatus !== null &&
+                                daysLeftForStatus <= 7
+                                ? 'text-[var(--p-error-text)]'
+                                : 'text-[var(--p-text-muted)]'
+                              : 'text-[var(--p-text-muted)]'
+                        }`}
+                      >
+                        {paymentSummary.isFullyPaid
+                          ? 'تسویه کامل'
+                          : chain.currentDebtRials > 0
+                            ? `مانده: ${toPersianDigits(paymentSummary.remainingDebtRials.toLocaleString('en-US'))}`
+                            : 'بدون بدهی'}
+                      </span>
+                    </div>
                   </td>
 
-                  {/* Col 5: Prominent Stage-Specific Next Action + Utility Tools */}
+                  {/* Col 5: اقدامات */}
                   <td
-                                         className="no-print py-1 px-4 text-left whitespace-nowrap"
+                    data-row-menu-cell
+                    className="no-print px-2.5 py-2.5 align-middle text-left"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <div className="inline-flex items-center gap-1.5">
-                      {nextActionLabel && canOpenWorkflow(latest) && (
+                    <div className="relative inline-flex items-center justify-end gap-1.5">
+                      {nextActionLabel && canOpenWorkflow(latest) ? (
                         <button
                           type="button"
-                          onClick={() => setWorkflowCaseId(latest.id)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-3 py-1.5 text-[11px] font-bold transition-colors"
+                          onClick={() => {
+                            setOpenRowMenuId(null);
+                            setPreselectedEventType(undefined);
+                            setWorkflowStepCursor(undefined);
+                            setWorkflowInsertBeforeEventId(undefined);
+                            setWorkflowCaseId(latest.id);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-2.5 h-8 text-xs font-bold whitespace-nowrap transition-colors"
                         >
                           <span>{nextActionLabel}</span>
                           <ChevronLeft className="w-3.5 h-3.5 shrink-0" />
                         </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setTimelineChainId(chain.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text)] px-2.5 h-8 text-xs font-semibold hover:bg-[var(--p-surface-low)] whitespace-nowrap transition-colors"
+                        >
+                          <span>جزئیات</span>
+                        </button>
                       )}
-                      <SpecialistReferralButton
-                        compact
-                        count={latest.specialistReferrals?.length ?? 0}
-                        onClick={() => setReferralCaseId(latest.id)}
-                      />
+
                       <button
                         type="button"
-                        onClick={() => setPaymentsCaseId(latest.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
-                        title="مدیریت پرداخت‌های جزئی و اقساط"
+                        onClick={() =>
+                          setOpenRowMenuId((prev) =>
+                            prev === chain.id ? null : chain.id,
+                          )
+                        }
+                        aria-label="سایر ابزارها"
+                        aria-expanded={isMenuOpen}
+                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors relative"
                       >
-                        <Wallet className="w-3.5 h-3.5 text-[var(--p-primary-text)]" />
-                        <span>پرداخت‌ها</span>
+                        <MoreVertical className="w-4 h-4" aria-hidden="true" />
+                        {referralCount > 0 && (
+                          <span
+                            aria-hidden="true"
+                            className="w-2 h-2 rounded-full bg-[#49f23d] ring-1 ring-[#2bc720] absolute -top-0.5 -left-0.5"
+                          />
+                        )}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setTimelineChainId(chain.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
-                      >
-                        <History className="w-3.5 h-3.5 text-[var(--p-primary-text)]" />
-                        <span>خط زمانی</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditCase(latest, true)}
-                        className="p-1.5 rounded-lg text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
-                        aria-label="ویرایش آخرین برگه"
-                        title="ویرایش مشخصات پایه"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteConfirmChain(chain)}
-                        className="p-1.5 rounded-lg text-[var(--p-text-muted)] hover:text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)] transition-colors"
-                        aria-label="حذف پرونده"
-                        title="حذف کامل پرونده و سوابق"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+
+                      {isMenuOpen && (
+                        <div className="absolute left-0 top-9 z-30 w-56 rounded-xl bg-[var(--p-surface-card)] border border-[var(--p-border)] shadow-lg py-1 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenRowMenuId(null);
+                              setReferralCaseId(latest.id);
+                            }}
+                            className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-xs text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+                          >
+                            <span className="inline-flex items-center gap-2">
+                              {referralCount > 0 ? (
+                                <CheckCircle2
+                                  className="w-4 h-4 text-[#2bc720] shrink-0"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <UserCheck
+                                  className="w-4 h-4 text-[var(--p-primary-text)] shrink-0"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span>
+                                {referralCount > 0
+                                  ? 'ارجاع شده'
+                                  : 'ارجاع به متخصص'}
+                              </span>
+                            </span>
+                            {referralCount > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-[#49f23d] text-[#0B1C30] text-[10px] font-bold tabular-nums leading-none">
+                                {toPersianDigits(referralCount)}
+                              </span>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenRowMenuId(null);
+                              setPaymentsCaseId(latest.id);
+                            }}
+                            className="w-full px-3 py-1.5 flex items-center gap-2 text-xs text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+                          >
+                            <Wallet
+                              className="w-4 h-4 text-[var(--p-tertiary-text)] shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>پرداخت‌ها و اقساط</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenRowMenuId(null);
+                              setTimelineChainId(chain.id);
+                            }}
+                            className="w-full px-3 py-1.5 flex items-center gap-2 text-xs text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+                          >
+                            <History
+                              className="w-4 h-4 text-[var(--p-text-muted)] shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>خط زمانی پرونده</span>
+                          </button>
+
+                          {isEligibleForExecMenu && (
+                            <>
+                              <div className="my-1 border-t border-[var(--p-border)]" />
+                              {canShowIssueExecutiveOrder && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openExecutiveShortcut(
+                                      'executive_order_issued',
+                                    )
+                                  }
+                                  className="w-full px-3 py-1.5 flex items-center gap-2 text-xs text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+                                >
+                                  <FileWarning
+                                    className="w-4 h-4 text-amber-600 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                  <span>صدور برگ اجرایی</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openExecutiveShortcut('installment_agreement')
+                                }
+                                className="w-full px-3 py-1.5 flex items-center gap-2 text-xs text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+                              >
+                                <CalendarClock
+                                  className="w-4 h-4 text-[var(--p-primary-text)] shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>تقسیط رسمی (ماده ۱۶۷)</span>
+                              </button>
+                              {canShowForgiveness191 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openExecutiveShortcut(
+                                      'penalty_forgiveness_191',
+                                    )
+                                  }
+                                  className="w-full px-3 py-1.5 flex items-center gap-2 text-xs text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+                                >
+                                  <Percent
+                                    className="w-4 h-4 text-[var(--p-tertiary-text)] shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                  <span>بخشودگی جرائم (ماده ۱۹۱)</span>
+                                </button>
+                              )}
+                            </>
+                          )}
+
+                          <div className="my-1 border-t border-[var(--p-border)]" />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenRowMenuId(null);
+                              handleOpenEditCase(latest, true);
+                            }}
+                            className="w-full px-3 py-1.5 flex items-center gap-2 text-xs text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+                          >
+                            <Edit3
+                              className="w-4 h-4 text-[var(--p-text-muted)] shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>ویرایش</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenRowMenuId(null);
+                              setDeleteConfirmChain(chain);
+                            }}
+                            className="w-full px-3 py-1.5 flex items-center gap-2 text-xs text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)] transition-colors"
+                          >
+                            <Trash2
+                              className="w-4 h-4 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>حذف</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -1592,7 +1814,10 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           </tbody>
         </table>
       </div>
-    </div>
+      <div className="px-3.5 py-2 bg-[var(--p-surface-low)]/50 border-t border-[var(--p-border)] rounded-b-2xl text-xs text-[var(--p-text-muted)]">
+        برای مشاهده خط زمانی و جزئیات کامل هر پرونده، روی ردیف کلیک کنید یا از منوی ⋮ استفاده نمایید.
+      </div>
+    </section>
   );
 
   const sectionHeaderInfo: Record<
@@ -1731,172 +1956,133 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         </p>
       </div>
 
-      {/* Main RTL Full-Width Workspace */}
-      <div
+      {/* Full-Width Horizontal Sub-Navigation & Business Context Bar (Replaces Vertical Sidebar) */}
+      <nav
+        id="portal-subnav"
+        aria-label="منوی افقی پرتال مشتریان"
         dir="rtl"
-        className="flex flex-col lg:flex-row items-stretch min-h-[calc(100vh-3.5rem)] w-full"
+        className="no-print sticky top-14 z-30 w-full bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] border-b border-[var(--p-sidebar-border)]"
       >
-        {/* Pinned Right-Aligned Full-Height Sidebar (seamlessly aligned with top brand header) */}
-        <aside
-          aria-label="منوی عمودی پرتال مشتریان"
-          className={`no-print w-full shrink-0 lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:overflow-y-auto bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] border-l border-[var(--p-sidebar-border)] flex flex-col gap-4 transition-[width] duration-150 ${
-            sidebarCompact ? 'p-3 lg:w-[72px]' : 'p-4 lg:w-[248px]'
-          }`}
-        >
-          {/* Business Identity & Manual Collapse Toggle */}
-          <div
-            className={`flex gap-2 ${
-              sidebarCompact
-                ? 'items-center justify-between lg:flex-col lg:items-center'
-                : 'items-start justify-between'
-            }`}
-          >
-            <div className="flex items-center gap-2.5 min-w-0" title={business.name}>
-              <div className="w-10 h-10 rounded-xl bg-[var(--p-sidebar-surface)] flex items-center justify-center shrink-0">
-                {business.entityType === 'حقوقی' ? (
-                  <Building2
-                    className="w-5 h-5 text-[var(--p-sidebar-text)]"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <UserCheck
-                    className="w-5 h-5 text-[var(--p-sidebar-text)]"
-                    aria-hidden="true"
-                  />
-                )}
-              </div>
-              <div className={`min-w-0 ${sidebarCompact ? 'lg:hidden' : ''}`}>
-                <p className="text-xs font-semibold text-[var(--p-sidebar-muted)] truncate">
-                  شخص {business.entityType} · {business.city || 'تهران'}
-                </p>
-                <h2 className="text-[15px] font-bold leading-6 text-[var(--p-sidebar-text)] truncate">
-                  {business.name}
-                </h2>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={toggleSidebarPinned}
-              aria-label="جمع یا باز کردن منو"
-              title={sidebarCompact ? 'باز کردن منو' : 'جمع کردن منو'}
-              className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--p-sidebar-surface)] text-[var(--p-sidebar-muted)] hover:text-[var(--p-sidebar-text)] transition-colors shrink-0"
-            >
-              {sidebarCompact ? (
-                <PanelRightOpen className="w-4 h-4" aria-hidden="true" />
+        <div className="w-full px-3 sm:px-4 h-11 flex items-center justify-between gap-3 overflow-x-auto">
+          <div className="flex items-center gap-3 min-w-0 shrink-0">
+            {/* Business Switcher Pill */}
+            <div className="flex items-center gap-2 rounded-lg bg-[var(--p-sidebar-surface)] px-2.5 py-1 shrink-0">
+              {business.entityType === 'حقوقی' ? (
+                <Building2
+                  className="w-4 h-4 text-[var(--p-sidebar-text)] shrink-0"
+                  aria-hidden="true"
+                />
               ) : (
-                <PanelRightClose className="w-4 h-4" aria-hidden="true" />
+                <UserCheck
+                  className="w-4 h-4 text-[var(--p-sidebar-text)] shrink-0"
+                  aria-hidden="true"
+                />
               )}
-            </button>
-          </div>
-
-          {/* Quick Business Switcher */}
-          <div className="flex flex-col gap-2">
-            {allBusinesses.length > 1 && (
-              <select
-                aria-label="تغییر سریع کسب‌وکار"
-                value={business.id}
-                onChange={(e) => {
-                  setFilterTaxType('all');
-                  setFilterYear(null);
-                  onSwitchBusiness(e.target.value);
-                }}
-                className={`w-full rounded-xl bg-[var(--p-sidebar-surface)] border border-[var(--p-sidebar-border)] text-[var(--p-sidebar-text)] px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)] min-h-[38px] ${
-                  sidebarCompact ? 'lg:hidden' : ''
-                }`}
-              >
-                {allBusinesses.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name} ({b.entityType})
-                  </option>
-                ))}
-              </select>
-            )}
-
-            <button
-              type="button"
-              onClick={onOpenBusinessList}
-              title="بازگشت به لیست کسب‌وکارها"
-              aria-label="بازگشت به لیست کسب‌وکارها"
-              className={`w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-sidebar-surface)] text-[var(--p-sidebar-text)] py-2 text-xs font-semibold hover:opacity-90 transition-opacity min-h-[38px] ${
-                sidebarCompact ? 'px-3 lg:px-0' : 'px-3'
-              }`}
-            >
-              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className={`truncate ${sidebarCompact ? 'lg:hidden' : ''}`}>
-                بازگشت به لیست کسب‌وکارها
-              </span>
-            </button>
-          </div>
-
-          {/* Navigation Links */}
-          <nav
-            aria-label="بخش‌های کارپوشه"
-            className="flex flex-col gap-1 pt-3 border-t border-[var(--p-sidebar-surface)]"
-          >
-            {sidebarItems.map((item) => {
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onChangeTab(item.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  title={item.label}
-                  className={`w-full flex items-center gap-2 rounded-xl py-2.5 text-[13px] transition-colors min-h-[40px] ${
-                    sidebarCompact
-                      ? 'justify-between px-3 lg:justify-center lg:px-0'
-                      : 'justify-between px-3 text-right'
-                  } ${
-                    isActive
-                      ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)] font-bold'
-                      : 'text-[var(--p-sidebar-muted)] hover:bg-[var(--p-sidebar-surface)] hover:text-[var(--p-sidebar-text)] font-semibold'
-                  }`}
+              {allBusinesses.length > 1 ? (
+                <select
+                  aria-label="تغییر سریع کسب‌وکار"
+                  value={business.id}
+                  onChange={(e) => {
+                    setFilterTaxType('all');
+                    setFilterYear(null);
+                    onSwitchBusiness(e.target.value);
+                  }}
+                  className="bg-transparent text-[var(--p-sidebar-text)] text-xs font-semibold focus:outline-none cursor-pointer max-w-[160px]"
                 >
-                  <span className="flex items-center gap-2 min-w-0">
-                    {item.icon}
-                    <span className={`truncate ${sidebarCompact ? 'lg:hidden' : ''}`}>
-                      {item.label}
-                    </span>
-                  </span>
-                  {item.meta && (
-                    <span
-                      className={`text-[11px] tabular-nums shrink-0 ${
-                        sidebarCompact ? 'lg:hidden' : ''
-                      } ${
-                        isActive
-                          ? 'px-2 py-0.5 rounded-md bg-[var(--p-on-primary)]/20 text-[var(--p-on-primary)] font-semibold'
-                          : 'text-[var(--p-sidebar-muted)] font-semibold'
-                      }`}
+                  {allBusinesses.map((b) => (
+                    <option
+                      key={b.id}
+                      value={b.id}
+                      className="text-slate-900 bg-white"
                     >
-                      {item.meta}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="text-xs font-semibold text-[var(--p-sidebar-text)] whitespace-nowrap">
+                  {business.name}
+                </span>
+              )}
+              <span className="text-[var(--p-sidebar-muted)] text-[11px] hidden sm:inline whitespace-nowrap">
+                · {business.entityType} {business.city || 'تهران'}
+              </span>
+              <button
+                type="button"
+                onClick={onOpenBusinessList}
+                title="بازگشت به لیست کسب‌وکارها"
+                aria-label="بازگشت به لیست کسب‌وکارها"
+                className="inline-flex items-center gap-1 mr-1 px-1.5 py-0.5 rounded-md bg-[var(--p-sidebar-bg)]/70 text-[var(--p-sidebar-muted)] hover:text-[var(--p-sidebar-text)] text-[11px] font-semibold transition-colors whitespace-nowrap"
+              >
+                <ArrowLeftRight className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>تغییر</span>
+              </button>
+            </div>
 
-          {/* Single Primary Sidebar CTA */}
-          <div className="pt-3 border-t border-[var(--p-sidebar-surface)]">
+            <span
+              className="h-5 w-px bg-[var(--p-sidebar-surface)] shrink-0"
+              aria-hidden="true"
+            />
+
+            {/* Horizontal Navigation Tabs */}
+            <div className="flex items-center gap-1 shrink-0">
+              {sidebarItems.map((item) => {
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onChangeTab(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)] font-bold'
+                        : 'text-[var(--p-sidebar-muted)] hover:bg-[var(--p-sidebar-surface)] hover:text-[var(--p-sidebar-text)] font-semibold'
+                    }`}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                    {item.meta && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md text-[11px] tabular-nums leading-none ${
+                          isActive
+                            ? 'bg-white/20 text-[var(--p-on-primary)]'
+                            : item.metaUrgent
+                              ? 'bg-[var(--p-error)]/20 text-rose-200'
+                              : 'bg-[var(--p-sidebar-surface)] text-[var(--p-sidebar-text)]'
+                        }`}
+                      >
+                        {item.meta}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Quick Primary Action on Left */}
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => handleOpenNewCase()}
               title="ثبت پرونده مالیاتی جدید"
-              aria-label="ثبت پرونده مالیاتی جدید"
-              className={`w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] py-2.5 min-h-[40px] text-[13px] font-bold transition-colors ${
-                sidebarCompact ? 'px-3 lg:px-0' : 'px-3'
-              }`}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-3 h-7 text-xs font-bold transition-colors whitespace-nowrap"
             >
-              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className={`truncate ${sidebarCompact ? 'lg:hidden' : ''}`}>
-                ثبت پرونده مالیاتی جدید
-              </span>
+              <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>ثبت جدید</span>
             </button>
           </div>
-        </aside>
+        </div>
+      </nav>
 
+      {/* Main RTL Full-Width Workspace (No Vertical Sidebar) */}
+      <div
+        dir="rtl"
+        className="w-full flex flex-col gap-3 px-3 sm:px-4 py-3"
+      >
         {/* Main Content Viewport */}
-        <div className="flex-1 min-w-0 w-full flex flex-col gap-3 p-3 sm:p-4">
+        <div className="flex-1 min-w-0 w-full flex flex-col gap-3">
           {/* Active Section Header Strip */}
           <section className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0">

@@ -1,0 +1,615 @@
+<!DOCTYPE html><html lang="fa" dir="rtl" class="overflow-x-hidden"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لیست پرونده‌ها و داده‌ها (نمای تمام‌عرض) — آگاهیم</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'emerald-sidebar': '#19362A',
+        'emerald-primary': '#005C55',
+        'emerald-warning': '#AC4D01',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'sidebar-bg': '#111C2D',
+        'sidebar-surface': '#1E293B',
+        'sidebar-text': '#F8FAFC',
+        'sidebar-muted': '#94A3B8',
+        'light-primary': '#004AC6',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2563EB',
+        'light-on-primary-container': '#EEEFFF',
+        'light-secondary': '#545F73',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D5E0F8',
+        'light-on-secondary-container': '#1E293B',
+        'light-tertiary': '#006058',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#D1FAE5',
+        'light-on-tertiary-container': '#065F46',
+        'light-error': '#BF0715',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000B',
+        'light-background': '#F8F9FF',
+        'light-on-background': '#0B1C30',
+        'light-surface': '#F8F9FF',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF4FF',
+        'light-surface-container': '#E5EEFF',
+        'light-surface-container-high': '#DCE9FF',
+        'light-surface-container-highest': '#D3E4FE',
+        'light-on-surface': '#0B1C30',
+        'light-surface-variant': '#DFE1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737686',
+        'light-outline-variant': '#C3C6D7',
+        'light-inverse-surface': '#213145',
+        'light-inverse-on-surface': '#EAF1FF',
+        'light-inverse-primary': '#B4C5FF',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Vazirmatn"', 'sans-serif'],
+        'headline': ['"Vazirmatn"', 'sans-serif'],
+        'title': ['"Vazirmatn"', 'sans-serif'],
+        'body': ['"Vazirmatn"', 'sans-serif'],
+        'label': ['"Vazirmatn"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['30px', { lineHeight: '40px', letterSpacing: '0px', fontWeight: '800' }],
+        'headline-lg': ['22px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '800' }],
+        'headline-md': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600&amp;family=Vazirmatn:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="min-h-[1024px] w-full flex flex-col bg-light-surface text-light-on-surface font-body antialiased" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Portal Top App Bar -->
+  <header class="sticky top-0 z-40 bg-light-surface-container-lowest border-b border-light-outline-variant">
+    <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg h-14 flex items-center justify-between gap-gutter-md">
+      <!-- Brand & Portal Identity -->
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <div class="inline-flex items-center gap-gutter-xs rounded-md bg-sidebar-bg text-sidebar-text px-gutter-sm py-gutter-xs shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">account_balance</span>
+          <span data-design-text-token="title-md" class="font-title text-title-md">آگاهیم</span>
+        </div>
+        <span class="text-light-outline-variant hidden sm:inline">/</span>
+        <span data-design-text-token="label-sm" class="hidden xl:inline-flex items-center px-gutter-sm py-gutter-xs rounded-DEFAULT bg-light-surface-container-low text-light-on-surface font-label text-label-sm truncate">
+          پرتال مشتریان · شهرام محققی
+        </span>
+      </div>
+
+      <!-- Global Quick Search -->
+      <div class="hidden md:flex flex-1 max-w-sm min-w-0 relative">
+        <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+        <input type="search" aria-label="جستجوی سراسری پرونده‌ها" placeholder="جستجوی سریع پرونده، شماره برگ یا کسب‌وکار..." class="w-full min-w-0 h-9 pr-9 pl-12 rounded-md border border-light-outline-variant bg-light-surface-container-low font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:ring-2 focus:ring-light-primary focus:bg-light-surface-container-lowest">
+        <kbd class="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant font-mono text-[10px] text-light-on-surface-variant absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" dir="ltr">Ctrl+K</kbd>
+      </div>
+
+      <!-- Global Actions -->
+      <div class="flex items-center gap-gutter-xs shrink-0">
+        <div class="hidden md:inline-flex items-center gap-gutter-xs p-1 rounded-md bg-light-surface-container-low border border-light-outline-variant" role="group" aria-label="انتخاب پوسته رنگی">
+          <button type="button" id="theme-fintech-btn" onclick="setPortalPalette(&#39;fintech&#39;)" class="px-gutter-sm py-1 rounded-sm bg-light-surface-container-lowest text-light-primary font-label text-label-sm shadow-sm">
+            <span data-design-text-token="label-sm">فین‌تک مدرن</span>
+          </button>
+          <button type="button" id="theme-emerald-btn" onclick="setPortalPalette(&#39;emerald&#39;)" class="px-gutter-sm py-1 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm">
+            <span data-design-text-token="label-sm">اعتماد مالی</span>
+          </button>
+        </div>
+
+        <button type="button" class="inline-flex items-center justify-center gap-gutter-xs rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant px-gutter-sm h-9 font-label text-label-sm hover:bg-light-surface-container-low">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">language</span>
+          <span data-design-text-token="label-sm" class="hidden sm:inline">وب‌سایت</span>
+        </button>
+
+        <button type="button" aria-label="صندوق پیامک، ۱ پیام خوانده‌نشده" class="relative inline-flex items-center gap-gutter-xs rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant px-gutter-sm h-9 font-label text-label-sm hover:bg-light-surface-container-low">
+          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">sms</span>
+          <span data-design-text-token="label-sm" class="hidden sm:inline">صندوق پیامک</span>
+          <span class="inline-flex items-center justify-center rounded-DEFAULT bg-light-surface-container text-light-primary px-1.5 py-0.5 font-label text-label-sm tabular-nums leading-none">
+            <span data-design-text-token="label-sm">۱</span>
+          </span>
+        </button>
+
+        <button type="button" aria-label="تغییر حالت روز و شب" class="inline-flex items-center justify-center rounded-md bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant w-9 h-9 hover:bg-light-surface-container-low">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dark_mode</span>
+        </button>
+
+        <button type="button" aria-label="خروج از حساب کاربری" class="inline-flex items-center gap-gutter-xs rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-error px-gutter-sm h-9 font-label text-label-sm hover:bg-light-error-container">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+          <span data-design-text-token="label-sm" class="hidden sm:inline">خروج</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Horizontal Sub-Navigation & Business Context Bar (Replaces Vertical Sidebar) -->
+  <nav id="portal-subnav" aria-label="منوی افقی پرتال مشتریان" class="bg-sidebar-bg text-sidebar-text border-b border-sidebar-surface">
+    <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg h-11 flex items-center justify-between gap-gutter-md overflow-x-auto">
+      <div class="flex items-center gap-3 min-w-0 shrink-0">
+        <!-- Business Switcher Pill -->
+        <div class="flex items-center gap-2 rounded-md bg-sidebar-surface px-2.5 py-1 shrink-0">
+          <span class="material-symbols-outlined text-[16px] text-sidebar-text" aria-hidden="true">domain</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-text">شمس گلین</span>
+          <span class="text-sidebar-muted text-[11px] hidden sm:inline">· حقوقی تهران</span>
+          <button type="button" title="تغییر کسب‌وکار" aria-label="بازگشت به لیست کسب‌وکارها" class="inline-flex items-center gap-1 mr-1 px-1.5 py-0.5 rounded-sm bg-sidebar-bg/70 text-sidebar-muted hover:text-sidebar-text text-[11px] font-label">
+            <span class="material-symbols-outlined text-[13px]" aria-hidden="true">swap_horiz</span>
+            <span>تغییر</span>
+          </button>
+        </div>
+
+        <span class="h-5 w-px bg-sidebar-surface shrink-0" aria-hidden="true"></span>
+
+        <!-- Horizontal Navigation Tabs -->
+        <div class="flex items-center gap-1 shrink-0">
+          <a href="#dashboard" class="inline-flex items-center gap-1.5 rounded-md text-sidebar-muted hover:bg-sidebar-surface hover:text-sidebar-text px-2.5 py-1.5 font-label text-label-sm whitespace-nowrap">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-sm">داشبورد</span>
+          </a>
+
+          <a href="#cases" aria-current="page" class="inline-flex items-center gap-1.5 rounded-md bg-light-primary-container text-light-on-primary-container px-2.5 py-1.5 font-label text-label-sm whitespace-nowrap">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">folder_copy</span>
+            <span data-design-text-token="label-sm">لیست پرونده‌ها</span>
+            <span data-design-text-token="label-sm" class="px-1.5 py-0.5 rounded-sm bg-white/15 font-label text-label-sm tabular-nums leading-none">۴</span>
+          </a>
+
+          <a href="#calendar" class="inline-flex items-center gap-1.5 rounded-md text-sidebar-muted hover:bg-sidebar-surface hover:text-sidebar-text px-2.5 py-1.5 font-label text-label-sm whitespace-nowrap">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="label-sm">تقویم مالیاتی</span>
+            <span data-design-text-token="label-sm" class="px-1.5 py-0.5 rounded-sm bg-sidebar-surface font-label text-label-sm tabular-nums leading-none">۲</span>
+          </a>
+
+          <a href="#reports" class="inline-flex items-center gap-1.5 rounded-md text-sidebar-muted hover:bg-sidebar-surface hover:text-sidebar-text px-2.5 py-1.5 font-label text-label-sm whitespace-nowrap">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">bar_chart</span>
+            <span data-design-text-token="label-sm">گزارش‌ها</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Quick Status / Shortcut on Left -->
+      <div class="hidden lg:flex items-center gap-2 shrink-0">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted">نمای تمام‌عرض · فضای بهینه جدول</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Full-Width Main Workspace (No Vertical Sidebar) -->
+  <div class="flex-1 max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-lg py-3 flex flex-col gap-3">
+    <main class="w-full min-w-0 flex flex-col gap-3">
+
+      <!-- Section Header Strip -->
+      <section class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+        <div class="min-w-0">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">
+            لیست پرونده‌ها و داده‌های مالیاتی
+          </h1>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant truncate">
+            جدول یکپارچه اوراق و پرونده‌های ثبت‌شده با فیلتر سال مالی، وضعیت و دسترسی سریع به اقدامات
+          </p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-xs rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface px-3 h-9 font-label text-label-sm hover:bg-light-surface-container-low shrink-0">
+            <span class="material-symbols-outlined text-[17px] text-light-tertiary" aria-hidden="true">download</span>
+            <span data-design-text-token="label-sm">خروجی اکسل</span>
+          </button>
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-xs rounded-md bg-light-primary text-light-on-primary px-3 h-9 font-label text-label-sm hover:bg-light-primary-container shrink-0">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">add</span>
+            <span data-design-text-token="label-sm">ثبت جدید</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Compact Filters & Quick Pills Strip -->
+      <section class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-3 flex flex-col gap-2.5">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+          <div class="md:col-span-5 min-w-0 relative">
+            <span class="material-symbols-outlined text-[17px] text-light-on-surface-variant absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+            <input type="search" placeholder="جستجو در شماره برگ، کارشناس یا توضیحات..." class="w-full min-w-0 h-9 rounded-md border border-light-outline-variant bg-light-surface-container-low pr-9 pl-3 font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:ring-2 focus:ring-light-primary">
+          </div>
+          <div class="md:col-span-3 min-w-0">
+            <select aria-label="فیلتر نوع مالیات" class="w-full min-w-0 h-9 rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-2.5 font-label text-label-sm text-light-on-surface">
+              <option>همه انواع مالیات</option>
+              <option>مالیات بر عملکرد</option>
+              <option>مالیات بر ارزش افزوده</option>
+              <option>مالیات حقوق</option>
+            </select>
+          </div>
+          <div class="md:col-span-2 min-w-0">
+            <select aria-label="فیلتر نوع برگه" class="w-full min-w-0 h-9 rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-2.5 font-label text-label-sm text-light-on-surface">
+              <option>همه اوراق</option>
+              <option>برگ تشخیص</option>
+              <option>برگ قطعی</option>
+              <option>دعوت‌نامه هیئت</option>
+            </select>
+          </div>
+          <div class="md:col-span-2 min-w-0">
+            <select aria-label="فیلتر سال مالی" class="w-full min-w-0 h-9 rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-2.5 font-label text-label-sm text-light-on-surface tabular-nums">
+              <option>همه سال‌ها</option>
+              <option>۱۴۰۴</option>
+              <option>۱۴۰۳</option>
+              <option>۱۴۰۲</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Quick Filter Pills + Count -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-outline-variant">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="filterQuickStatus(this, &#39;all&#39;)" class="quick-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-DEFAULT bg-light-primary text-light-on-primary font-label text-label-sm tabular-nums">
+              <span>همه پرونده‌ها</span>
+              <span class="px-1.5 py-0.5 rounded-sm bg-light-on-primary/20 text-[11px] leading-none">۴</span>
+            </button>
+            <button type="button" onclick="filterQuickStatus(this, &#39;urgent&#39;)" class="quick-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-DEFAULT border border-light-outline-variant bg-light-surface-container-lowest text-light-error hover:bg-light-error-container/40 font-label text-label-sm tabular-nums">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">warning</span>
+              <span>سررسید نزدیک / معوق</span>
+              <span class="px-1.5 py-0.5 rounded-sm bg-light-error-container text-light-on-error-container text-[11px] leading-none">۲</span>
+            </button>
+            <button type="button" onclick="filterQuickStatus(this, &#39;payable&#39;)" class="quick-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-DEFAULT border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low font-label text-label-sm tabular-nums">
+              <span class="material-symbols-outlined text-[14px] text-light-primary" aria-hidden="true">account_balance_wallet</span>
+              <span>دارای مانده پرداخت</span>
+              <span class="px-1.5 py-0.5 rounded-sm bg-light-surface-container text-light-primary text-[11px] leading-none">۳</span>
+            </button>
+            <button type="button" onclick="filterQuickStatus(this, &#39;settled&#39;)" class="quick-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-DEFAULT border border-light-outline-variant bg-light-surface-container-lowest text-light-tertiary hover:bg-light-tertiary-container/40 font-label text-label-sm tabular-nums">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+              <span>تسویه‌شده / مختومه</span>
+              <span class="px-1.5 py-0.5 rounded-sm bg-light-tertiary-container text-light-on-tertiary-container text-[11px] leading-none">۱</span>
+            </button>
+          </div>
+          <span id="cases-count-label" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">
+            نمایش ۴ پرونده از مجموع ۴ برگ
+          </span>
+        </div>
+      </section>
+
+      <!-- Zero-Horizontal-Scroll 5-Column Stacked Table -->
+      <section class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant overflow-visible">
+        <table class="w-full table-fixed text-right border-collapse">
+          <thead>
+            <tr class="bg-light-surface-container-low border-b border-light-outline-variant">
+              <th class="w-[29%] px-3 py-2.5 font-label text-label-sm text-light-on-surface-variant">پرونده و دوره</th>
+              <th class="w-[22%] px-3 py-2.5 font-label text-label-sm text-light-on-surface-variant">وضعیت و مستند</th>
+              <th class="w-[14%] px-3 py-2.5 font-label text-label-sm text-light-on-surface-variant">مهلت اقدام</th>
+              <th class="w-[16%] px-3 py-2.5 font-label text-label-sm text-light-on-surface-variant">وضعیت مالی</th>
+              <th class="w-[19%] px-2.5 py-2.5 font-label text-label-sm text-light-on-surface-variant text-left">اقدامات</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-light-outline-variant">
+
+            <!-- Row 1: Matches user's screenshot (برگ قطعی صادرشده + ثبت شکایت / ختم + منوی سه نقطه) -->
+            <tr data-status="urgent payable" class="case-row hover:bg-light-surface-container-low/60 transition-colors cursor-pointer">
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col min-w-0">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface truncate">مالیات بر عملکرد · ۱۴۰۴</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums truncate">برگ قطعی · شماره ۶۶۵۶۵۵۵</span>
+                </div>
+              </td>
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col items-start gap-1 min-w-0">
+                  <span data-design-text-token="label-sm" class="inline-flex items-center px-2 py-0.5 rounded-DEFAULT bg-light-tertiary-container text-light-on-tertiary-container font-label text-label-sm leading-none">برگ قطعی صادرشده</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums truncate">رأی: ۶۶۵۶۵۵۵ (۱۴۰۵/۰۹/۳۰)</span>
+                </div>
+              </td>
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col items-start gap-1">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">۱۴۰۵/۱۱/۰۱</span>
+                  <span data-design-text-token="label-sm" class="inline-flex items-center px-1.5 py-0.5 rounded-sm bg-warning-container text-on-warning-container font-label text-label-sm tabular-nums leading-none">۵ روز مانده</span>
+                </div>
+              </td>
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col min-w-0">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface tabular-nums">۲,۰۰۰,۰۰۰,۰۰۰ ریال</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-error tabular-nums">مانده: ۲,۰۰۰,۰۰۰,۰۰۰</span>
+                </div>
+              </td>
+              <td class="px-2.5 py-2.5 align-middle text-left" onclick="event.stopPropagation()">
+                <div class="relative inline-flex items-center justify-end gap-1.5">
+                  <button type="button" class="inline-flex items-center gap-1 rounded-md bg-light-primary text-light-on-primary px-2.5 h-8 font-label text-label-sm hover:bg-light-primary-container whitespace-nowrap">
+                    <span>ثبت شکایت / ختم</span>
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">chevron_left</span>
+                  </button>
+                  <button type="button" onclick="toggleRowMenu(&#39;menu-1&#39;)" aria-label="سایر ابزارها" class="inline-flex items-center justify-center w-8 h-8 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">more_vert</span>
+                  </button>
+                  <!-- Dropdown Menu -->
+                  <div id="menu-1" hidden class="row-action-menu absolute left-0 top-9 z-30 w-44 rounded-md bg-light-surface-container-lowest border border-light-outline-variant shadow-lg py-1 text-right">
+                    <button type="button" class="w-full px-3 py-1.5 flex items-center gap-2 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container-low">
+                      <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">person_add</span>
+                      <span>ارجاع به متخصص</span>
+                    </button>
+                    <button type="button" class="w-full px-3 py-1.5 flex items-center gap-2 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container-low">
+                      <span class="material-symbols-outlined text-[16px] text-light-tertiary" aria-hidden="true">account_balance_wallet</span>
+                      <span>پرداخت‌ها و اقساط</span>
+                    </button>
+                    <button type="button" class="w-full px-3 py-1.5 flex items-center gap-2 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container-low">
+                      <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant" aria-hidden="true">history</span>
+                      <span>خط زمانی پرونده</span>
+                    </button>
+                    <div class="my-1 border-t border-light-outline-variant"></div>
+                    <button type="button" class="w-full px-3 py-1.5 flex items-center gap-2 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container-low">
+                      <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant" aria-hidden="true">edit</span>
+                      <span>ویرایش</span>
+                    </button>
+                    <button type="button" class="w-full px-3 py-1.5 flex items-center gap-2 font-body text-body-sm text-light-error hover:bg-light-error-container/40">
+                      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">delete</span>
+                      <span>حذف</span>
+                    </button>
+                  </div>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Row 2: Critical Today -->
+            <tr data-status="urgent payable" class="case-row hover:bg-light-surface-container-low/60 transition-colors cursor-pointer">
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col min-w-0">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface truncate">مالیات بر ارزش افزوده · زمستان ۱۴۰۲</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums truncate">دعوت‌نامه هیئت · ۴۰۲/۴۱۱۲</span>
+                </div>
+              </td>
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col items-start gap-1 min-w-0">
+                  <span data-design-text-token="label-sm" class="inline-flex items-center px-2 py-0.5 rounded-DEFAULT bg-light-surface-container text-light-primary font-label text-label-sm leading-none">منتظر رأی هیئت بدوی</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums truncate">زنجیره ۳ برگی</span>
+                </div>
+              </td>
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col items-start gap-1">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">۱۴۰۳/۰۹/۲۵</span>
+                  <span data-design-text-token="label-sm" class="inline-flex items-center px-1.5 py-0.5 rounded-sm bg-light-error-container text-light-on-error-container font-label text-label-sm leading-none">امروز مهلت</span>
+                </div>
+              </td>
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col min-w-0">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface tabular-nums">۸۸,۵۰۰,۰۰۰ ریال</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">مانده: ۸۸,۵۰۰,۰۰۰</span>
+                </div>
+              </td>
+              <td class="px-2.5 py-2.5 align-middle text-left" onclick="event.stopPropagation()">
+                <div class="relative inline-flex items-center justify-end gap-1.5">
+                  <button type="button" class="inline-flex items-center gap-1 rounded-md bg-light-primary text-light-on-primary px-2.5 h-8 font-label text-label-sm hover:bg-light-primary-container whitespace-nowrap">
+                    <span>ثبت نتیجه هیئت</span>
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">chevron_left</span>
+                  </button>
+                  <button type="button" onclick="toggleRowMenu(&#39;menu-2&#39;)" aria-label="سایر ابزارها" class="inline-flex items-center justify-center w-8 h-8 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">more_vert</span>
+                  </button>
+                  <div id="menu-2" hidden class="row-action-menu absolute left-0 top-9 z-30 w-44 rounded-md bg-light-surface-container-lowest border border-light-outline-variant shadow-lg py-1 text-right">
+                    <button type="button" class="w-full px-3 py-1.5 flex items-center gap-2 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container-low">
+                      <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">person_add</span>
+                      <span>ارجاع به متخصص</span>
+                    </button>
+                    <button type="button" class="w-full px-3 py-1.5 flex items-center gap-2 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container-low">
+                      <span class="material-symbols-outlined text-[16px] text-light-tertiary" aria-hidden="true">account_balance_wallet</span>
+                      <span>پرداخت‌ها و اقساط</span>
+                    </button>
+                    <button type="button" class="w-full px-3 py-1.5 flex items-center gap-2 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container-low">
+                      <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant" aria-hidden="true">history</span>
+                      <span>خط زمانی پرونده</span>
+                    </button>
+                  </div>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Row 3: Active Normal -->
+            <tr data-status="payable" class="case-row hover:bg-light-surface-container-low/60 transition-colors cursor-pointer">
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col min-w-0">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface truncate">مالیات عملکرد · ۱۴۰۳</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums truncate">برگ تشخیص · شماره ۴۰۳/۱۱۲۰</span>
+                </div>
+              </td>
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col items-start gap-1 min-w-0">
+                  <span data-design-text-token="label-sm" class="inline-flex items-center px-2 py-0.5 rounded-DEFAULT bg-light-surface-container text-light-primary font-label text-label-sm leading-none">در مهلت اعتراض ۲۳۸</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums truncate">پرونده جاری</span>
+                </div>
+              </td>
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col items-start gap-1">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">۱۴۰۳/۱۰/۱۲</span>
+                  <span data-design-text-token="label-sm" class="inline-flex items-center px-1.5 py-0.5 rounded-sm bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm tabular-nums leading-none">۱۷ روز مانده</span>
+                </div>
+              </td>
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col min-w-0">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface tabular-nums">۱۴۲,۰۰۰,۰۰۰ ریال</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">مانده: ۱۰۳,۰۰۰,۰۰۰</span>
+                </div>
+              </td>
+              <td class="px-2.5 py-2.5 align-middle text-left" onclick="event.stopPropagation()">
+                <div class="relative inline-flex items-center justify-end gap-1.5">
+                  <button type="button" class="inline-flex items-center gap-1 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface px-2.5 h-8 font-label text-label-sm hover:bg-light-surface-container-low whitespace-nowrap">
+                    <span class="material-symbols-outlined text-[15px] text-light-primary" aria-hidden="true">edit_document</span>
+                    <span>ثبت اعتراض</span>
+                  </button>
+                  <button type="button" onclick="toggleRowMenu(&#39;menu-3&#39;)" aria-label="سایر ابزارها" class="inline-flex items-center justify-center w-8 h-8 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">more_vert</span>
+                  </button>
+                  <div id="menu-3" hidden class="row-action-menu absolute left-0 top-9 z-30 w-44 rounded-md bg-light-surface-container-lowest border border-light-outline-variant shadow-lg py-1 text-right">
+                    <button type="button" class="w-full px-3 py-1.5 flex items-center gap-2 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container-low">
+                      <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">person_add</span>
+                      <span>ارجاع به متخصص</span>
+                    </button>
+                    <button type="button" class="w-full px-3 py-1.5 flex items-center gap-2 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container-low">
+                      <span class="material-symbols-outlined text-[16px] text-light-tertiary" aria-hidden="true">account_balance_wallet</span>
+                      <span>پرداخت‌ها و اقساط</span>
+                    </button>
+                    <button type="button" class="w-full px-3 py-1.5 flex items-center gap-2 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container-low">
+                      <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant" aria-hidden="true">history</span>
+                      <span>خط زمانی پرونده</span>
+                    </button>
+                  </div>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Row 4: Paid / Settled -->
+            <tr data-status="settled" class="case-row hover:bg-light-surface-container-low/60 transition-colors cursor-pointer">
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col min-w-0">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface truncate">مالیات حقوق · ۱۴۰۱</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums truncate">برگ قطعی · شماره ۴۰۱/۷۷۳۰</span>
+                </div>
+              </td>
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col items-start gap-1 min-w-0">
+                  <span data-design-text-token="label-sm" class="inline-flex items-center px-2 py-0.5 rounded-DEFAULT bg-light-tertiary-container text-light-on-tertiary-container font-label text-label-sm leading-none">قطعی و مختومه</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums truncate">زنجیره ۲ برگی</span>
+                </div>
+              </td>
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col items-start gap-1">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">۱۴۰۳/۰۷/۱۰</span>
+                  <span data-design-text-token="label-sm" class="inline-flex items-center px-1.5 py-0.5 rounded-sm bg-light-tertiary-container text-light-on-tertiary-container font-label text-label-sm leading-none">تسویه‌شده</span>
+                </div>
+              </td>
+              <td class="px-3 py-2.5 align-middle">
+                <div class="flex flex-col min-w-0">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-tertiary tabular-nums">۰ ریال</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-tertiary">تسویه کامل</span>
+                </div>
+              </td>
+              <td class="px-2.5 py-2.5 align-middle text-left" onclick="event.stopPropagation()">
+                <div class="relative inline-flex items-center justify-end gap-1.5">
+                  <button type="button" class="inline-flex items-center gap-1 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface px-2.5 h-8 font-label text-label-sm hover:bg-light-surface-container-low whitespace-nowrap">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">visibility</span>
+                    <span>جزئیات</span>
+                  </button>
+                  <button type="button" onclick="toggleRowMenu(&#39;menu-4&#39;)" aria-label="سایر ابزارها" class="inline-flex items-center justify-center w-8 h-8 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">more_vert</span>
+                  </button>
+                  <div id="menu-4" hidden class="row-action-menu absolute left-0 top-9 z-30 w-44 rounded-md bg-light-surface-container-lowest border border-light-outline-variant shadow-lg py-1 text-right">
+                    <button type="button" class="w-full px-3 py-1.5 flex items-center gap-2 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container-low">
+                      <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant" aria-hidden="true">history</span>
+                      <span>خط زمانی پرونده</span>
+                    </button>
+                    <button type="button" class="w-full px-3 py-1.5 flex items-center gap-2 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container-low">
+                      <span class="material-symbols-outlined text-[16px] text-light-tertiary" aria-hidden="true">receipt_long</span>
+                      <span>رسید پرداخت‌ها</span>
+                    </button>
+                  </div>
+                </div>
+              </td>
+            </tr>
+
+          </tbody>
+        </table>
+        <div class="px-3.5 py-2 bg-light-surface-container-low/50 border-t border-light-outline-variant flex items-center justify-between text-light-on-surface-variant">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm">برای مشاهده خط زمانی و جزئیات کامل هر پرونده، روی ردیف کلیک کنید یا از منوی ⋮ استفاده نمایید.</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function toggleRowMenu(id) {
+      var target = document.getElementById(id);
+      var wasHidden = target ? target.hidden : true;
+      document.querySelectorAll('.row-action-menu').forEach(function(m) {
+        m.hidden = true;
+      });
+      if (target) target.hidden = !wasHidden;
+    }
+
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('td')) {
+        document.querySelectorAll('.row-action-menu').forEach(function(m) {
+          m.hidden = true;
+        });
+      }
+    });
+
+    function filterQuickStatus(btn, key) {
+      document.querySelectorAll('.quick-pill').forEach(function(p) {
+        p.classList.remove('bg-light-primary', 'text-light-on-primary');
+        p.classList.add('bg-light-surface-container-lowest', 'border', 'border-light-outline-variant');
+      });
+      btn.classList.add('bg-light-primary', 'text-light-on-primary');
+      btn.classList.remove('bg-light-surface-container-lowest', 'border', 'border-light-outline-variant');
+
+      var visible = 0;
+      document.querySelectorAll('.case-row').forEach(function(row) {
+        var st = row.getAttribute('data-status') || '';
+        var show = key === 'all' || st.indexOf(key) !== -1;
+        row.hidden = !show;
+        if (show) visible++;
+      });
+      document.getElementById('cases-count-label').textContent = 'نمایش ' + visible + ' پرونده از مجموع ۴ برگ';
+    }
+
+    function setPortalPalette(mode) {
+      var fintechBtn = document.getElementById('theme-fintech-btn');
+      var emeraldBtn = document.getElementById('theme-emerald-btn');
+      var subnav = document.getElementById('portal-subnav');
+      if (!fintechBtn || !emeraldBtn || !subnav) return;
+      if (mode === 'emerald') {
+        subnav.classList.remove('bg-sidebar-bg');
+        subnav.classList.add('bg-emerald-sidebar');
+        emeraldBtn.classList.add('bg-light-surface-container-lowest', 'text-emerald-primary', 'shadow-sm');
+        fintechBtn.classList.remove('bg-light-surface-container-lowest', 'text-light-primary', 'shadow-sm');
+      } else {
+        subnav.classList.remove('bg-emerald-sidebar');
+        subnav.classList.add('bg-sidebar-bg');
+        fintechBtn.classList.add('bg-light-surface-container-lowest', 'text-light-primary', 'shadow-sm');
+        emeraldBtn.classList.remove('bg-light-surface-container-lowest', 'text-emerald-primary', 'shadow-sm');
+      }
+    }
+  </script>
+
+
+</body></html>

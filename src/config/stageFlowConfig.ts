@@ -576,13 +576,6 @@ export function getAllowedActionsForStage(
       if (flags.allowDirectClosing) {
         actions.push(EVENT_ACTION_CATALOG.case_closed);
       }
-      if (!ctx.hasFinalSheetAfterArt251Adjust) {
-        actions.push(
-          EVENT_ACTION_CATALOG.executive_order_issued,
-          EVENT_ACTION_CATALOG.installment_agreement,
-          EVENT_ACTION_CATALOG.penalty_forgiveness_191,
-        );
-      }
       return actions;
     }
 

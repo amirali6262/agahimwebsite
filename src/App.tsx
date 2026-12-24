@@ -147,24 +147,6 @@ export default function App() {
   const [activeSmsToast, setActiveSmsToast] = useState<SmsMessage | null>(null);
   const [smsInboxOpen, setSmsInboxOpen] = useState(false);
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
-  const [sidebarCompact, setSidebarCompact] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem('agahim_sidebar_compact') === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const handleToggleSidebar = () => {
-    setSidebarCompact((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem('agahim_sidebar_compact', String(next));
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
-  };
   const [autoFillOtp, setAutoFillOtp] = useState<string | null>(null);
   const [appNotice, setAppNotice] = useState<string | null>(null);
 
@@ -651,59 +633,41 @@ export default function App() {
           className="min-h-screen flex flex-col bg-[var(--p-bg)] text-[var(--p-text)] transition-colors duration-150"
         >
           {/* Portal Top App Bar */}
-          <header className="no-print sticky top-0 z-40 w-full h-14 flex items-stretch bg-[var(--p-surface-card)] border-b border-[var(--p-border)]">
-            {/* Brand slot aligned flush-right with the vertical sidebar rail */}
-            <div
-              className={`shrink-0 flex items-center ${
-                activeBusiness
-                  ? `bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] border-l border-[var(--p-sidebar-border)] lg:-mb-px lg:border-b lg:border-b-[var(--p-sidebar-surface)] transition-[width] duration-150 ${
-                      sidebarCompact
-                        ? 'px-3 lg:w-[72px] lg:justify-center'
-                        : 'px-4 lg:w-[248px]'
-                    }`
-                  : 'px-4'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() =>
-                  setSession((prev) =>
-                    prev ? {...prev, activeBusinessId: null} : null,
-                  )
-                }
-                aria-label="لیست کسب‌وکارهای آگاهیم"
-                className={`inline-flex items-center gap-2 shrink-0 hover:opacity-95 transition-opacity ${
-                  activeBusiness
-                    ? 'text-[var(--p-sidebar-text)]'
-                    : 'rounded-xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] px-3.5 py-1.5'
-                }`}
-              >
-                <Landmark className="w-5 h-5 shrink-0" aria-hidden="true" />
-                <span
-                  className={`text-[15px] font-bold leading-6 ${
-                    activeBusiness && sidebarCompact ? 'lg:hidden' : ''
-                  }`}
+          <header className="no-print sticky top-0 z-40 w-full h-14 bg-[var(--p-surface-card)] border-b border-[var(--p-border)]">
+            <div className="w-full px-3 sm:px-4 h-14 flex items-center justify-between gap-3">
+              {/* Brand & Portal Identity */}
+              <div className="flex items-center gap-2 min-w-0 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSession((prev) =>
+                      prev ? {...prev, activeBusinessId: null} : null,
+                    )
+                  }
+                  aria-label="لیست کسب‌وکارهای آگاهیم"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] px-3 py-1.5 shrink-0 hover:opacity-95 transition-opacity"
                 >
-                  آگاهیم
+                  <Landmark className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="text-[15px] font-bold leading-6">آگاهیم</span>
+                </button>
+                <span
+                  aria-hidden="true"
+                  className="text-[var(--p-border)] hidden sm:inline"
+                >
+                  /
                 </span>
-              </button>
-            </div>
-
-            <div className="flex-1 min-w-0 px-3 sm:px-4 h-14 flex items-center justify-between gap-3">
-              {/* Portal Identity */}
-              <div className="flex items-center gap-2 min-w-0">
                 <span className="hidden xl:inline-flex items-center px-2.5 py-1 rounded-lg bg-[var(--p-surface-low)] text-[var(--p-text)] text-xs font-semibold truncate">
                   پرتال مشتریان · {activeCustomer.fullName}
                 </span>
               </div>
 
               {/* Center Global Quick Search (Ctrl+K) */}
-              <div className="flex-1 flex justify-center min-w-0 max-w-md mx-2">
+              <div className="hidden md:flex flex-1 max-w-md min-w-0 mx-2">
                 <button
                   type="button"
                   onClick={() => setQuickSearchOpen(true)}
                   aria-label="جستجوی سریع پرونده، شماره برگ یا کسب‌وکار"
-                  className="hidden md:flex items-center justify-between gap-2 w-full h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:border-[var(--p-primary)]/60 px-3 text-xs text-[var(--p-text-muted)] transition-colors min-w-0"
+                  className="flex items-center justify-between gap-2 w-full h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:border-[var(--p-primary)]/60 px-3 text-xs text-[var(--p-text-muted)] transition-colors min-w-0"
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -833,8 +797,6 @@ export default function App() {
                   onSendDeadlineSms={handleSendDeadlineSms}
                   activeTab={dashboardTab}
                   onChangeTab={setDashboardTab}
-                  sidebarCompact={sidebarCompact}
-                  onToggleSidebar={handleToggleSidebar}
                 />
               )}
             </ErrorBoundary>

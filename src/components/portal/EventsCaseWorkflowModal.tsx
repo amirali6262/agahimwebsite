@@ -815,39 +815,6 @@ function buildStageSpec(
             'با ثبت، اعتراض ماده ۲۵۱ مکرر که قبلاً ثبت شده بود با ارقام نهایی مختومه می‌شود.',
         });
       }
-      if (allowedSet.has('executive_order_issued')) {
-        opts.push({
-          id: 'executive_order_issued',
-          title: 'صدور برگ اجرایی (ماده ۲۱۰)',
-          subtitle: 'ثبت شماره، تاریخ صدور و مبلغ برگ اجرایی',
-          badgeText: 'اجراییات',
-          eventType: 'executive_order_issued',
-          previewText:
-            'با ثبت، پرونده وارد مرحلهٔ «برگ اجرایی صادره» می‌شود و امکان اعتراض ماده ۲۱۶، تقسیط و رفع توقیف فعال می‌گردد.',
-        });
-      }
-      if (allowedSet.has('installment_agreement')) {
-        opts.push({
-          id: 'installment_agreement',
-          title: 'تقسیط رسمی بدهی (ماده ۱۶۷)',
-          subtitle: 'ثبت مبلغ قسط، تعداد اقساط و تاریخ شروع',
-          badgeText: 'ماده ۱۶۷',
-          eventType: 'installment_agreement',
-          previewText:
-            'قرارداد تقسیط رسمی در سوابق پرونده ثبت می‌شود و مرحلهٔ فعلی تغییر نمی‌کند.',
-        });
-      }
-      if (allowedSet.has('penalty_forgiveness_191')) {
-        opts.push({
-          id: 'penalty_forgiveness_191',
-          title: 'بخشودگی جرائم (ماده ۱۹۱)',
-          subtitle: 'ثبت مبلغ جریمه بخشوده‌شده پس از قطعیت و کسر از بدهی',
-          badgeText: 'ماده ۱۹۱',
-          eventType: 'penalty_forgiveness_191',
-          previewText:
-            'مبلغ جریمه بخشوده‌شده ثبت و از بدهی مؤثر پرونده کسر می‌شود.',
-        });
-      }
       return {
         question: 'تصمیم بعدی برای برگ قطعی چیست؟',
         options: opts,
@@ -1216,6 +1183,38 @@ function buildStageSpec(
   }
 }
 
+const FINAL_SHEET_EXECUTIVE_SHORTCUT_OPTIONS: Partial<
+  Record<CaseEventType, StageQuestionOption>
+> = {
+  executive_order_issued: {
+    id: 'executive_order_issued',
+    title: 'صدور برگ اجرایی (ماده ۲۱۰)',
+    subtitle: 'ثبت شماره، تاریخ صدور و مبلغ برگ اجرایی',
+    badgeText: 'اجراییات',
+    eventType: 'executive_order_issued',
+    previewText:
+      'با ثبت، پرونده وارد مرحلهٔ «برگ اجرایی صادره» می‌شود و امکان اعتراض ماده ۲۱۶، تقسیط و رفع توقیف فعال می‌گردد.',
+  },
+  installment_agreement: {
+    id: 'installment_agreement',
+    title: 'تقسیط رسمی بدهی (ماده ۱۶۷)',
+    subtitle: 'ثبت مبلغ قسط، تعداد اقساط و تاریخ شروع',
+    badgeText: 'ماده ۱۶۷',
+    eventType: 'installment_agreement',
+    previewText:
+      'قرارداد تقسیط رسمی در سوابق پرونده ثبت می‌شود و مرحلهٔ فعلی تغییر نمی‌کند.',
+  },
+  penalty_forgiveness_191: {
+    id: 'penalty_forgiveness_191',
+    title: 'بخشودگی جرائم (ماده ۱۹۱)',
+    subtitle: 'ثبت مبلغ جریمه بخشوده‌شده پس از قطعیت و کسر از بدهی',
+    badgeText: 'ماده ۱۹۱',
+    eventType: 'penalty_forgiveness_191',
+    previewText:
+      'مبلغ جریمه بخشوده‌شده ثبت و از بدهی مؤثر پرونده کسر می‌شود.',
+  },
+};
+
 function findMatchingOptionId(
   options: StageQuestionOption[],
   evt: TaxCaseEvent | null,
@@ -1354,6 +1353,24 @@ export const EventsCaseWorkflowModal: React.FC<
 
   const stageSpec = useMemo<StageQuestionSpec>(() => {
     const baseSpec = buildStageSpec(derived, taxCase.notificationType);
+    if (
+      !isInsertBeforeMode &&
+      derived.stageId === 'final_sheet_issued' &&
+      !derived.hasFinalSheetAfterArt251Adjust
+    ) {
+      const targetExecType = editingEvent
+        ? editingEvent.type
+        : initialSelectedEventType;
+      const shortcutOpt = targetExecType
+        ? FINAL_SHEET_EXECUTIVE_SHORTCUT_OPTIONS[targetExecType]
+        : undefined;
+      if (shortcutOpt) {
+        return {
+          question: shortcutOpt.title,
+          options: [shortcutOpt],
+        };
+      }
+    }
     if (!isInsertBeforeMode || !targetAfterEvent) return baseSpec;
     if (targetAfterEvent.type === 'board_verdict') {
       return {
@@ -1381,7 +1398,14 @@ export const EventsCaseWorkflowModal: React.FC<
       question: `درج مرحلهٔ پیش از «${EVENT_ACTION_CATALOG[targetAfterEvent.type]?.title ?? targetAfterEvent.type}»`,
       options: nonDuplicateOpts.length > 0 ? nonDuplicateOpts : baseSpec.options,
     };
-  }, [derived, taxCase.notificationType, isInsertBeforeMode, targetAfterEvent]);
+  }, [
+    derived,
+    taxCase.notificationType,
+    isInsertBeforeMode,
+    targetAfterEvent,
+    editingEvent,
+    initialSelectedEventType,
+  ]);
 
   const [selectedOptionId, setSelectedOptionId] = useState<string>(() =>
     findMatchingOptionId(
@@ -1633,7 +1657,17 @@ export const EventsCaseWorkflowModal: React.FC<
     targetDerived: DerivedTaxCaseState,
     preselect?: CaseEventType,
   ) => {
-    const spec = buildStageSpec(targetDerived, taxCase.notificationType);
+    const baseSpec = buildStageSpec(targetDerived, taxCase.notificationType);
+    const shortcutType = targetEvt ? targetEvt.type : preselect;
+    const shortcutOpt =
+      targetDerived.stageId === 'final_sheet_issued' &&
+      !targetDerived.hasFinalSheetAfterArt251Adjust &&
+      shortcutType
+        ? FINAL_SHEET_EXECUTIVE_SHORTCUT_OPTIONS[shortcutType]
+        : undefined;
+    const spec = shortcutOpt
+      ? {question: shortcutOpt.title, options: [shortcutOpt]}
+      : baseSpec;
     setSelectedOptionId(findMatchingOptionId(spec.options, targetEvt, preselect));
     setEventDate(targetEvt?.eventDate ?? todayStr);
     setNotificationDate(
