@@ -113,6 +113,8 @@ interface CaseRowDraft {
   rowId: string;
   season: TaxSeason | '';
   isSupplementary: boolean;
+  /** فصل هنوز صادر نشده (فیلدهای این فصل اجباری نیستند و ذخیره نمی‌شود) */
+  notIssued?: boolean;
   documentNumber: string;
   issueDate: string;
   notificationDate: string;
@@ -573,6 +575,7 @@ function createRowDraft(source?: Partial<TaxCase> | null): CaseRowDraft {
     rowId: createRowId(),
     season: source?.season ?? '',
     isSupplementary: Boolean(source?.isSupplementary),
+    notIssued: false,
     documentNumber: source?.documentNumber ?? '',
     issueDate: source?.issueDate ?? '',
     notificationDate: source?.notificationDate ?? '',
@@ -1443,7 +1446,18 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
       Partial<Record<FinancialFieldKey, number>>
     > = {};
 
+    const issuedRowsCount = rows.filter(
+      (r) => !(isFourSeasonTax && !initialCase && r.notIssued),
+    ).length;
+    if (isFourSeasonTax && !initialCase && issuedRowsCount === 0) {
+      errors.form =
+        'حداقل یک فصل باید صادر شده باشد تا پرونده ثبت شود.';
+    }
+
     for (const row of rows) {
+      if (isFourSeasonTax && !initialCase && row.notIssued) {
+        continue;
+      }
       if (activeConfig?.periodType === 'seasonal') {
         if (!row.season) {
           errors[rowErrKey(row.rowId, 'season')] =
@@ -1636,6 +1650,9 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
 
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
+        if (isFourSeasonTax && !initialCase && row.notIssued) {
+          continue;
+        }
         let attachmentMeta = row.existingAttachment;
         if (row.selectedFile) {
           const attachmentId = createId('att');
@@ -3905,7 +3922,29 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     const notifErrKey = rowErrKey(activeRow.rowId, 'notificationDate');
     const isDupDoc = getRowDuplicateDocWarning(activeRow);
     const rowHasError = (row: CaseRowDraft) =>
+      !row.notIssued &&
       Object.keys(fieldErrors).some((k) => k.startsWith(`${row.rowId}:`));
+    const isActiveNotIssued = Boolean(activeRow.notIssued);
+    const toggleActiveSeasonNotIssued = () => {
+      const nextNotIssued = !isActiveNotIssued;
+      updateRow(activeRow.rowId, (r) => ({
+        ...r,
+        notIssued: nextNotIssued,
+      }));
+      if (nextNotIssued) {
+        setFieldErrors((prev) => {
+          const cleaned: FieldErrorMap = {};
+          for (const [k, v] of Object.entries(prev)) {
+            if (k.startsWith(`${activeRow.rowId}:`)) continue;
+            if (k === 'form') continue;
+            cleaned[k] = v;
+          }
+          return cleaned;
+        });
+      } else {
+        clearFieldError('form');
+      }
+    };
     return (
       <div className="w-full max-w-5xl mx-auto flex flex-col gap-3">
         {/* نوع ابلاغ (مشترک بین چهار فصل) */}
@@ -3952,6 +3991,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
             const isActive = s === activeSeasonTab;
             const row = rows.find((r) => r.season === s);
             const hasErr = row ? rowHasError(row) : false;
+            const isNotIssued = Boolean(row?.notIssued);
             return (
               <button
                 key={s}
@@ -3959,13 +3999,26 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveSeasonTab(s)}
-                className={`relative rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
+                className={`relative rounded-lg px-2 py-1.5 text-xs font-bold transition-colors flex flex-col items-center justify-center gap-0.5 ${
                   isActive
                     ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)] shadow-sm'
-                    : 'bg-[var(--p-surface-card)] text-[var(--p-text-muted)] border border-[var(--p-border)] hover:text-[var(--p-text)]'
+                    : isNotIssued
+                      ? 'bg-[var(--p-surface-card)]/60 text-[var(--p-text-muted)] border border-dashed border-[var(--p-border)] hover:text-[var(--p-text)]'
+                      : 'bg-[var(--p-surface-card)] text-[var(--p-text-muted)] border border-[var(--p-border)] hover:text-[var(--p-text)]'
                 }`}
               >
-                {s}
+                <span className={isNotIssued && !isActive ? 'opacity-75' : ''}>
+                  {s}
+                </span>
+                {isNotIssued && (
+                  <span
+                    className={`text-[9px] font-semibold leading-none ${
+                      isActive ? 'opacity-90' : 'text-[var(--p-warning-text)]'
+                    }`}
+                  >
+                    صادر نشده
+                  </span>
+                )}
                 {hasErr && (
                   <span
                     aria-hidden="true"
@@ -3980,59 +4033,137 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         </div>
 
         <div role="tabpanel" className="flex flex-col gap-3">
-          {/* مشخصات برگ همین فصل */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-start">
-            <div className="min-w-0">
-              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-                شماره برگه <span className="text-[var(--p-error)]">*</span>
-              </label>
-              <input
-                type="text"
-                dir="ltr"
-                value={activeRow.documentNumber}
-                onChange={(e) => {
-                  updateRow(activeRow.rowId, (r) => ({
-                    ...r,
-                    documentNumber: e.target.value,
-                  }));
-                  clearFieldError(docNumErrKey);
-                }}
-                placeholder="402/9814"
-                aria-label="شماره برگه"
-                className={`w-full h-9 rounded-xl border bg-[var(--p-surface-low)] px-2.5 text-xs font-mono-num text-left text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)] ${
-                  fieldErrors[docNumErrKey]
-                    ? 'border-[var(--p-error)]'
-                    : isDupDoc
-                      ? 'border-[var(--p-warning)]'
-                      : 'border-[var(--p-border)]'
+          {/* دکمه بولت «هنوز صادر نشده» برای همین فصل */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isActiveNotIssued}
+              onClick={toggleActiveSeasonNotIssued}
+              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer select-none ${
+                isActiveNotIssued
+                  ? 'border-[var(--p-warning)] bg-[var(--p-warning-bg)] text-[var(--p-warning-text)] shadow-xs'
+                  : 'border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text-muted)] hover:border-[var(--p-primary)]/50 hover:text-[var(--p-text)]'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                  isActiveNotIssued
+                    ? 'border-[var(--p-warning)] bg-[var(--p-warning)]'
+                    : 'border-[var(--p-border)] bg-[var(--p-surface-low)]'
                 }`}
-              />
-              {renderFieldError(docNumErrKey)}
-              {isDupDoc && (
-                <p className="mt-1 flex items-start gap-1 text-[10px] font-medium text-[var(--p-warning-text)]">
-                  <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
-                  <span>شماره برگ تکراری است.</span>
-                </p>
-              )}
-            </div>
-            <div className="min-w-0">
-              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-                تاریخ صدور <span className="text-[var(--p-error)]">*</span>
-              </label>
-              <JalaliDatePicker
-                compact
-                value={activeRow.issueDate}
-                placeholder="1403/08/25"
-                onChange={(nextIssue) => {
-                  updateRow(activeRow.rowId, (r) => ({
-                    ...r,
-                    issueDate: nextIssue,
-                  }));
-                  clearFieldError(issueErrKey);
-                  if (activeRow.notificationDate) {
+              >
+                {isActiveNotIssued && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                )}
+              </span>
+              <span>هنوز صادر نشده</span>
+            </button>
+            {isActiveNotIssued && (
+              <span className="text-[11px] font-medium text-[var(--p-warning-text)]">
+                فیلدهای فصل {activeRow.season} اجباری نیستند و فعلاً ثبت نمی‌شوند.
+              </span>
+            )}
+          </div>
+
+          <fieldset
+            disabled={isActiveNotIssued}
+            className={`flex flex-col gap-3 min-w-0 border-0 p-0 m-0 transition-opacity ${
+              isActiveNotIssued ? 'opacity-50 pointer-events-none select-none' : ''
+            }`}
+          >
+            {/* مشخصات برگ همین فصل */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-start">
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+                  شماره برگه{' '}
+                  {!isActiveNotIssued && (
+                    <span className="text-[var(--p-error)]">*</span>
+                  )}
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={activeRow.documentNumber}
+                  onChange={(e) => {
+                    updateRow(activeRow.rowId, (r) => ({
+                      ...r,
+                      documentNumber: e.target.value,
+                    }));
+                    clearFieldError(docNumErrKey);
+                  }}
+                  placeholder="402/9814"
+                  aria-label="شماره برگه"
+                  className={`w-full h-9 rounded-xl border bg-[var(--p-surface-low)] px-2.5 text-xs font-mono-num text-left text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)] ${
+                    fieldErrors[docNumErrKey]
+                      ? 'border-[var(--p-error)]'
+                      : isDupDoc
+                        ? 'border-[var(--p-warning)]'
+                        : 'border-[var(--p-border)]'
+                  }`}
+                />
+                {!isActiveNotIssued && renderFieldError(docNumErrKey)}
+                {!isActiveNotIssued && isDupDoc && (
+                  <p className="mt-1 flex items-start gap-1 text-[10px] font-medium text-[var(--p-warning-text)]">
+                    <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
+                    <span>شماره برگ تکراری است.</span>
+                  </p>
+                )}
+              </div>
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+                  تاریخ صدور{' '}
+                  {!isActiveNotIssued && (
+                    <span className="text-[var(--p-error)]">*</span>
+                  )}
+                </label>
+                <JalaliDatePicker
+                  compact
+                  value={activeRow.issueDate}
+                  placeholder="1403/08/25"
+                  onChange={(nextIssue) => {
+                    updateRow(activeRow.rowId, (r) => ({
+                      ...r,
+                      issueDate: nextIssue,
+                    }));
+                    clearFieldError(issueErrKey);
+                    if (activeRow.notificationDate) {
+                      const err = validateNotificationDateValue(
+                        activeRow.notificationDate,
+                        nextIssue,
+                      );
+                      setFieldErrors((prev) => {
+                        const next = {...prev};
+                        if (err) next[notifErrKey] = err;
+                        else delete next[notifErrKey];
+                        return next;
+                      });
+                    }
+                  }}
+                  ariaLabel="انتخاب تاریخ صدور شمسی"
+                />
+                {!isActiveNotIssued && renderFieldError(issueErrKey)}
+              </div>
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
+                  تاریخ ابلاغ{' '}
+                  {!isActiveNotIssued && (
+                    <span className="text-[var(--p-error)]">*</span>
+                  )}
+                </label>
+                <JalaliDatePicker
+                  compact
+                  value={activeRow.notificationDate}
+                  placeholder="1403/08/28"
+                  onChange={(nextNotif) => {
+                    updateRow(activeRow.rowId, (r) => ({
+                      ...r,
+                      notificationDate: nextNotif,
+                    }));
                     const err = validateNotificationDateValue(
-                      activeRow.notificationDate,
-                      nextIssue,
+                      nextNotif,
+                      activeRow.issueDate,
                     );
                     setFieldErrors((prev) => {
                       const next = {...prev};
@@ -4040,45 +4171,17 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                       else delete next[notifErrKey];
                       return next;
                     });
-                  }
-                }}
-                ariaLabel="انتخاب تاریخ صدور شمسی"
-              />
-              {renderFieldError(issueErrKey)}
+                  }}
+                  ariaLabel="انتخاب تاریخ ابلاغ شمسی"
+                />
+                {!isActiveNotIssued && renderFieldError(notifErrKey)}
+              </div>
             </div>
-            <div className="min-w-0">
-              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-                تاریخ ابلاغ <span className="text-[var(--p-error)]">*</span>
-              </label>
-              <JalaliDatePicker
-                compact
-                value={activeRow.notificationDate}
-                placeholder="1403/08/28"
-                onChange={(nextNotif) => {
-                  updateRow(activeRow.rowId, (r) => ({
-                    ...r,
-                    notificationDate: nextNotif,
-                  }));
-                  const err = validateNotificationDateValue(
-                    nextNotif,
-                    activeRow.issueDate,
-                  );
-                  setFieldErrors((prev) => {
-                    const next = {...prev};
-                    if (err) next[notifErrKey] = err;
-                    else delete next[notifErrKey];
-                    return next;
-                  });
-                }}
-                ariaLabel="انتخاب تاریخ ابلاغ شمسی"
-              />
-              {renderFieldError(notifErrKey)}
-            </div>
-          </div>
 
-          {isVatTax
-            ? renderVatFinancialSection(activeRow)
-            : renderTerminalFinancialSection(activeRow)}
+            {isVatTax
+              ? renderVatFinancialSection(activeRow)
+              : renderTerminalFinancialSection(activeRow)}
+          </fieldset>
         </div>
       </div>
     );

@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowLeftRight,
   Banknote,
@@ -221,19 +221,33 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
 
   // Navigation & Filters
   const [filterYear, setFilterYear] = useState<number | null>(null);
-  const [caseBucket, setCaseBucket] = useState<CaseBucket>('active');
+  const [caseBucket, setCaseBucket] = useState<CaseBucket>('all');
   const [quickFilter, setQuickFilter] = useState<QuickCaseFilterId>('all');
   const [filterTaxType, setFilterTaxType] = useState<TaxType | 'all'>('all');
   const [filterDocType, setFilterDocType] = useState<TaxDocumentType | 'all'>(
     'all',
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const skipNextCasesResetRef = useRef(false);
 
   useEffect(() => {
     setFilterYear(null);
     setFilterTaxType('all');
     setFilterDocType('all');
+    setCaseBucket('all');
   }, [business.id]);
+
+  useEffect(() => {
+    if (activeTab !== 'cases') return;
+    if (skipNextCasesResetRef.current) {
+      skipNextCasesResetRef.current = false;
+      return;
+    }
+    setFilterYear(null);
+    setFilterTaxType('all');
+    setFilterDocType('all');
+    setCaseBucket('all');
+  }, [activeTab]);
 
   // Build parent -> child chains so multi-stage tax workflows appear as 1 clean case with a timeline
   const chains = useMemo(
@@ -543,7 +557,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
     setFilterDocType('all');
     setSearchQuery('');
     setQuickFilter('all');
-    setCaseBucket('active');
+    setCaseBucket('all');
   };
 
   const handleOpenNewCase = (presetTaxType?: TaxType) => {
@@ -567,6 +581,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
     activeCount: number,
     archivedCount: number,
   ) => {
+    skipNextCasesResetRef.current = true;
     setFilterTaxType(taxType);
     setCaseBucket(activeCount === 0 && archivedCount > 0 ? 'archived' : 'active');
     onChangeTab('cases');
@@ -2809,7 +2824,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                           filterDocType === 'all' &&
                           filterTaxType === 'all' &&
                           quickFilter === 'all' &&
-                          caseBucket === 'active'
+                          caseBucket === 'all'
                         }
                         className="shrink-0 inline-flex items-center gap-1 h-9 px-2.5 rounded-xl text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap transition-colors"
                       >

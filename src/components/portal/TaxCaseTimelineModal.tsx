@@ -20,7 +20,6 @@ import {AttachmentMeta, CaseEventType, EntityType, TaxCase} from '../../types/ta
 import {
   canOpenWorkflow,
   formatDocumentTitle,
-  getDueBadgeText,
   getEffectiveWorkflowStage,
   getWorkflowBadgeInfo,
   TaxCaseChain,
@@ -31,8 +30,8 @@ import {
 } from '../../utils/caseLifecycle';
 import {formatRials, toPersianDigits} from '../../utils/jalali';
 import {
-  exportCaseTimelineExcel,
-  exportCaseTimelinePdf,
+  exportInteractiveTimelineExcel,
+  exportInteractiveTimelinePdf,
 } from '../../utils/caseExports';
 import {getTaxCaseDeletionGuard} from '../../utils/storage';
 import {EventsCaseTimelineView} from './EventsCaseTimelineView';
@@ -150,7 +149,6 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
   businessName,
   chain,
   allCases,
-  leadDays,
   onClose,
   onOpenWorkflow,
   onEditCase,
@@ -170,27 +168,6 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
 
-  const handleExportPdf = async () => {
-    if (exportingPdf) return;
-    setExportingPdf(true);
-    try {
-      await exportCaseTimelinePdf({taxCase: latestCase, chain, businessName});
-    } finally {
-      setExportingPdf(false);
-    }
-  };
-
-  const handleExportExcel = async () => {
-    if (exportingExcel) return;
-    setExportingExcel(true);
-    try {
-      await exportCaseTimelineExcel({taxCase: latestCase, chain, businessName});
-    } finally {
-      setExportingExcel(false);
-    }
-  };
-
-  const latestDue = getDueBadgeText(latestCase.dueDate, leadDays);
   const latestLegacyStage = getEffectiveWorkflowStage(latestCase);
   const hasVisitedArt251Legacy = Boolean(
     latestCase.workflowEvents?.some((e) => e.stageId === 'art251_objected'),
@@ -237,6 +214,34 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
       }),
     [nodes, onEditCase],
   );
+
+  const handleExportPdf = async () => {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      await exportInteractiveTimelinePdf({
+        taxCase: latestCase,
+        businessName,
+        nodes: dotNodes,
+      });
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    if (exportingExcel) return;
+    setExportingExcel(true);
+    try {
+      await exportInteractiveTimelineExcel({
+        taxCase: latestCase,
+        businessName,
+        nodes: dotNodes,
+      });
+    } finally {
+      setExportingExcel(false);
+    }
+  };
 
   const nextActionDot = useMemo<NextPendingDotNode | null>(() => {
     if (!canStartWorkflow) return null;
@@ -301,8 +306,8 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
             type="button"
             onClick={handleExportPdf}
             disabled={exportingPdf}
-            title="دانلود PDF روند پرونده"
-            aria-label="دانلود PDF روند پرونده"
+            title="دانلود PDF مسیر تعاملی پرونده"
+            aria-label="دانلود PDF مسیر تعاملی پرونده"
             className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:bg-[var(--p-error-bg)] disabled:opacity-60 disabled:cursor-wait text-[var(--p-error-text)] transition-colors"
           >
             {exportingPdf ? (
@@ -315,8 +320,8 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
             type="button"
             onClick={handleExportExcel}
             disabled={exportingExcel}
-            title="دانلود اکسل روند پرونده (.xlsx)"
-            aria-label="دانلود اکسل روند پرونده"
+            title="دانلود اکسل مسیر تعاملی پرونده (.xlsx)"
+            aria-label="دانلود اکسل مسیر تعاملی پرونده"
             className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:bg-[var(--p-tertiary-bg)] disabled:opacity-60 disabled:cursor-wait text-[var(--p-tertiary-text)] transition-colors"
           >
             {exportingExcel ? (
@@ -368,82 +373,6 @@ const LegacyCaseTimelineView: React.FC<TaxCaseTimelineModalProps> = ({
       {/* Scrollable Timeline Workspace */}
       <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable] px-3 sm:px-5 lg:px-6 py-4">
         <div className="w-full space-y-4">
-          {/* Compact Single-Row Summary Bar */}
-          <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            <span className="text-[var(--p-text-muted)]">
-              مرحله فعلی:{' '}
-              <strong className="text-[var(--p-text)]">
-                {formatDocumentTitle(latestCase)}
-              </strong>
-            </span>
-            <span aria-hidden="true" className="text-[var(--p-border)]">
-              ·
-            </span>
-            <span className="text-[var(--p-text-muted)]">
-              وضعیت:{' '}
-              <strong className="text-[var(--p-primary-text)]">
-                {formatLegacyWorkflowDisplayLabel(
-                  getWorkflowBadgeInfo(latestCase).label,
-                )}
-              </strong>
-            </span>
-            <span aria-hidden="true" className="text-[var(--p-border)]">
-              ·
-            </span>
-            <span className="text-[var(--p-text-muted)] tabular-nums">
-              بدهی فعلی:{' '}
-              <strong className="text-[var(--p-text)]">
-                {formatRials(chain.currentDebtRials)}
-              </strong>
-            </span>
-            <span aria-hidden="true" className="text-[var(--p-border)]">
-              ·
-            </span>
-            <span className="text-[var(--p-text-muted)] font-mono-num">
-              اصل مالیات:{' '}
-              <strong className="text-[var(--p-text)]">
-                {formatRials(latestCase.assessedTaxRials ?? 0)}
-              </strong>
-            </span>
-            <span aria-hidden="true" className="text-[var(--p-border)]">
-              ·
-            </span>
-            <span className="text-[var(--p-text-muted)] font-mono-num">
-              اصل بدهی مالیاتی:{' '}
-              <strong className="text-[var(--p-text)]">
-                {formatRials(Math.max(0, (latestCase.assessedTaxRials ?? 0) - (latestCase.article105IncentiveRials ?? 0) - (latestCase.paidTaxRials ?? 0)))}
-              </strong>
-            </span>
-            <span aria-hidden="true" className="text-[var(--p-border)]">
-              ·
-            </span>
-            <span className="text-[var(--p-text-muted)] font-mono-num">
-              جمع کل جرایم:{' '}
-              <strong className="text-[var(--p-text)]">
-                {formatRials(latestCase.taxPenaltiesRials ?? 0)}
-              </strong>
-            </span>
-            <span aria-hidden="true" className="text-[var(--p-border)]">
-              ·
-            </span>
-            <span className="text-[var(--p-text-muted)] font-mono-num">
-              جمع کل بدهی اصل و جرایم:{' '}
-              <strong className="text-[var(--p-text)]">
-                {formatRials(Math.max(0, (latestCase.assessedTaxRials ?? 0) - (latestCase.paidTaxRials ?? 0)) + (latestCase.taxPenaltiesRials ?? 0))}
-              </strong>
-            </span>
-            <span aria-hidden="true" className="text-[var(--p-border)]">
-              ·
-            </span>
-            <span className="text-[var(--p-text-muted)] font-mono-num">
-              مهلت:{' '}
-              <strong className="text-[var(--p-text)]">
-                {toPersianDigits(latestCase.dueDate)}
-              </strong>{' '}
-              <span className={latestDue.className}>({latestDue.label})</span>
-            </span>
-          </section>
-
           {/* Interactive Serpentine Dotted Timeline */}
           <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 space-y-4">
             <TimelineSectionHeader stepCount={dotNodes.length} />

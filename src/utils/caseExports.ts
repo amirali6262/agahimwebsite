@@ -6,10 +6,12 @@ import {
   getEffectiveWorkflowStatus,
   TaxCaseChain,
 } from './caseChains';
+import type {DotTone, TimelineDotNode} from '../components/portal/SerpentineDottedTimeline';
 import {
   CaseHistoryPdfEntry,
   downloadCaseHistoryPdf,
 } from './caseHistoryPdf';
+import {downloadSerpentineTimelinePdf} from './serpentineTimelinePdf';
 import {deriveTaxCaseState, resolveCaseEngine} from './caseLifecycle';
 import {formatRials, getTodayJalaliString, toPersianDigits} from './jalali';
 
@@ -481,5 +483,68 @@ export async function exportCasesSummaryPdf(params: {
     reportDate: todayStr,
     entries,
     fileName: `گزارش-مالیاتی-${safeBiz || 'کسب-وکار'}.pdf`,
+  });
+}
+
+const DOT_TONE_LABELS: Record<DotTone, string> = {
+  green: 'برگ تشخیص / قطعی / توافق',
+  red: 'ثبت اعتراض / مختومه',
+  yellow: 'ابلاغ دعوت به هیأت / کارشناسی',
+  blue: 'آراء هیأت‌ها و مراجع',
+  voided: 'برگشت‌خورده',
+};
+
+export async function exportInteractiveTimelinePdf(params: {
+  taxCase: TaxCase;
+  businessName: string;
+  nodes: TimelineDotNode[];
+}): Promise<void> {
+  const {taxCase, businessName, nodes} = params;
+  const todayStr = getTodayJalaliString();
+  const safeDoc = sanitizeFileSegment(taxCase.documentNumber || '');
+  const docLabel = `${formatDocumentTitle(taxCase)}${
+    taxCase.documentNumber
+      ? ` شماره ${toPersianDigits(taxCase.documentNumber)}`
+      : ''
+  }`;
+  const subtitle = `${businessName} · ${formatTaxTypeLabel(taxCase.taxType, taxCase.season)} · سال مالی ${toPersianDigits(taxCase.fiscalYear)} · ${docLabel}`;
+  await downloadSerpentineTimelinePdf({
+    title: 'مسیر تعاملی مراحل پرونده',
+    subtitle,
+    reportDate: todayStr,
+    nodes,
+    fileName: `مسیر-تعاملی-پرونده-${taxCase.fiscalYear}${safeDoc ? `-${safeDoc}` : ''}.pdf`,
+  });
+}
+
+export async function exportInteractiveTimelineExcel(params: {
+  taxCase: TaxCase;
+  businessName: string;
+  nodes: TimelineDotNode[];
+}): Promise<void> {
+  const {taxCase, nodes} = params;
+  const safeDoc = sanitizeFileSegment(taxCase.documentNumber || '');
+  const headers = [
+    'ردیف',
+    'عنوان مرحله',
+    'تاریخ',
+    'دسته‌بندی مرحله',
+    'مبلغ / بدهی',
+    'جزئیات خلاصه',
+  ];
+  const rows: Array<Array<string | number>> = nodes.map((node, idx) => [
+    idx + 1,
+    node.title,
+    node.shortDate ? toPersianDigits(node.shortDate) : '—',
+    node.isVoided ? 'برگشت‌خورده' : DOT_TONE_LABELS[node.tone],
+    node.summaryAmount ?? '',
+    node.summaryLines.join(' | '),
+  ]);
+  await downloadXlsxWorkbook({
+    sheetName: 'مسیر تعاملی پرونده',
+    headers,
+    rows,
+    fileName: `مسیر-تعاملی-پرونده-${taxCase.fiscalYear}${safeDoc ? `-${safeDoc}` : ''}.xlsx`,
+    colWidths: [8, 32, 14, 28, 28, 56],
   });
 }

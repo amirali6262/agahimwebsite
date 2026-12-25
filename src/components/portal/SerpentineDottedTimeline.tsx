@@ -87,14 +87,6 @@ const STEM_TONE: Record<DotTone, string> = {
   voided: 'bg-rose-400/50',
 };
 
-const TONE_INDICATOR_DOT: Record<DotTone, string> = {
-  green: 'bg-[#10B981]',
-  red: 'bg-[#EF4444]',
-  yellow: 'bg-[#FACC15]',
-  blue: 'bg-[#3B82F6]',
-  voided: 'bg-rose-400',
-};
-
 const LABEL_CARD_TONES: Record<DotTone, string> = {
   green: 'border-[#10B981]/60 hover:border-[#10B981]',
   red: 'border-[#EF4444]/70 hover:border-[#EF4444]',
@@ -103,16 +95,6 @@ const LABEL_CARD_TONES: Record<DotTone, string> = {
   voided:
     'border-dashed border-[var(--p-error)]/55',
 };
-
-const LEGEND_ITEMS: ReadonlyArray<{
-  tone: Exclude<DotTone, 'voided'>;
-  label: string;
-}> = [
-  {tone: 'green', label: 'برگ تشخیص / قطعی / توافق'},
-  {tone: 'red', label: 'ثبت اعتراض / مختومه'},
-  {tone: 'yellow', label: 'ابلاغ دعوت به هیأت / کارشناسی'},
-  {tone: 'blue', label: 'آراء هیأت‌ها و مراجع'},
-];
 
 function renderToneIcon(node: TimelineDotNode) {
   if (node.isVoided || node.tone === 'voided') {
@@ -133,35 +115,14 @@ function renderToneIcon(node: TimelineDotNode) {
 export const TimelineSectionHeader: React.FC<{
   stepCount: number;
 }> = ({stepCount}) => (
-  <div className="pb-3.5 border-b border-[var(--p-border)]/70 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-    <div className="space-y-1">
-      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <h3 className="text-sm sm:text-[15px] font-extrabold tracking-tight text-[var(--p-text)]">
-          مسیر تعاملی مراحل پرونده
-        </h3>
-        <span className="text-xs font-semibold text-[var(--p-text-muted)] tabular-nums">
-          · {toPersianDigits(stepCount)} مرحله
-        </span>
-      </div>
-      <p className="text-[11px] leading-relaxed text-[var(--p-text-muted)]">
-        برای مشاهدهٔ جزئیات روی نام مرحله کلیک کنید؛ برای ورود مستقیم به فرم،
-        دایرهٔ هر مرحله را بزنید.
-      </p>
-    </div>
-
-    <div
-      aria-label="راهنمای رنگ و وضعیت مراحل"
-      className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[var(--p-text-muted)]"
-    >
-      {LEGEND_ITEMS.map((item) => (
-        <span key={item.tone} className="inline-flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className={`w-2.5 h-2.5 rounded-full shrink-0 ${TONE_INDICATOR_DOT[item.tone]}`}
-          />
-          <span className="whitespace-nowrap">{item.label}</span>
-        </span>
-      ))}
+  <div className="pb-3 border-b border-[var(--p-border)]/70 flex items-center justify-between gap-3">
+    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+      <h3 className="text-sm sm:text-[15px] font-extrabold tracking-tight text-[var(--p-text)]">
+        مسیر تعاملی مراحل پرونده
+      </h3>
+      <span className="text-xs font-semibold text-[var(--p-text-muted)] tabular-nums">
+        · {toPersianDigits(stepCount)} مرحله
+      </span>
     </div>
   </div>
 );

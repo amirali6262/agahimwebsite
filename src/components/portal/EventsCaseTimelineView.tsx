@@ -15,7 +15,6 @@ import {
   Lock,
   Paperclip,
   Plus,
-  RotateCcw,
   Trash2,
   X,
 } from 'lucide-react';
@@ -28,10 +27,7 @@ import {
   TaxCaseEvent,
   TaxCaseNumbersSnapshot,
 } from '../../types/tax';
-import {computeAutoArticle190Penalty} from '../../utils/article190';
-import {sumPenaltyBreakdown} from '../../utils/performancePenalties';
-import {computeArticle192Penalty} from '../../utils/article192';
-import {formatDocumentTitle, getDueBadgeText} from '../../utils/caseChains';
+import {formatDocumentTitle} from '../../utils/caseChains';
 import {
   CaseEventUpdateResult,
   deriveTaxCaseState,
@@ -44,8 +40,8 @@ import {
   toPersianDigits,
 } from '../../utils/jalali';
 import {
-  exportCaseTimelineExcel,
-  exportCaseTimelinePdf,
+  exportInteractiveTimelineExcel,
+  exportInteractiveTimelinePdf,
 } from '../../utils/caseExports';
 import {getTaxCaseDeletionGuard} from '../../utils/storage';
 import {
@@ -322,13 +318,11 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
   entityType,
   taxCase,
   allCases,
-  leadDays,
   onClose,
   onOpenWorkflow,
   onEditCase,
   onDeleteCase,
   onRequestDeleteChain,
-  onVoidLastEvent,
   onDeleteCaseEventWithHierarchy,
   onPreviewAttachment,
   onOpenSpecialistReferral,
@@ -339,139 +333,13 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
     () => deriveTaxCaseState(taxCase, todayStr, entityType),
     [taxCase, todayStr, entityType],
   );
-  const otherPaidPayments = useMemo(
-    () =>
-      (taxCase.payments ?? [])
-        .filter((p) => p.status === 'paid')
-        .reduce((s, p) => s + (p.amountRials ?? 0), 0),
-    [taxCase.payments],
-  );
-  const principalDebtExclPenalties = useMemo(
-    () =>
-      Math.max(
-        0,
-        (derived.effectiveFigures.assessedTaxRials ?? 0) -
-          (derived.effectiveFigures.article105IncentiveRials ?? 0) -
-          (derived.effectiveFigures.paidTaxRials ?? 0) -
-          otherPaidPayments,
-      ),
-    [derived.effectiveFigures, otherPaidPayments],
-  );
-  const totalPenaltiesSum = useMemo(
-    () => sumPenaltyBreakdown(derived.effectivePenaltyBreakdown),
-    [derived.effectivePenaltyBreakdown],
-  );
-  const totalDebtPrincipalAndPenalties = useMemo(
-    () => principalDebtExclPenalties + totalPenaltiesSum,
-    [principalDebtExclPenalties, totalPenaltiesSum],
-  );
-  const hasArt238Objection = useMemo(
-    () => derived.activeEvents.some((e) => e.type === 'objection_238'),
-    [derived.activeEvents],
-  );
-  // برای پرونده‌های سنوات گذشته، جریمه تا تاریخ آخرین اقدام ثبت‌شده محاسبه می‌شود.
-  const lastRecordedDate = useMemo(() => {
-    const events = derived.activeEvents;
-    for (let i = events.length - 1; i >= 0; i--) {
-      if (events[i].eventDate) return events[i].eventDate;
-    }
-    return todayStr;
-  }, [derived.activeEvents, todayStr]);
-  const autoArticle190 = useMemo(
-    () =>
-      taxCase.taxType === 'مالیات بر عملکرد' && hasArt238Objection
-        ? computeAutoArticle190Penalty({
-            taxCase,
-            figures: derived.effectiveFigures,
-            entityType,
-            asOfDate: lastRecordedDate,
-          })
-        : null,
-    [
-      taxCase,
-      hasArt238Objection,
-      derived.effectiveFigures,
-      entityType,
-      lastRecordedDate,
-    ],
-  );
-  const autoArticle190Today = useMemo(
-    () =>
-      taxCase.taxType === 'مالیات بر عملکرد' &&
-      hasArt238Objection &&
-      lastRecordedDate !== todayStr
-        ? computeAutoArticle190Penalty({
-            taxCase,
-            figures: derived.effectiveFigures,
-            entityType,
-            asOfDate: todayStr,
-          })
-        : null,
-    [
-      taxCase,
-      hasArt238Objection,
-      lastRecordedDate,
-      derived.effectiveFigures,
-      entityType,
-      todayStr,
-    ],
-  );
-  const article192Summary = useMemo(
-    () =>
-      taxCase.taxType === 'مالیات بر عملکرد' && taxCase.article192HasConcealment
-        ? computeArticle192Penalty({
-            taxCase,
-            entityType,
-          })
-        : null,
-    [taxCase, entityType],
-  );
-  const effectivePenaltyBreakdown =
-    derived.effectivePenaltyBreakdown ?? taxCase.penaltyBreakdown;
-  const article193SavedTotal = useMemo(() => {
-    const bd = effectivePenaltyBreakdown;
-    if (!bd) return 0;
-    return (
-      Math.max(0, bd.article193BalanceSheetRials ?? 0) +
-      Math.max(0, bd.article193BooksRials ?? 0)
-    );
-  }, [effectivePenaltyBreakdown]);
-  const article272SavedTotal = useMemo(
-    () => Math.max(0, effectivePenaltyBreakdown?.article272AuditRials ?? 0),
-    [effectivePenaltyBreakdown],
-  );
-
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [showVoided, setShowVoided] = useState(false);
   const [confirmDeleteRoot, setConfirmDeleteRoot] = useState(false);
-  const [voidPanelOpen, setVoidPanelOpen] = useState(false);
-  const [voidReason, setVoidReason] = useState('');
-  const [voidError, setVoidError] = useState('');
   const [deletingEventId, setDeletingEventId] = useState<string | null>(null);
   const [rowDeleteReason, setRowDeleteReason] = useState('');
   const [rowDeleteError, setRowDeleteError] = useState('');
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
-
-  const handleExportPdf = async () => {
-    if (exportingPdf) return;
-    setExportingPdf(true);
-    try {
-      await exportCaseTimelinePdf({taxCase, businessName, entityType});
-    } finally {
-      setExportingPdf(false);
-    }
-  };
-
-  const handleExportExcel = async () => {
-    if (exportingExcel) return;
-    setExportingExcel(true);
-    try {
-      await exportCaseTimelineExcel({taxCase, businessName, entityType});
-    } finally {
-      setExportingExcel(false);
-    }
-  };
 
   const activeIndexMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -513,22 +381,12 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
     onDeleteCaseEventWithHierarchy,
   ]);
 
-  const dueBadge = useMemo(
-    () =>
-      derived.nextDeadline.date
-        ? getDueBadgeText(derived.nextDeadline.date, leadDays)
-        : null,
-    [derived.nextDeadline.date, leadDays],
-  );
-
   const guard = getTaxCaseDeletionGuard(taxCase, allCases);
   const rootAttachments: AttachmentMeta[] = [
     ...(taxCase.attachment ? [taxCase.attachment] : []),
     ...(taxCase.stageAttachments ?? []),
   ];
 
-  const voidedCount =
-    derived.allEventsNewestFirst.length - derived.activeEvents.length;
   const lastActiveEvent =
     derived.activeEvents.length > 0
       ? derived.activeEvents[derived.activeEvents.length - 1]
@@ -536,9 +394,8 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
 
   // Build chronological nodes for the serpentine dotted timeline
   const visibleEventsChronological = useMemo(
-    () =>
-      (taxCase.events ?? []).filter((evt) => (showVoided ? true : !evt.voided)),
-    [taxCase.events, showVoided],
+    () => (taxCase.events ?? []).filter((evt) => !evt.voided),
+    [taxCase.events],
   );
 
   const dotNodes = useMemo<TimelineDotNode[]>(() => {
@@ -695,6 +552,34 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
     onOpenWorkflow,
   ]);
 
+  const handleExportPdf = async () => {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      await exportInteractiveTimelinePdf({
+        taxCase,
+        businessName,
+        nodes: dotNodes,
+      });
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    if (exportingExcel) return;
+    setExportingExcel(true);
+    try {
+      await exportInteractiveTimelineExcel({
+        taxCase,
+        businessName,
+        nodes: dotNodes,
+      });
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
   const nextActionDot: NextPendingDotNode | null = useMemo(() => {
     if (derived.allowedActions.length === 0) return null;
     const actionNames = derived.allowedActions.map((a) => a.title).join(' / ');
@@ -735,20 +620,6 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
     [isNewAssessmentSelected, selectedNodeId, visibleEventsChronological],
   );
   const isRootSelected = selectedNodeId === ROOT_NODE_ID;
-
-  const handleConfirmVoid = () => {
-    const clean = voidReason.trim();
-    if (!clean) {
-      setVoidError('لطفاً دلیل برگشت آخرین اقدام را وارد کنید.');
-      return;
-    }
-    if (onVoidLastEvent) {
-      onVoidLastEvent(taxCase.id, clean);
-    }
-    setVoidReason('');
-    setVoidError('');
-    setVoidPanelOpen(false);
-  };
 
   const handleConfirmRowDelete = (
     eventId: string,
@@ -814,8 +685,8 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
             type="button"
             onClick={handleExportPdf}
             disabled={exportingPdf}
-            title="دانلود PDF روند پرونده"
-            aria-label="دانلود PDF روند پرونده"
+            title="دانلود PDF مسیر تعاملی پرونده"
+            aria-label="دانلود PDF مسیر تعاملی پرونده"
             className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:bg-[var(--p-error-bg)] disabled:opacity-60 disabled:cursor-wait text-[var(--p-error-text)] transition-colors"
           >
             {exportingPdf ? (
@@ -828,8 +699,8 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
             type="button"
             onClick={handleExportExcel}
             disabled={exportingExcel}
-            title="دانلود اکسل روند پرونده (.xlsx)"
-            aria-label="دانلود اکسل روند پرونده"
+            title="دانلود اکسل مسیر تعاملی پرونده (.xlsx)"
+            aria-label="دانلود اکسل مسیر تعاملی پرونده"
             className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:bg-[var(--p-tertiary-bg)] disabled:opacity-60 disabled:cursor-wait text-[var(--p-tertiary-text)] transition-colors"
           >
             {exportingExcel ? (
@@ -881,293 +752,6 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
       {/* Scrollable Body */}
       <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable] px-3 sm:px-5 lg:px-6 py-4">
         <div className="w-full space-y-4">
-          {/* Compact Single-Row Summary Bar */}
-          <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-[var(--p-text-muted)]">
-                وضعیت:{' '}
-                <strong className="text-[var(--p-primary-text)]">
-                  {derived.statusLabel}
-                </strong>
-              </span>
-              <span aria-hidden="true" className="text-[var(--p-border)]">
-                ·
-              </span>
-              <span className="text-[var(--p-text-muted)] tabular-nums">
-                بدهی مؤثر:{' '}
-                <strong className="text-[var(--p-text)]">
-                  {formatRials(derived.effectiveDebtRials)}
-                </strong>
-              </span>
-              <span aria-hidden="true" className="text-[var(--p-border)]">
-                ·
-              </span>
-              <span className="text-[var(--p-text-muted)] tabular-nums">
-                اصل مالیات:{' '}
-                <strong className="text-[var(--p-text)]">
-                  {formatRials(derived.effectiveFigures.assessedTaxRials ?? 0)}
-                </strong>
-              </span>
-              <span aria-hidden="true" className="text-[var(--p-border)]">
-                ·
-              </span>
-              <span className="text-[var(--p-text-muted)] tabular-nums">
-                اصل بدهی مالیاتی:{' '}
-                <strong className="text-[var(--p-text)]">
-                  {formatRials(principalDebtExclPenalties)}
-                </strong>
-              </span>
-              <span aria-hidden="true" className="text-[var(--p-border)]">
-                ·
-              </span>
-              <span className="text-[var(--p-text-muted)] tabular-nums">
-                جمع کل جرایم:{' '}
-                <strong className="text-[var(--p-text)]">
-                  {formatRials(totalPenaltiesSum)}
-                </strong>
-              </span>
-              <span aria-hidden="true" className="text-[var(--p-border)]">
-                ·
-              </span>
-              <span className="text-[var(--p-text-muted)] tabular-nums">
-                جمع کل بدهی اصل و جرایم:{' '}
-                <strong className="text-[var(--p-text)]">
-                  {formatRials(totalDebtPrincipalAndPenalties)}
-                </strong>
-              </span>
-              <span aria-hidden="true" className="text-[var(--p-border)]">
-                ·
-              </span>
-              <span className="text-[var(--p-text-muted)] font-mono-num">
-                مهلت:{' '}
-                {derived.nextDeadline.date ? (
-                  <>
-                    <strong className="text-[var(--p-text)]">
-                      {toPersianDigits(derived.nextDeadline.date)}
-                    </strong>
-                    {dueBadge && (
-                      <span className={`mr-1 ${dueBadge.className}`}>
-                        ({dueBadge.label})
-                      </span>
-                    )}
-                    {derived.nextDeadline.holidayWarning && (
-                      <span className="mr-1.5 font-sans text-[10px] text-[var(--p-warning-text)]">
-                        ({derived.nextDeadline.holidayWarning})
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <strong className="text-[var(--p-text)]">
-                    {derived.nextDeadline.label}
-                  </strong>
-                )}
-              </span>
-              {autoArticle190?.configured && (
-                <>
-                  <span aria-hidden="true" className="text-[var(--p-border)]">
-                    ·
-                  </span>
-                  <span className="text-[var(--p-text-muted)] tabular-nums">
-                    جریمه دیرکرد پرداخت (ماده ۱۹۰) تا تاریخ{' '}
-                    {toPersianDigits(autoArticle190.asOfDate)}:{' '}
-                    <strong className="text-[var(--p-error-text)]">
-                      {formatRials(autoArticle190.totalPenaltyRials)}
-                    </strong>
-                    {autoArticle190Today?.configured && (
-                      <span className="mr-2 text-[var(--p-text-muted)]">
-                        (برآورد تا امروز {toPersianDigits(autoArticle190Today.asOfDate)}:{' '}
-                        {formatRials(autoArticle190Today.totalPenaltyRials)})
-                      </span>
-                    )}
-                  </span>
-                  <details className="w-full text-xs mt-1">
-                    <summary className="cursor-pointer text-[var(--p-primary-text)] font-semibold hover:underline">
-                      نمایش جدول ریز محاسبه ماده ۱۹۰
-                    </summary>
-                    <div className="overflow-x-auto mt-2 rounded-xl border border-[var(--p-border)]">
-                      <table className="w-full text-right border-collapse text-[10px]">
-                        <thead>
-                          <tr className="border-b border-[var(--p-border)] bg-[var(--p-surface-low)] text-[9px] font-semibold text-[var(--p-text-muted)]">
-                            <th className="py-1.5 px-2">از تاریخ</th>
-                            <th className="py-1.5 px-2">تا تاریخ</th>
-                            <th className="py-1.5 px-2">تعداد ماه</th>
-                            <th className="py-1.5 px-2">مبنا</th>
-                            <th className="py-1.5 px-2">نرخ</th>
-                            <th className="py-1.5 px-2">مبلغ</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[var(--p-border)]/50 text-[var(--p-text)]">
-                          {(autoArticle190?.slices ?? []).map((slice) => (
-                            <tr key={slice.id}>
-                              <td className="py-1.5 px-2">{toPersianDigits(slice.startDate)}</td>
-                              <td className="py-1.5 px-2">{toPersianDigits(slice.endDate)}</td>
-                              <td className="py-1.5 px-2">{toPersianDigits(slice.monthsEquivalent)}</td>
-                              <td className="py-1.5 px-2">{formatRials(slice.principalRials)}</td>
-                              <td className="py-1.5 px-2">۲.۵٪</td>
-                              <td className="py-1.5 px-2">{formatRials(slice.penaltyRials)}</td>
-                            </tr>
-                          ))}
-                          {(autoArticle190Today?.slices ?? []).map((slice) => (
-                            <tr key={slice.id}>
-                              <td className="py-1.5 px-2">{toPersianDigits(slice.startDate)}</td>
-                              <td className="py-1.5 px-2">{toPersianDigits(slice.endDate)}</td>
-                              <td className="py-1.5 px-2">{toPersianDigits(slice.monthsEquivalent)}</td>
-                              <td className="py-1.5 px-2">{formatRials(slice.principalRials)}</td>
-                              <td className="py-1.5 px-2">۲.۵٪</td>
-                              <td className="py-1.5 px-2">{formatRials(slice.penaltyRials)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </details>
-                </>
-              )}
-              {(() => {
-                const saved192 = Math.max(
-                  0,
-                  effectivePenaltyBreakdown?.article192Rials ?? 0,
-                );
-                const display192 =
-                  saved192 > 0
-                    ? saved192
-                    : article192Summary?.enabled
-                      ? article192Summary.penaltyRials
-                      : 0;
-                if (display192 <= 0) return null;
-                return (
-                  <>
-                    <span aria-hidden="true" className="text-[var(--p-border)]">
-                      ·
-                    </span>
-                    <span className="text-[var(--p-text-muted)] tabular-nums">
-                      ماده ۱۹۲
-                      {article192Summary
-                        ? ` (${toPersianDigits(article192Summary.penaltyRatePercent)}٪)`
-                        : ''}
-                      :{' '}
-                      <strong className="text-[var(--p-error-text)]">
-                        {formatRials(display192)}
-                      </strong>
-                    </span>
-                  </>
-                );
-              })()}
-              {article193SavedTotal > 0 && (
-                <>
-                  <span aria-hidden="true" className="text-[var(--p-border)]">
-                    ·
-                  </span>
-                  <span className="text-[var(--p-text-muted)] tabular-nums">
-                    ماده ۱۹۳:{' '}
-                    <strong className="text-[var(--p-primary-text)]">
-                      {formatRials(article193SavedTotal)}
-                    </strong>
-                  </span>
-                </>
-              )}
-              {article272SavedTotal > 0 && (
-                <>
-                  <span aria-hidden="true" className="text-[var(--p-border)]">
-                    ·
-                  </span>
-                  <span className="text-[var(--p-text-muted)] tabular-nums">
-                    ماده ۲۷۲:{' '}
-                    <strong className="text-[var(--p-primary-text)]">
-                      {formatRials(article272SavedTotal)}
-                    </strong>
-                  </span>
-                </>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {voidedCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowVoided((prev) => !prev)}
-                  className="rounded-xl border border-[var(--p-warning)]/40 bg-[var(--p-warning-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--p-warning-text)] hover:opacity-90 transition-opacity"
-                >
-                  {showVoided
-                    ? 'پنهان کردن برگشت‌خورده‌ها'
-                    : `نمایش برگشت‌خورده‌ها (${toPersianDigits(voidedCount)})`}
-                </button>
-              )}
-              {lastActiveEvent && onVoidLastEvent && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setVoidError('');
-                    setVoidPanelOpen((prev) => !prev);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1 text-[11px] font-bold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] transition-colors"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>برگشت آخرین اقدام</span>
-                </button>
-              )}
-            </div>
-          </section>
-
-          {/* Soft-Void Rollback Drawer */}
-          {voidPanelOpen && lastActiveEvent && (
-            <section className="rounded-2xl border border-[var(--p-warning)]/40 bg-[var(--p-warning-bg)] p-4 space-y-3">
-              <div className="flex items-start gap-2 text-xs text-[var(--p-warning-text)]">
-                <RotateCcw className="w-4 h-4 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-extrabold">
-                    برگشت آخرین اقدام:{' '}
-                    {getCaseEventDisplayTitle(
-                      lastActiveEvent,
-                      derived.activeEvents.slice(0, -1),
-                    )}{' '}
-                    ({toPersianDigits(lastActiveEvent.eventDate)})
-                  </p>
-                  <p className="text-[11px] opacity-90 mt-0.5">
-                    رویداد با برچسب «برگشت‌خورده» در تاریخچه حفظ می‌شود و وضعیت پرونده به مرحلهٔ قبل بازمی‌گردد.
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                <input
-                  type="text"
-                  value={voidReason}
-                  onChange={(e) => {
-                    setVoidReason(e.target.value);
-                    setVoidError('');
-                  }}
-                  placeholder="دلیل برگشت آخرین اقدام..."
-                  className="flex-1 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-2 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40"
-                />
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handleConfirmVoid}
-                    className="rounded-xl bg-[var(--p-warning)] hover:opacity-90 text-white px-3.5 py-2 text-xs font-bold"
-                  >
-                    تأیید برگشت اقدام
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVoidPanelOpen(false);
-                      setVoidReason('');
-                      setVoidError('');
-                    }}
-                    className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-2 text-xs font-semibold text-[var(--p-text)]"
-                  >
-                    انصراف
-                  </button>
-                </div>
-              </div>
-              {voidError && (
-                <p className="text-xs font-bold text-[var(--p-error-text)]">
-                  {voidError}
-                </p>
-              )}
-            </section>
-          )}
-
           {/* System Proposal Banner for expired initial assessment */}
           {derived.pendingNoActionProposal && (
             <section className="rounded-2xl border border-[var(--p-warning)]/40 bg-[var(--p-warning-bg)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
