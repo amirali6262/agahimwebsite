@@ -268,9 +268,22 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     useState<boolean>(false);
 
   // Section 1 - Row 2 & Row-level details (1 row for annual / edit; multi-row for seasonal new registration)
-  const [rows, setRows] = useState<CaseRowDraft[]>(() => [
-    createRowDraft(initialCase ?? draftTemplate),
-  ]);
+  const [rows, setRows] = useState<CaseRowDraft[]>(() => {
+    const seed = createRowDraft(initialCase ?? draftTemplate);
+    const presetType = draftTemplate?.taxType;
+    if (
+      initialCase ||
+      (presetType !== 'مالیات بر ارزش افزوده' &&
+        presetType !== 'قانون پایانه‌های فروشگاهی')
+    ) {
+      return [seed];
+    }
+    return TAX_SEASONS.map((season) => {
+      if (seed.season === season) return seed;
+      const base = seed.season ? createRowDraft() : seed;
+      return {...base, rowId: createRowId(), season};
+    });
+  });
   const [lockedRowIds, setLockedRowIds] = useState<Record<string, boolean>>({});
 
   // Active config per selected tax type
