@@ -27,17 +27,13 @@ import {
   AttachmentMeta,
   CaseClosingReason,
   CaseEventType,
-  CaseObjectorParty,
-  DivanResidencyType,
   EntityType,
   TaxCase,
   TaxCaseEvent,
   TaxCaseNumbersSnapshot,
 } from '../../types/tax';
 import {
-  buildPerformanceFinalFormState,
   computePerformanceFinalForm,
-  PerformanceFinalFormState,
   performanceFinalFormToBreakdown,
   PerformanceFinalSheetForm,
 } from './PerformanceFinalSheetForm';
@@ -72,21 +68,14 @@ import {saveAttachmentBlob, validateAttachmentFile} from '../../utils/storage';
 import {FormattedNumberInput} from '../common/FormattedNumberInput';
 import {JalaliDatePicker} from '../common/JalaliDatePicker';
 import {
-  FiguresInputMap,
   snapshotToInputs,
   inputsToValues,
   WithholdingFinalFieldKey,
-  WithholdingFinalInputs,
-  buildWithholdingFinalInputs,
   computeWithholdingFinal,
   SalaryFinalFieldKey,
-  SalaryFinalInputs,
-  buildSalaryFinalInputs,
   computeSalaryFinal,
   Article169FinalFieldKey,
-  Article169FinalInputs,
   ARTICLE169_FINAL_ROWS,
-  buildArticle169FinalInputs,
   computeArticle169Final,
 } from './events-workflow/figureInputs';
 import {
@@ -102,6 +91,11 @@ import {WorkflowDrawers} from './events-workflow/WorkflowDrawers';
 import {BoardReinviteSection} from './events-workflow/BoardReinviteSection';
 import {OptionalMetaFields} from './events-workflow/OptionalMetaFields';
 import {WorkflowFooter} from './events-workflow/WorkflowFooter';
+import {
+  buildInitialStepFormState,
+  buildStepEventDraft,
+  useStepFormState,
+} from './events-workflow/stepFormState';
 
 interface EventsCaseWorkflowModalProps {
   businessName: string;
@@ -469,143 +463,101 @@ export const EventsCaseWorkflowModal: React.FC<
     return null;
   }, [isInsertBeforeMode, clampedCursor, tipActiveEvents]);
 
-  // Common event fields
-  const [eventDate, setEventDate] = useState(
-    () => editingEvent?.eventDate ?? defaultInsertEventDate,
+  const {
+    state: stepForm,
+    setters: stepFormSetters,
+    hydrate: hydrateStepForm,
+  } = useStepFormState(() =>
+    buildInitialStepFormState({
+      evt: editingEvent,
+      baseFigures: derived.effectiveFigures,
+      taxCase,
+      defaultDate: defaultInsertEventDate,
+      defaultFutureHearing,
+      todayStr,
+    }),
   );
-  const [notificationDate, setNotificationDate] = useState(
-    () =>
-      editingEvent?.notificationDate ??
-      editingEvent?.eventDate ??
-      defaultInsertEventDate,
-  );
-  const [issueDate, setIssueDate] = useState(
-    () =>
-      editingEvent?.issueDate ??
-      editingEvent?.eventDate ??
-      defaultInsertEventDate,
-  );
-  const [documentNumber, setDocumentNumber] = useState(
-    () => editingEvent?.documentNumber ?? '',
-  );
-  const [finalSheetPenaltiesRials, setFinalSheetPenaltiesRials] = useState(
-    () =>
-      editingEvent?.finalSheetPenaltiesRials !== undefined
-        ? String(editingEvent.finalSheetPenaltiesRials)
-        : '',
-  );
-  const [fsArt190, setFsArt190] = useState(() =>
-    editingEvent?.finalSheetPenaltyBreakdown?.article190Rials !== undefined
-      ? String(editingEvent.finalSheetPenaltyBreakdown.article190Rials)
-      : '',
-  );
-  const [fsArt192, setFsArt192] = useState(() =>
-    editingEvent?.finalSheetPenaltyBreakdown?.article192Rials !== undefined
-      ? String(editingEvent.finalSheetPenaltyBreakdown.article192Rials)
-      : '',
-  );
-  const [fsArt193Bal, setFsArt193Bal] = useState(() =>
-    editingEvent?.finalSheetPenaltyBreakdown?.article193BalanceSheetRials !== undefined
-      ? String(editingEvent.finalSheetPenaltyBreakdown.article193BalanceSheetRials)
-      : '',
-  );
-  const [fsArt193Books, setFsArt193Books] = useState(() =>
-    editingEvent?.finalSheetPenaltyBreakdown?.article193BooksRials !== undefined
-      ? String(editingEvent.finalSheetPenaltyBreakdown.article193BooksRials)
-      : '',
-  );
-  const [fsArt272, setFsArt272] = useState(() =>
-    editingEvent?.finalSheetPenaltyBreakdown?.article272AuditRials !== undefined
-      ? String(editingEvent.finalSheetPenaltyBreakdown.article272AuditRials)
-      : '',
-  );
-  // برگ قطعی مالیات تکلیفی: جدول «محاسبه مالیات تکلیفی»
-  const [withholdingFinalInputs, setWithholdingFinalInputs] =
-    useState<WithholdingFinalInputs>(() =>
-      buildWithholdingFinalInputs(
-        editingEvent?.finalSheetWithholdingBreakdown,
-        editingEvent?.figures ?? derived.effectiveFigures,
-      ),
-    );
-  // برگ قطعی / اصلاحی مالیات بر عملکرد (چیدمان ۱۲ستونه مطابق فایل ارسالی)
-  const [performanceFinalInputs, setPerformanceFinalInputs] =
-    useState<PerformanceFinalFormState>(() =>
-      buildPerformanceFinalFormState(
-        editingEvent?.finalSheetPerformanceBreakdown,
-        editingEvent?.figures ?? derived.effectiveFigures,
-        taxCase,
-      ),
-    );
-  // برگ قطعی ماده ۱۶۹ مکرر: جدول جرائم هفت‌گانه + هزینه دادرسی، بخشودگی و پرداختی‌ها
-  const [article169FinalInputs, setArticle169FinalInputs] =
-    useState<Article169FinalInputs>(() =>
-      buildArticle169FinalInputs(
-        editingEvent?.finalSheetArticle169Breakdown,
-        taxCase,
-      ),
-    );
-  // برگ قطعی مالیات حقوق: جدول «محاسبه مالیات حقوق»
-  const [salaryFinalInputs, setSalaryFinalInputs] = useState<SalaryFinalInputs>(
-    () =>
-      buildSalaryFinalInputs(
-        editingEvent?.finalSheetSalaryBreakdown,
-        editingEvent?.figures ?? derived.effectiveFigures,
-        taxCase,
-      ),
-  );
-  // برگ تشخیص جدید صادرشده پس از تعدیل ارقام (جزئی از مراحل اعتراض همین پرونده)
-  const [newAssessmentNumber, setNewAssessmentNumber] = useState(
-    () => editingEvent?.newAssessmentNumber ?? '',
-  );
-  const [newAssessmentIssueDate, setNewAssessmentIssueDate] = useState(
-    () =>
-      editingEvent?.newAssessmentIssueDate ??
-      editingEvent?.eventDate ??
-      defaultInsertEventDate,
-  );
-  const [newAssessmentNotificationDate, setNewAssessmentNotificationDate] =
-    useState(
-      () =>
-        editingEvent?.newAssessmentNotificationDate ??
-        editingEvent?.notificationDate ??
-        editingEvent?.eventDate ??
-        defaultInsertEventDate,
-    );
-  const [description, setDescription] = useState(
-    () => editingEvent?.description ?? '',
-  );
-  const [objectionText, setObjectionText] = useState(
-    () => editingEvent?.objectionText ?? '',
-  );
-  const [outOfDeadlineNote, setOutOfDeadlineNote] = useState(
-    () => editingEvent?.outOfDeadlineNote ?? '',
-  );
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [existingAttachment, setExistingAttachment] =
-    useState<AttachmentMeta | null>(() => editingEvent?.attachment ?? null);
-
-  // Action-specific fields
-  const [expertName, setExpertName] = useState(
-    () => editingEvent?.expertName ?? '',
-  );
-  const [expertExecutionDate, setExpertExecutionDate] = useState(
-    () => editingEvent?.expertExecutionDate ?? '',
-  );
-  const [expertResult, setExpertResult] = useState(
-    () => editingEvent?.expertResult ?? '',
-  );
-  const [hearingDate, setHearingDate] = useState(
-    () => editingEvent?.hearingDate ?? defaultFutureHearing,
-  );
-  const [hearingTime, setHearingTime] = useState(
-    () => editingEvent?.hearingTime ?? '10:00',
-  );
-  const [hearingLocation, setHearingLocation] = useState(
-    () => editingEvent?.hearingLocation ?? '',
-  );
-  const [taxAdministrationApproved, setTaxAdministrationApproved] = useState(
-    () => Boolean(editingEvent?.taxAdministrationApproved),
-  );
+  const {
+    eventDate,
+    notificationDate,
+    issueDate,
+    documentNumber,
+    withholdingFinalInputs,
+    performanceFinalInputs,
+    article169FinalInputs,
+    salaryFinalInputs,
+    newAssessmentNumber,
+    newAssessmentIssueDate,
+    newAssessmentNotificationDate,
+    description,
+    objectionText,
+    outOfDeadlineNote,
+    selectedFile,
+    existingAttachment,
+    expertName,
+    expertExecutionDate,
+    expertResult,
+    hearingDate,
+    hearingTime,
+    hearingLocation,
+    taxAdministrationApproved,
+    objector,
+    residency,
+    closingReason,
+    closingReasonNote,
+    executionAmountInput,
+    installmentAmountInput,
+    installmentCountInput,
+    installmentStartDate,
+    forgivenPenaltyInput,
+    executiveAdjustedAmountInput,
+    figuresInputs,
+    finalSheetPenaltiesRials,
+    fsArt190,
+    fsArt192,
+    fsArt193Bal,
+    fsArt193Books,
+    fsArt272,
+  } = stepForm;
+  const {
+    setEventDate,
+    setNotificationDate,
+    setIssueDate,
+    setDocumentNumber,
+    setWithholdingFinalInputs,
+    setPerformanceFinalInputs,
+    setArticle169FinalInputs,
+    setSalaryFinalInputs,
+    setDescription,
+    setObjectionText,
+    setOutOfDeadlineNote,
+    setSelectedFile,
+    setExistingAttachment,
+    setExpertName,
+    setExpertExecutionDate,
+    setExpertResult,
+    setHearingDate,
+    setHearingTime,
+    setHearingLocation,
+    setTaxAdministrationApproved,
+    setObjector,
+    setResidency,
+    setClosingReason,
+    setClosingReasonNote,
+    setExecutionAmountInput,
+    setInstallmentAmountInput,
+    setInstallmentCountInput,
+    setInstallmentStartDate,
+    setForgivenPenaltyInput,
+    setExecutiveAdjustedAmountInput,
+    setFiguresInputs,
+    setFinalSheetPenaltiesRials,
+    setFsArt190,
+    setFsArt192,
+    setFsArt193Bal,
+    setFsArt193Books,
+    setFsArt272,
+  } = stepFormSetters;
 
   // Paired follow-up board_invite fields when inserting board_expert_order before board_verdict
   const [reinviteNotificationDate, setReinviteNotificationDate] = useState(
@@ -621,50 +573,6 @@ export const EventsCaseWorkflowModal: React.FC<
     () => priorInviteEvent?.hearingLocation ?? '',
   );
   const [reinviteDocumentNumber, setReinviteDocumentNumber] = useState('');
-
-  const [objector, setObjector] = useState<CaseObjectorParty>(
-    () => editingEvent?.objector ?? 'مودی',
-  );
-  const [residency, setResidency] = useState<DivanResidencyType>(
-    () => editingEvent?.residency ?? 'inside',
-  );
-  const [closingReason, setClosingReason] = useState<CaseClosingReason>(
-    () => editingEvent?.closingReason ?? 'قطعی شد',
-  );
-  const [closingReasonNote, setClosingReasonNote] = useState(
-    () => editingEvent?.closingReasonNote ?? '',
-  );
-  // Executive / Article 216 state
-  const [executionAmountInput, setExecutionAmountInput] = useState(() =>
-    editingEvent?.executionAmountRials !== undefined
-      ? String(editingEvent.executionAmountRials)
-      : '',
-  );
-  const [installmentAmountInput, setInstallmentAmountInput] = useState(() =>
-    editingEvent?.installmentAmountRials !== undefined
-      ? String(editingEvent.installmentAmountRials)
-      : '',
-  );
-  const [installmentCountInput, setInstallmentCountInput] = useState(() =>
-    editingEvent?.installmentCount !== undefined
-      ? String(editingEvent.installmentCount)
-      : '',
-  );
-  const [installmentStartDate, setInstallmentStartDate] = useState(
-    () => editingEvent?.installmentStartDate ?? todayStr,
-  );
-  const [forgivenPenaltyInput, setForgivenPenaltyInput] = useState(() =>
-    editingEvent?.forgivenPenaltyRials !== undefined
-      ? String(editingEvent.forgivenPenaltyRials)
-      : '',
-  );
-  const [executiveAdjustedAmountInput, setExecutiveAdjustedAmountInput] =
-    useState(() =>
-      editingEvent?.type === 'executive_verdict_216' &&
-      editingEvent?.finalAmountRials !== undefined
-        ? String(editingEvent.finalAmountRials)
-        : '',
-    );
 
   // Progressive disclosure toggle for full formula deductions
   const [showAllFinancialFields, setShowAllFinancialFields] = useState(false);
@@ -690,11 +598,6 @@ export const EventsCaseWorkflowModal: React.FC<
     [isEditingPastEvent, editingEvent, taxCase, todayStr],
   );
 
-  // Versioned figures draft
-  const [figuresInputs, setFiguresInputs] = useState<FiguresInputMap>(() =>
-    snapshotToInputs(editingEvent?.figures ?? derived.effectiveFigures),
-  );
-
   const hydrateForStep = (
     targetEvt: TaxCaseEvent | null,
     targetDerived: DerivedTaxCaseState,
@@ -713,95 +616,15 @@ export const EventsCaseWorkflowModal: React.FC<
       : baseSpec;
     setSelectedOptionId(findMatchingOptionId(spec.options, targetEvt, preselect));
     setArt251VerdictOutcomeChoice('confirm_as_is');
-    setEventDate(targetEvt?.eventDate ?? todayStr);
-    setNotificationDate(
-      targetEvt?.notificationDate ?? targetEvt?.eventDate ?? todayStr,
-    );
-    setIssueDate(targetEvt?.issueDate ?? targetEvt?.eventDate ?? todayStr);
-    setDocumentNumber(targetEvt?.documentNumber ?? '');
-    setNewAssessmentNumber(targetEvt?.newAssessmentNumber ?? '');
-    setNewAssessmentIssueDate(
-      targetEvt?.newAssessmentIssueDate ?? targetEvt?.eventDate ?? todayStr,
-    );
-    setNewAssessmentNotificationDate(
-      targetEvt?.newAssessmentNotificationDate ??
-        targetEvt?.notificationDate ??
-        targetEvt?.eventDate ??
+    hydrateStepForm(
+      buildStepEventDraft({
+        evt: targetEvt,
+        baseFigures: targetDerived.effectiveFigures,
+        taxCase,
+        defaultDate: todayStr,
+        defaultFutureHearing,
         todayStr,
-    );
-    setDescription(targetEvt?.description ?? '');
-    setObjectionText(targetEvt?.objectionText ?? '');
-    setOutOfDeadlineNote(targetEvt?.outOfDeadlineNote ?? '');
-    setSelectedFile(null);
-    setExistingAttachment(targetEvt?.attachment ?? null);
-    setExpertName(targetEvt?.expertName ?? '');
-    setExpertExecutionDate(targetEvt?.expertExecutionDate ?? '');
-    setExpertResult(targetEvt?.expertResult ?? '');
-    setHearingDate(targetEvt?.hearingDate ?? defaultFutureHearing);
-    setHearingTime(targetEvt?.hearingTime ?? '10:00');
-    setHearingLocation(targetEvt?.hearingLocation ?? '');
-    setTaxAdministrationApproved(
-      Boolean(targetEvt?.taxAdministrationApproved),
-    );
-    setObjector(targetEvt?.objector ?? 'مودی');
-    setResidency(targetEvt?.residency ?? 'inside');
-    setClosingReason(targetEvt?.closingReason ?? 'قطعی شد');
-    setClosingReasonNote(targetEvt?.closingReasonNote ?? '');
-    setExecutionAmountInput(
-      targetEvt?.executionAmountRials !== undefined
-        ? String(targetEvt.executionAmountRials)
-        : '',
-    );
-    setInstallmentAmountInput(
-      targetEvt?.installmentAmountRials !== undefined
-        ? String(targetEvt.installmentAmountRials)
-        : '',
-    );
-    setInstallmentCountInput(
-      targetEvt?.installmentCount !== undefined
-        ? String(targetEvt.installmentCount)
-        : '',
-    );
-    setInstallmentStartDate(targetEvt?.installmentStartDate ?? todayStr);
-    setForgivenPenaltyInput(
-      targetEvt?.forgivenPenaltyRials !== undefined
-        ? String(targetEvt.forgivenPenaltyRials)
-        : '',
-    );
-    setExecutiveAdjustedAmountInput(
-      targetEvt?.type === 'executive_verdict_216' &&
-        targetEvt?.finalAmountRials !== undefined
-        ? String(targetEvt.finalAmountRials)
-        : '',
-    );
-    setFiguresInputs(
-      snapshotToInputs(targetEvt?.figures ?? targetDerived.effectiveFigures),
-    );
-    setWithholdingFinalInputs(
-      buildWithholdingFinalInputs(
-        targetEvt?.finalSheetWithholdingBreakdown,
-        targetEvt?.figures ?? targetDerived.effectiveFigures,
-      ),
-    );
-    setSalaryFinalInputs(
-      buildSalaryFinalInputs(
-        targetEvt?.finalSheetSalaryBreakdown,
-        targetEvt?.figures ?? targetDerived.effectiveFigures,
-        taxCase,
-      ),
-    );
-    setArticle169FinalInputs(
-      buildArticle169FinalInputs(
-        targetEvt?.finalSheetArticle169Breakdown,
-        taxCase,
-      ),
-    );
-    setPerformanceFinalInputs(
-      buildPerformanceFinalFormState(
-        targetEvt?.finalSheetPerformanceBreakdown,
-        targetEvt?.figures ?? targetDerived.effectiveFigures,
-        taxCase,
-      ),
+      }),
     );
     setSubmitError('');
     setSaveSuccessMsg('');
