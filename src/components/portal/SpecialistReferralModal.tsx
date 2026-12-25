@@ -4,6 +4,7 @@ import {useModalAccessibility} from '../../hooks/useModalAccessibility';
 import {createId} from '../../utils/ids';
 import {
   CheckCircle2,
+  Edit3,
   FileSignature,
   PhoneCall,
   Scale,
@@ -15,7 +16,9 @@ import {
   X,
 } from 'lucide-react';
 import {
+  SPECIALIST_REFERRAL_DELETE_REASONS,
   SPECIALIST_REFERRAL_TYPES,
+  SpecialistReferralDeleteReason,
   SpecialistReferralRecord,
   SpecialistReferralType,
   TaxCase,
@@ -50,7 +53,7 @@ export const SpecialistReferralButton: React.FC<SpecialistReferralButtonProps> =
       }`}
       title={
         isReferred
-          ? 'این پرونده قبلاً به متخصص ارجاع شده است (مشاهده سوابق یا ثبت درخواست جدید)'
+          ? 'این پرونده قبلاً به متخصص ارجاع شده است (اصلاح یا حذف ارجاع)'
           : 'ارجاع این پرونده به متخصص مالیاتی'
       }
     >
@@ -104,7 +107,15 @@ interface SpecialistReferralModalProps {
     taxCaseId: string,
     referral: SpecialistReferralRecord,
   ) => void;
-  onDeleteReferral?: (taxCaseId: string, referralId: string) => void;
+  onUpdateReferral?: (
+    taxCaseId: string,
+    referral: SpecialistReferralRecord,
+  ) => void;
+  onDeleteReferral?: (
+    taxCaseId: string,
+    referralId: string,
+    reason: SpecialistReferralDeleteReason,
+  ) => void;
 }
 
 export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = ({
@@ -114,23 +125,88 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
   defaultContactPhone = '',
   onClose,
   onSubmitReferral,
+  onUpdateReferral,
   onDeleteReferral,
 }) => {
   const dialogRef = useModalAccessibility<HTMLDivElement>(true, onClose);
+  const existingReferrals = taxCase.specialistReferrals ?? [];
+  const hasExistingReferral = existingReferrals.length > 0;
+
   const [requestType, setRequestType] =
     useState<SpecialistReferralType>('لایحه نویسی');
   const [contactName, setContactName] = useState(defaultContactName);
   const [contactPhone, setContactPhone] = useState(defaultContactPhone);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
+  const [editingReferral, setEditingReferral] =
+    useState<SpecialistReferralRecord | null>(null);
+  const [deletingReferral, setDeletingReferral] =
+    useState<SpecialistReferralRecord | null>(null);
+  const [deleteReason, setDeleteReason] = useState<
+    SpecialistReferralDeleteReason | ''
+  >('');
+  const [deleteError, setDeleteError] = useState('');
   const [submittedRecord, setSubmittedRecord] =
     useState<SpecialistReferralRecord | null>(null);
+  const [wasEditSubmit, setWasEditSubmit] = useState(false);
 
-  const existingReferrals = taxCase.specialistReferrals ?? [];
+  const startEdit = (ref: SpecialistReferralRecord) => {
+    setError('');
+    setDeletingReferral(null);
+    setDeleteReason('');
+    setDeleteError('');
+    setEditingReferral(ref);
+    setRequestType(ref.requestType);
+    setContactName(ref.contactName);
+    setContactPhone(ref.contactPhone);
+    setNotes(ref.notes ?? '');
+  };
+
+  const cancelEdit = () => {
+    setError('');
+    setEditingReferral(null);
+    setRequestType('لایحه نویسی');
+    setContactName(defaultContactName);
+    setContactPhone(defaultContactPhone);
+    setNotes('');
+  };
+
+  const startDelete = (ref: SpecialistReferralRecord) => {
+    setError('');
+    setEditingReferral(null);
+    setDeletingReferral(ref);
+    setDeleteReason('');
+    setDeleteError('');
+  };
+
+  const cancelDelete = () => {
+    setDeletingReferral(null);
+    setDeleteReason('');
+    setDeleteError('');
+  };
+
+  const confirmDelete = () => {
+    if (!deletingReferral || !onDeleteReferral) return;
+    if (!deleteReason) {
+      setDeleteError('لطفاً دلیل حذف ارجاع را انتخاب کنید.');
+      return;
+    }
+    onDeleteReferral(taxCase.id, deletingReferral.id, deleteReason);
+    setDeletingReferral(null);
+    setDeleteReason('');
+    setDeleteError('');
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (!editingReferral && hasExistingReferral) {
+      setError(
+        'این پرونده قبلاً به متخصص ارجاع شده است و امکان ثبت ارجاع جدید وجود ندارد.',
+      );
+      return;
+    }
 
     const cleanName = contactName.trim();
     const cleanPhone = toEnglishDigits(contactPhone).replace(/[\s\-()]/g, '');
@@ -146,6 +222,22 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
       return;
     }
 
+    if (editingReferral) {
+      const updatedRecord: SpecialistReferralRecord = {
+        ...editingReferral,
+        requestType,
+        contactName: cleanName,
+        contactPhone: cleanPhone,
+        notes: notes.trim() || undefined,
+      };
+      onUpdateReferral?.(taxCase.id, updatedRecord);
+      setWasEditSubmit(true);
+      setSubmittedRecord(updatedRecord);
+      setEditingReferral(null);
+      setNotes('');
+      return;
+    }
+
     const record: SpecialistReferralRecord = {
       id: createId('ref'),
       requestType,
@@ -157,9 +249,13 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
     };
 
     onSubmitReferral(taxCase.id, record);
+    setWasEditSubmit(false);
     setSubmittedRecord(record);
     setNotes('');
   };
+
+  const showForm =
+    !deletingReferral && (!hasExistingReferral || editingReferral !== null);
 
   return (
     <div
@@ -180,7 +276,11 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
               </div>
               <div className="min-w-0">
                 <h2 className="text-sm sm:text-base font-extrabold truncate">
-                  ارجاع پرونده به متخصص مالیاتی
+                  {deletingReferral
+                    ? 'حذف ارجاع به متخصص مالیاتی'
+                    : editingReferral
+                      ? 'اصلاح ارجاع به متخصص مالیاتی'
+                      : 'ارجاع پرونده به متخصص مالیاتی'}
                 </h2>
                 <p className="text-[11px] text-[var(--p-sidebar-muted)] truncate">
                   {formatDocumentTitle(taxCase)} · سال مالی{' '}
@@ -221,10 +321,14 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
 
                 <div className="space-y-2 max-w-md mx-auto">
                   <h3 className="text-lg sm:text-xl font-extrabold text-[var(--p-text)] leading-snug">
-                    ممنون از اعتماد شما به آگاهیم
+                    {wasEditSubmit
+                      ? 'اصلاحات ارجاع با موفقیت ثبت شد'
+                      : 'ممنون از اعتماد شما به آگاهیم'}
                   </h3>
                   <p className="text-sm sm:text-base font-semibold text-[var(--p-primary-text)] leading-relaxed">
-                    بزودی متخصصین ما با شما تماس میگیرند
+                    {wasEditSubmit
+                      ? 'اطلاعات به‌روزرسانی‌شده ارجاع ذخیره شد.'
+                      : 'بزودی متخصصین ما با شما تماس میگیرند'}
                   </p>
                 </div>
 
@@ -256,12 +360,96 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
                     onClick={() => setSubmittedRecord(null)}
                     className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-4 py-2.5 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] transition-colors"
                   >
-                    ثبت درخواست جدید / مشاهده سوابق
+                    مشاهده / اصلاح ارجاع
                   </button>
                 </div>
               </motion.div>
+            ) : deletingReferral ? (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-[var(--p-error)]/30 bg-[var(--p-error-bg)]/60 px-4 py-3 text-xs text-[var(--p-error-text)] leading-relaxed">
+                  در حال حذف ارجاع «<strong>{deletingReferral.requestType}</strong>»
+                  مربوط به مسئول <strong>{deletingReferral.contactName}</strong>{' '}
+                  هستید. لطفاً دلیل حذف ارجاع را انتخاب کنید:
+                </div>
+
+                {deleteError && (
+                  <div className="rounded-xl bg-[var(--p-error-bg)] border border-[var(--p-error)]/35 px-3.5 py-2.5 text-xs font-medium text-[var(--p-error-text)]">
+                    {deleteError}
+                  </div>
+                )}
+
+                <div
+                  role="radiogroup"
+                  aria-label="دلیل حذف ارجاع"
+                  className="space-y-2"
+                >
+                  {SPECIALIST_REFERRAL_DELETE_REASONS.map((reason) => {
+                    const active = deleteReason === reason;
+                    return (
+                      <button
+                        key={reason}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => {
+                          setDeleteReason(reason);
+                          setDeleteError('');
+                        }}
+                        className={`w-full text-right rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-bold transition-all ${
+                          active
+                            ? 'border-[var(--p-error)] bg-[var(--p-error-bg)] text-[var(--p-error-text)] ring-1 ring-[var(--p-error)]/40'
+                            : 'border-[var(--p-border)] bg-[var(--p-surface-low)] text-[var(--p-text)] hover:border-[var(--p-error)]/50 hover:bg-[var(--p-surface-container)]/60'
+                        }`}
+                      >
+                        <span>{reason}</span>
+                        <span
+                          aria-hidden="true"
+                          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                            active
+                              ? 'border-[var(--p-error)] bg-[var(--p-error)]'
+                              : 'border-[var(--p-border)] bg-transparent'
+                          }`}
+                        >
+                          {active && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={cancelDelete}
+                    className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-4 py-2.5 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] transition-colors"
+                  >
+                    انصراف
+                  </button>
+                  <button
+                    type="button"
+                    onClick={confirmDelete}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-error)] hover:opacity-90 text-white px-5 py-2.5 text-xs sm:text-sm font-extrabold shadow-sm transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>تأیید حذف ارجاع</span>
+                  </button>
+                </div>
+              </div>
             ) : (
             <>
+            {hasExistingReferral && !editingReferral && (
+              <div className="rounded-2xl border border-[#2bc720]/50 bg-[#49f23d]/10 px-4 py-3 flex items-start gap-2.5 text-xs text-[var(--p-text)]">
+                <CheckCircle2 className="w-4 h-4 text-[#2bc720] shrink-0 mt-0.5" />
+                <p className="font-semibold leading-relaxed">
+                  این پرونده قبلاً به متخصص ارجاع شده است. امکان ثبت ارجاع جدید
+                  وجود ندارد و فقط می‌توانید ارجاع ثبت‌شده را اصلاح یا حذف کنید.
+                </p>
+              </div>
+            )}
+
+            {showForm && (
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
                 <div className="rounded-xl bg-[var(--p-error-bg)] border border-[var(--p-error)]/35 px-3.5 py-2.5 text-xs font-medium text-[var(--p-error-text)]">
@@ -369,35 +557,39 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
               <div className="flex items-center justify-end gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={editingReferral ? cancelEdit : onClose}
                   className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-4 py-2.5 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] transition-colors"
                 >
-                  بستن
+                  {editingReferral ? 'انصراف' : 'بستن'}
                 </button>
                 <button
                   type="submit"
                   className="inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-5 py-2.5 text-xs sm:text-sm font-extrabold shadow-sm transition-colors"
                 >
                   <Send className="w-4 h-4" />
-                  <span>ثبت درخواست ارجاع به متخصص</span>
+                  <span>
+                    {editingReferral
+                      ? 'ثبت تغییرات ارجاع'
+                      : 'ثبت درخواست ارجاع به متخصص'}
+                  </span>
                 </button>
               </div>
             </form>
+            )}
 
-            {/* Previous Referrals on this Case */}
-            {existingReferrals.length > 0 && (
-              <div className="pt-4 border-t border-[var(--p-border)] space-y-2">
+            {/* Existing Referral(s) on this Case */}
+            {existingReferrals.length > 0 && !editingReferral && (
+              <div className="space-y-2.5">
                 <h3 className="text-xs font-bold text-[var(--p-text)]">
-                  درخواست‌های ارجاع قبلی این پرونده (
-                  {toPersianDigits(existingReferrals.length)})
+                  ارجاع ثبت‌شدهٔ این پرونده
                 </h3>
-                <div className="space-y-2 max-h-[160px] overflow-y-auto">
+                <div className="space-y-2 max-h-[240px] overflow-y-auto">
                   {[...existingReferrals].reverse().map((ref) => (
                     <div
                       key={ref.id}
-                      className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs"
+                      className="rounded-2xl bg-[var(--p-surface-low)] border border-[var(--p-border)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                     >
-                      <div className="space-y-0.5 min-w-0">
+                      <div className="space-y-1 min-w-0">
                         <p className="font-extrabold text-[var(--p-text)]">
                           {ref.requestType}{' '}
                           <span className="font-normal text-[11px] text-[var(--p-text-muted)]">
@@ -416,19 +608,39 @@ export const SpecialistReferralModal: React.FC<SpecialistReferralModalProps> = (
                           </p>
                         )}
                       </div>
-                      {onDeleteReferral && (
-                        <button
-                          type="button"
-                          onClick={() => onDeleteReferral(taxCase.id, ref.id)}
-                          className="p-1.5 rounded-lg text-[var(--p-text-muted)] hover:text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)] shrink-0 transition-colors"
-                          title="حذف درخواست"
-                          aria-label="حذف درخواست ارجاع"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        {onUpdateReferral && (
+                          <button
+                            type="button"
+                            onClick={() => startEdit(ref)}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-primary)]/40 bg-[var(--p-surface-card)] px-3 py-1.5 text-xs font-bold text-[var(--p-primary-text)] hover:bg-[var(--p-surface-container)] transition-colors"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>اصلاح ارجاع</span>
+                          </button>
+                        )}
+                        {onDeleteReferral && (
+                          <button
+                            type="button"
+                            onClick={() => startDelete(ref)}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-error)]/35 bg-[var(--p-surface-card)] px-3 py-1.5 text-xs font-bold text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)] transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>حذف ارجاع</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
+                </div>
+                <div className="flex justify-end pt-2">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-5 py-2 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+                  >
+                    بستن
+                  </button>
                 </div>
               </div>
             )}

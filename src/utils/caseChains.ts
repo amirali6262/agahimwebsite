@@ -269,12 +269,20 @@ export function getCaseAlertEvaluation(
   const deadlineTriggered =
     isUserActionable && daysLeft !== null && daysLeft <= leadDays;
 
+  const isExpiredFinalSheet =
+    derived.stageId === 'final_sheet_issued' &&
+    daysLeft !== null &&
+    daysLeft < 0;
+
   return {
     dueDate,
     daysLeft,
     reminderDate,
     reminderDaysLeft,
-    isUrgent: !derived.isClosed && (deadlineTriggered || reminderTriggered),
+    isUrgent:
+      !derived.isClosed &&
+      !isExpiredFinalSheet &&
+      (deadlineTriggered || reminderTriggered),
     reminderActive:
       !derived.isClosed &&
       reminderDaysLeft !== null &&

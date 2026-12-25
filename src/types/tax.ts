@@ -311,6 +311,7 @@ export interface TaxCaseEvent {
   eventDate: string; // YYYY/MM/DD Jalali
   notificationDate?: string; // YYYY/MM/DD Jalali
   description?: string;
+  objectionText?: string;
   attachment?: AttachmentMeta;
   attachments?: AttachmentMeta[];
   figures?: TaxCaseNumbersSnapshot;
@@ -413,6 +414,24 @@ export const SPECIALIST_REFERRAL_TYPES: readonly SpecialistReferralType[] = [
   'حضور در هیات',
   'واگذاری کل پرونده',
 ] as const;
+
+export type SpecialistReferralDeleteReason =
+  | 'فعلا منصرف شدم'
+  | 'عجله داشتم متخصص ارتباط برقرار ننمود'
+  | 'خودم پرونده رو حلش کردم';
+
+export const SPECIALIST_REFERRAL_DELETE_REASONS: readonly SpecialistReferralDeleteReason[] = [
+  'فعلا منصرف شدم',
+  'عجله داشتم متخصص ارتباط برقرار ننمود',
+  'خودم پرونده رو حلش کردم',
+] as const;
+
+export interface SpecialistReferralDeletionRecord {
+  referralId: string;
+  requestType: SpecialistReferralType;
+  reason: SpecialistReferralDeleteReason;
+  deletedAt: string;
+}
 
 export interface SpecialistReferralRecord {
   id: string;
@@ -641,11 +660,14 @@ export interface TaxCase {
   previousAssessment?: TaxAssessmentSnapshot;
   notes: string;
   attachment?: AttachmentMeta;
+  auditReportAttachments?: AttachmentMeta[]; // پیوست‌های چندتایی گزارش رسیدگی
+  auditReportText?: string; // متن گزارش رسیدگی
   stageAttachments?: AttachmentMeta[];
   workflowEvents?: WorkflowEvent[];
   events?: TaxCaseEvent[];
   payments?: CasePaymentRecord[];
   specialistReferrals?: SpecialistReferralRecord[];
+  specialistReferralDeletionLog?: SpecialistReferralDeletionRecord[];
   // اطلاعات اظهارنامه عملکرد برای محاسبه جریمه تأخیر ماده ۱۹۰ ق.م.م
   declarationFilingStatus?: DeclarationFilingStatus;
   declarationDeadlineDate?: string; // تاریخ انقضای مهلت تسلیم اظهارنامه (YYYY/MM/DD Jalali)

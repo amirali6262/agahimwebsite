@@ -11,6 +11,7 @@ import {
   Copy,
   Edit3,
   Eye,
+  FileText,
   History,
   Info,
   Lock,
@@ -18,6 +19,7 @@ import {
   Plus,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import {
   DebtCalculationResult,
@@ -119,6 +121,9 @@ interface CaseRowDraft {
   notes: string;
   selectedFile: File | null;
   existingAttachment?: AttachmentMeta;
+  selectedAuditReportFiles: File[];
+  existingAuditReportAttachments: AttachmentMeta[];
+  auditReportText: string;
   /** ریز مبالغ ارزش افزوده برای همین سطر (فصل) */
   vatInputs: VatInputsState;
   /** جدول جرائم پایانه فروشگاهی برای همین سطر (فصل) */
@@ -581,6 +586,11 @@ function createRowDraft(source?: Partial<TaxCase> | null): CaseRowDraft {
     notes: source?.notes ?? '',
     selectedFile: null,
     existingAttachment: source?.attachment,
+    selectedAuditReportFiles: [],
+    existingAuditReportAttachments: source?.auditReportAttachments
+      ? [...source.auditReportAttachments]
+      : [],
+    auditReportText: source?.auditReportText ?? '',
     vatInputs: buildVatInputs(source),
     terminalInputs: buildTerminalInputs(source),
   };
@@ -621,7 +631,20 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   onDelete,
   onPreviewAttachment,
 }) => {
-  const dialogRef = useModalAccessibility<HTMLDivElement>(true, onClose);
+  const [auditReportEditorRowId, setAuditReportEditorRowId] = useState<
+    string | null
+  >(null);
+  const [auditReportEditorDraft, setAuditReportEditorDraft] =
+    useState<string>('');
+  const [auditReportEditorHadSavedText, setAuditReportEditorHadSavedText] =
+    useState<boolean>(false);
+  const dialogRef = useModalAccessibility<HTMLDivElement>(true, () => {
+    if (auditReportEditorRowId) {
+      setAuditReportEditorRowId(null);
+      return;
+    }
+    onClose();
+  });
   const todayStr = getTodayJalaliString();
   const previousAssessment =
     initialCase?.previousAssessment ?? draftTemplate?.previousAssessment;
@@ -1244,6 +1267,83 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     updateRow(rowId, (r) => ({...r, selectedFile: file}));
   };
 
+  const handleRowAuditReportFilesChange = (
+    rowId: string,
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    if (!isEditing) return;
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    const validFiles: File[] = [];
+    let firstError: string | null = null;
+    for (const file of files) {
+      const err = validateAttachmentFile(file);
+      if (err) {
+        if (!firstError) firstError = `${file.name}: ${err}`;
+      } else {
+        validFiles.push(file);
+      }
+    }
+    if (firstError) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        [rowErrKey(rowId, 'auditReport')]: firstError,
+      }));
+    } else {
+      clearFieldError(rowErrKey(rowId, 'auditReport'));
+    }
+    if (validFiles.length > 0) {
+      updateRow(rowId, (r) => ({
+        ...r,
+        selectedAuditReportFiles: [...r.selectedAuditReportFiles, ...validFiles],
+      }));
+    }
+  };
+
+  const handleRemoveAuditReportExisting = (
+    rowId: string,
+    attachmentId: string,
+  ) => {
+    if (!isEditing) return;
+    updateRow(rowId, (r) => ({
+      ...r,
+      existingAuditReportAttachments: r.existingAuditReportAttachments.filter(
+        (att) => att.id !== attachmentId,
+      ),
+    }));
+  };
+
+  const handleRemoveAuditReportNew = (rowId: string, index: number) => {
+    if (!isEditing) return;
+    updateRow(rowId, (r) => ({
+      ...r,
+      selectedAuditReportFiles: r.selectedAuditReportFiles.filter(
+        (_, i) => i !== index,
+      ),
+    }));
+  };
+
+  const openAuditReportEditor = (row: CaseRowDraft) => {
+    setAuditReportEditorRowId(row.rowId);
+    setAuditReportEditorDraft(row.auditReportText);
+    setAuditReportEditorHadSavedText(row.auditReportText.trim().length > 0);
+  };
+
+  const saveAuditReportEditor = () => {
+    if (!auditReportEditorRowId) return;
+    const nextText = auditReportEditorDraft;
+    updateRow(auditReportEditorRowId, (r) => ({
+      ...r,
+      auditReportText: nextText,
+    }));
+    setAuditReportEditorRowId(null);
+  };
+
+  const cancelAuditReportEditor = () => {
+    setAuditReportEditorRowId(null);
+  };
+
   const validateBasicStep = (): FieldErrorMap => {
     const errors: FieldErrorMap = {};
     if (
@@ -1547,6 +1647,21 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
             size: row.selectedFile.size,
             uploadedAt: new Date().toISOString(),
           };
+        }
+
+        const savedAuditReportAttachments: AttachmentMeta[] = [
+          ...row.existingAuditReportAttachments,
+        ];
+        for (const reportFile of row.selectedAuditReportFiles) {
+          const attachmentId = createId('att');
+          await saveAttachmentBlob(attachmentId, reportFile);
+          savedAuditReportAttachments.push({
+            id: attachmentId,
+            fileName: reportFile.name,
+            mimeType: fileMimeFallback(reportFile),
+            size: reportFile.size,
+            uploadedAt: new Date().toISOString(),
+          });
         }
 
         const computedDue =
@@ -2116,6 +2231,13 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           previousAssessment,
           notes: row.notes.trim(),
           attachment: attachmentMeta,
+          auditReportAttachments:
+            savedAuditReportAttachments.length > 0
+              ? savedAuditReportAttachments
+              : undefined,
+          auditReportText: row.auditReportText.trim()
+            ? row.auditReportText
+            : undefined,
           stageAttachments:
             initialCase?.stageAttachments ?? draftTemplate?.stageAttachments,
           engine:
@@ -2125,6 +2247,8 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           events: resolvedInitialEventsEngine,
           payments: initialCase?.payments,
           specialistReferrals: initialCase?.specialistReferrals,
+          specialistReferralDeletionLog:
+            initialCase?.specialistReferralDeletionLog,
           declarationFilingStatus: initialCase?.declarationFilingStatus,
           declarationDeadlineDate: initialCase?.declarationDeadlineDate,
           declaredTaxRials: initialCase?.declaredTaxRials,
@@ -5467,6 +5591,180 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                         rowErrKey(singleRow.rowId, 'attachment'),
                       )}
 
+                      {/* Audit Report Multi-File Attachments & Full-Screen Text Editor */}
+                      <div className="pt-2 border-t border-[var(--p-border)]/70 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="text-xs font-bold text-[var(--p-text)] flex items-center gap-1.5">
+                            <Paperclip className="w-3.5 h-3.5 text-[var(--p-primary-text)] shrink-0" />
+                            <span>گزارش رسیدگی</span>
+                            {singleRow.existingAuditReportAttachments.length +
+                              singleRow.selectedAuditReportFiles.length >
+                              0 && (
+                              <span className="rounded-md bg-[var(--p-surface-container)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--p-primary-text)] font-mono-num">
+                                {toPersianDigits(
+                                  singleRow.existingAuditReportAttachments
+                                    .length +
+                                    singleRow.selectedAuditReportFiles.length,
+                                )}{' '}
+                                فایل
+                              </span>
+                            )}
+                          </label>
+                          <label
+                            className={`shrink-0 inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2 py-1 text-[11px] font-bold text-[var(--p-primary-text)] transition-colors ${
+                              isEditing
+                                ? 'cursor-pointer hover:bg-[var(--p-surface-container)]'
+                                : 'opacity-60 cursor-not-allowed'
+                            }`}
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>افزودن فایل</span>
+                            <input
+                              type="file"
+                              multiple
+                              disabled={!isEditing}
+                              accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
+                              onChange={(e) =>
+                                handleRowAuditReportFilesChange(
+                                  singleRow.rowId,
+                                  e,
+                                )
+                              }
+                              className="sr-only"
+                            />
+                          </label>
+                        </div>
+
+                        {singleRow.existingAuditReportAttachments.length ===
+                          0 &&
+                        singleRow.selectedAuditReportFiles.length === 0 ? (
+                          <div className="rounded-xl border border-dashed border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 flex items-center gap-2 text-[11px] text-[var(--p-text-muted)]">
+                            <Upload className="w-4 h-4 text-[var(--p-primary-text)] shrink-0" />
+                            <span>
+                              امکان ضمیمه چندتایی عکس، PDF و فایل (حداکثر ۱۵
+                              مگابایت برای هر فایل)
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
+                            {singleRow.existingAuditReportAttachments.map(
+                              (att) => (
+                                <div
+                                  key={att.id}
+                                  className="rounded-xl border border-[var(--p-primary)]/25 bg-[var(--p-surface-container)] px-2.5 py-1.5 flex items-center justify-between gap-2"
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <Paperclip className="w-3.5 h-3.5 text-[var(--p-primary-text)] shrink-0" />
+                                    <div className="min-w-0">
+                                      <p className="text-[11px] font-bold text-[var(--p-text)] truncate">
+                                        {att.fileName}
+                                      </p>
+                                      <p className="text-[10px] text-[var(--p-text-muted)] font-mono-num">
+                                        {toPersianDigits(
+                                          (att.size / 1024).toFixed(1),
+                                        )}{' '}
+                                        کیلوبایت
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    {onPreviewAttachment && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onPreviewAttachment(att)}
+                                        className="inline-flex items-center gap-1 rounded-lg bg-[var(--p-surface-card)] border border-[var(--p-border)] px-1.5 py-1 text-[10px] font-semibold text-[var(--p-primary-text)] hover:opacity-90"
+                                      >
+                                        <Eye className="w-3 h-3" />
+                                        <span>مشاهده</span>
+                                      </button>
+                                    )}
+                                    {isEditing && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleRemoveAuditReportExisting(
+                                            singleRow.rowId,
+                                            att.id,
+                                          )
+                                        }
+                                        className="p-1 rounded-lg text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)]"
+                                        aria-label={`حذف ${att.fileName}`}
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              ),
+                            )}
+                            {singleRow.selectedAuditReportFiles.map(
+                              (file, fileIdx) => (
+                                <div
+                                  key={`${file.name}-${file.size}-${fileIdx}`}
+                                  className="rounded-xl border border-[var(--p-primary)]/30 bg-[var(--p-surface-low)] px-2.5 py-1.5 flex items-center justify-between gap-2"
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <Paperclip className="w-3.5 h-3.5 text-[var(--p-primary-text)] shrink-0" />
+                                    <div className="min-w-0">
+                                      <p className="text-[11px] font-bold text-[var(--p-text)] truncate">
+                                        {file.name}
+                                      </p>
+                                      <p className="text-[10px] text-[var(--p-text-muted)] font-mono-num">
+                                        {toPersianDigits(
+                                          (file.size / 1024).toFixed(1),
+                                        )}{' '}
+                                        کیلوبایت · آماده ذخیره
+                                      </p>
+                                    </div>
+                                  </div>
+                                  {isEditing && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleRemoveAuditReportNew(
+                                          singleRow.rowId,
+                                          fileIdx,
+                                        )
+                                      }
+                                      className="p-1 rounded-lg text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)] shrink-0"
+                                      aria-label={`حذف ${file.name}`}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              ),
+                            )}
+                          </div>
+                        )}
+                        {renderFieldError(
+                          rowErrKey(singleRow.rowId, 'auditReport'),
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => openAuditReportEditor(singleRow)}
+                          className="w-full rounded-xl border border-[var(--p-primary)]/35 bg-[var(--p-surface-container)] hover:border-[var(--p-primary)] px-3 py-2 flex items-center justify-between gap-2 text-right transition-colors"
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <FileText className="w-4 h-4 text-[var(--p-primary-text)] shrink-0" />
+                            <span className="text-[11px] font-bold text-[var(--p-primary-text)] leading-snug">
+                              متن گزارش رسیدگی (میتوانید فایل متنی را در اینجا
+                              ذخیره کنید)
+                            </span>
+                          </span>
+                          <span className="shrink-0 rounded-md bg-[var(--p-surface-card)] border border-[var(--p-border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--p-text-muted)]">
+                            {singleRow.auditReportText.trim().length > 0
+                              ? isEditing
+                                ? 'ویرایش متن'
+                                : 'مشاهده متن'
+                              : isEditing
+                                ? 'ثبت متن'
+                                : 'خالی'}
+                          </span>
+                        </button>
+                      </div>
+
                       <div className="flex-1 flex flex-col min-h-[88px]">
                         <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
                           یادداشت و توضیحات پرونده
@@ -5540,6 +5838,114 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
             )}
           </div>
         </footer>
+      )}
+
+      {/* Full-Screen Audit Report Text Editor */}
+      {auditReportEditorRowId !== null && (
+        <div
+          dir="rtl"
+          role="dialog"
+          aria-modal="true"
+          aria-label="متن گزارش رسیدگی"
+          className="fixed inset-0 z-[70] w-screen h-dvh bg-[var(--p-bg)] text-[var(--p-text)] flex flex-col overflow-hidden"
+        >
+          <header className="shrink-0 bg-[var(--p-surface-card)] border-b border-[var(--p-border)] px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-9 h-9 rounded-xl bg-[var(--p-surface-container)] text-[var(--p-primary-text)] inline-flex items-center justify-center shrink-0">
+                <FileText className="w-4.5 h-4.5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-extrabold text-[var(--p-text)] truncate">
+                  متن گزارش رسیدگی
+                </h2>
+                <p className="text-[11px] text-[var(--p-text-muted)] truncate">
+                  میتوانید متن بلند گزارش رسیدگی را در اینجا تایپ یا پیست کنید.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {isEditing ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={cancelAuditReportEditor}
+                    className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-4 h-9 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+                  >
+                    انصراف
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveAuditReportEditor}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-4 h-9 text-xs font-bold transition-colors"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>
+                      {auditReportEditorHadSavedText ? 'ثبت تغییرات' : 'ثبت'}
+                    </span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={cancelAuditReportEditor}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-4 h-9 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                  <span>بستن</span>
+                </button>
+              )}
+            </div>
+          </header>
+
+          <div className="flex-1 min-h-0 flex flex-col p-4 sm:p-6">
+            <textarea
+              dir="rtl"
+              autoFocus={isEditing}
+              readOnly={!isEditing}
+              value={auditReportEditorDraft}
+              onChange={(e) => setAuditReportEditorDraft(e.target.value)}
+              placeholder="متن کامل گزارش رسیدگی را اینجا تایپ یا پیست کنید..."
+              className="flex-1 w-full min-h-0 rounded-2xl border border-[var(--p-border)] bg-[var(--p-surface-card)] p-4 sm:p-6 text-sm leading-8 text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)] resize-none overflow-y-auto"
+            />
+          </div>
+
+          <footer className="shrink-0 bg-[var(--p-surface-card)] border-t border-[var(--p-border)] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] text-[var(--p-text-muted)] font-mono-num">
+              {toPersianDigits(auditReportEditorDraft.length)} نویسه
+            </span>
+            <div className="flex items-center gap-2">
+              {isEditing ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={cancelAuditReportEditor}
+                    className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-4 h-9 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+                  >
+                    انصراف
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveAuditReportEditor}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-4 h-9 text-xs font-bold transition-colors"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>
+                      {auditReportEditorHadSavedText ? 'ثبت تغییرات' : 'ثبت'}
+                    </span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={cancelAuditReportEditor}
+                  className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-4 h-9 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+                >
+                  بستن
+                </button>
+              )}
+            </div>
+          </footer>
+        </div>
       )}
     </div>
   );

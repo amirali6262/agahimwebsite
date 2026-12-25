@@ -1,6 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {
-  Archive,
   ArrowLeftRight,
   Banknote,
   BarChart3,
@@ -16,12 +15,14 @@ import {
   FileSpreadsheet,
   FileText,
   FileWarning,
+  FilterX,
   FolderPlus,
   Gavel,
   History,
   IdCard,
   LayoutDashboard,
   List,
+  ListOrdered,
   ListTodo,
   MessageSquare,
   MoreVertical,
@@ -105,6 +106,7 @@ import {
   SpecialistReferralButton,
   SpecialistReferralModal,
 } from './SpecialistReferralModal';
+import {CaseHistoryModal} from './CaseHistoryModal';
 import {TaxAnalyticsCharts} from './TaxAnalyticsCharts';
 import {TaxCaseFormModal} from './TaxCaseFormModal';
 import {TaxCaseTimelineModal} from './TaxCaseTimelineModal';
@@ -206,6 +208,11 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   const referralCase = useMemo(
     () => cases.find((c) => c.id === referralCaseId) ?? null,
     [cases, referralCaseId],
+  );
+  const [historyCaseId, setHistoryCaseId] = useState<string | null>(null);
+  const historyCase = useMemo(
+    () => cases.find((c) => c.id === historyCaseId) ?? null,
+    [cases, historyCaseId],
   );
 
   // Navigation & Filters
@@ -1282,22 +1289,22 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   const renderChainsTable = (items: TaxCaseChain[]) => (
     <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] overflow-visible">
       <div className="overflow-x-auto lg:overflow-visible">
-        <table className="w-full min-w-[780px] lg:min-w-0 table-fixed text-right border-collapse">
+        <table className="w-full min-w-[780px] lg:min-w-0 table-auto text-right border-collapse">
           <thead>
             <tr className="bg-[var(--p-surface-low)] border-b border-[var(--p-border)]">
-              <th className="w-[27%] px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)] rounded-tr-2xl">
+              <th className="px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)] whitespace-nowrap rounded-tr-2xl">
                 پرونده و دوره
               </th>
-              <th className="w-[22%] px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)]">
+              <th className="px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)] whitespace-nowrap">
                 وضعیت و مستند
               </th>
-              <th className="w-[14%] px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)]">
+              <th className="px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)] whitespace-nowrap">
                 مهلت اقدام
               </th>
-              <th className="w-[17%] px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)]">
-                وضعیت مالی
+              <th className="px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)] whitespace-nowrap">
+                وضعیت بدهی
               </th>
-              <th className="no-print w-[20%] px-2.5 py-2.5 text-xs font-semibold text-[var(--p-text-muted)] text-left rounded-tl-2xl">
+              <th className="no-print px-2.5 py-2.5 text-xs font-semibold text-[var(--p-text-muted)] text-center whitespace-nowrap rounded-tl-2xl">
                 اقدامات
               </th>
             </tr>
@@ -1518,14 +1525,14 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 >
                   {/* Col 1: پرونده و دوره */}
                   <td className="px-3 py-2.5 align-middle">
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-[13px] font-bold text-[var(--p-text)] truncate">
+                    <div className="flex flex-col">
+                      <span className="text-[13px] font-bold text-[var(--p-text)] whitespace-nowrap">
                         {latest.taxType}
                         {latest.season ? ` · ${latest.season}` : ''}
                         {' · '}
                         {toPersianDigits(latest.fiscalYear)}
                       </span>
-                      <span className="text-xs font-mono-num text-[var(--p-text-muted)] tabular-nums truncate">
+                      <span className="text-xs font-mono-num text-[var(--p-text-muted)] tabular-nums whitespace-nowrap">
                         {latest.documentType}
                         {latest.documentNumber
                           ? ` · شماره ${toPersianDigits(latest.documentNumber)}`
@@ -1539,13 +1546,13 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
 
                   {/* Col 2: وضعیت و مستند */}
                   <td className="px-3 py-2.5 align-middle">
-                    <div className="flex flex-col items-start gap-1 min-w-0">
+                    <div className="flex flex-col items-start gap-1">
                       <span
                         className={`inline-flex items-center px-2 py-0.5 rounded-lg border text-[11px] font-semibold leading-none ${statusBadgeClass}`}
                       >
                         {statusLabel}
                       </span>
-                      <span className="text-xs text-[var(--p-text-muted)] font-mono-num truncate max-w-full">
+                      <span className="text-xs text-[var(--p-text-muted)] font-mono-num">
                         {secondaryMetaText}
                       </span>
                     </div>
@@ -1584,11 +1591,11 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                     </div>
                   </td>
 
-                  {/* Col 4: وضعیت مالی */}
+                  {/* Col 4: وضعیت بدهی */}
                   <td className="px-3 py-2.5 align-middle">
-                    <div className="flex flex-col min-w-0">
+                    <div className="flex flex-col whitespace-nowrap">
                       <span
-                        className={`text-[13px] font-bold tabular-nums truncate ${
+                        className={`text-[13px] font-bold tabular-nums ${
                           paymentSummary.isFullyPaid
                             ? 'text-[var(--p-tertiary-text)]'
                             : 'text-[var(--p-text)]'
@@ -1597,7 +1604,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                         {formatRials(chain.currentDebtRials)}
                       </span>
                       <span
-                        className={`text-xs tabular-nums truncate ${
+                        className={`text-xs tabular-nums ${
                           paymentSummary.isFullyPaid
                             ? 'text-[var(--p-tertiary-text)]'
                             : paymentSummary.remainingDebtRials > 0
@@ -1651,6 +1658,59 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
 
                       <button
                         type="button"
+                        onClick={() => {
+                          setOpenRowMenuId(null);
+                          setReferralCaseId(latest.id);
+                        }}
+                        title={
+                          referralCount > 0
+                            ? 'اصلاح یا حذف ارجاع'
+                            : 'ارجاع این پرونده به متخصص مالیاتی'
+                        }
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 h-8 text-xs font-semibold whitespace-nowrap transition-colors ${
+                          referralCount > 0
+                            ? 'border-[#2bc720]/60 bg-[#49f23d]/15 text-[var(--p-text)] hover:bg-[#49f23d]/25'
+                            : 'border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text)] hover:bg-[var(--p-surface-low)]'
+                        }`}
+                      >
+                        {referralCount > 0 ? (
+                          <CheckCircle2
+                            className="w-3.5 h-3.5 text-[#2bc720] shrink-0"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <UserCheck
+                            className="w-3.5 h-3.5 text-[var(--p-primary-text)] shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>
+                          {referralCount > 0 ? 'ارجاع شده' : 'ارجاع به متخصص'}
+                        </span>
+                        {referralCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-[#49f23d] text-[#0B1C30] text-[10px] font-bold tabular-nums leading-none">
+                            {toPersianDigits(referralCount)}
+                          </span>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenRowMenuId(null);
+                          setTimelineChainId(chain.id);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 h-8 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] whitespace-nowrap transition-colors"
+                      >
+                        <History
+                          className="w-3.5 h-3.5 text-[var(--p-text-muted)] shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>روند پرونده</span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() =>
                           setOpenRowMenuId((prev) =>
                             prev === chain.id ? null : chain.id,
@@ -1661,48 +1721,10 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                         className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors relative"
                       >
                         <MoreVertical className="w-4 h-4" aria-hidden="true" />
-                        {referralCount > 0 && (
-                          <span
-                            aria-hidden="true"
-                            className="w-2 h-2 rounded-full bg-[#49f23d] ring-1 ring-[#2bc720] absolute -top-0.5 -left-0.5"
-                          />
-                        )}
                       </button>
 
                       {isMenuOpen && (
                         <div className="absolute left-0 top-9 z-30 w-56 rounded-xl bg-[var(--p-surface-card)] border border-[var(--p-border)] shadow-lg py-1 text-right">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setOpenRowMenuId(null);
-                              setReferralCaseId(latest.id);
-                            }}
-                            className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-xs text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
-                          >
-                            <span className="inline-flex items-center gap-2">
-                              {referralCount > 0 ? (
-                                <CheckCircle2
-                                  className="w-4 h-4 text-[#2bc720] shrink-0"
-                                  aria-hidden="true"
-                                />
-                              ) : (
-                                <UserCheck
-                                  className="w-4 h-4 text-[var(--p-primary-text)] shrink-0"
-                                  aria-hidden="true"
-                                />
-                              )}
-                              <span>
-                                {referralCount > 0
-                                  ? 'ارجاع شده'
-                                  : 'ارجاع به متخصص'}
-                              </span>
-                            </span>
-                            {referralCount > 0 && (
-                              <span className="px-1.5 py-0.5 rounded-md bg-[#49f23d] text-[#0B1C30] text-[10px] font-bold tabular-nums leading-none">
-                                {toPersianDigits(referralCount)}
-                              </span>
-                            )}
-                          </button>
 
                           <button
                             type="button"
@@ -1723,15 +1745,15 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                             type="button"
                             onClick={() => {
                               setOpenRowMenuId(null);
-                              setTimelineChainId(chain.id);
+                              setHistoryCaseId(latest.id);
                             }}
                             className="w-full px-3 py-1.5 flex items-center gap-2 text-xs text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
                           >
-                            <History
-                              className="w-4 h-4 text-[var(--p-text-muted)] shrink-0"
+                            <ListOrdered
+                              className="w-4 h-4 text-[var(--p-primary-text)] shrink-0"
                               aria-hidden="true"
                             />
-                            <span>خط زمانی پرونده</span>
+                            <span>تاریخچه پرونده</span>
                           </button>
 
                           {isEligibleForExecMenu && (
@@ -1833,31 +1855,6 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
     </section>
   );
 
-  const sectionHeaderInfo: Record<
-    DashboardTab,
-    {title: string; subtitle: string}
-  > = {
-    dashboard: {
-      title: 'داشبورد مدیریتی و نمای کلی',
-      subtitle:
-        'خلاصه وضعیت مالیاتی، مبالغ در حال اعتراض، کارتابل اقدام فوری و نمای تفکیکی انواع مالیات',
-    },
-    cases: {
-      title: 'لیست پرونده‌ها و داده‌های مالیاتی',
-      subtitle:
-        'جدول کامل اوراق و پرونده‌های ثبت‌شده با فیلتر سال مالی، نوع مالیات، وضعیت و جستجوی سریع',
-    },
-    calendar: {
-      title: 'تقویم سررسید و هشدارهای پیامکی',
-      subtitle:
-        'پایش مهلت‌های قانونی اعتراض و پرداخت در تقویم جلالی و مدیریت یادآورهای پیامکی',
-    },
-    reports: {
-      title: 'نمودارها و گزارش‌های رسمی',
-      subtitle:
-        'تحلیل روند مالیاتی، گزارش‌ساز تفصیلی، خروجی اکسل و نسخه چاپی رسمی',
-    },
-  };
 
   const sidebarItems: {
     id: DashboardTab;
@@ -2096,44 +2093,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
       >
         {/* Main Content Viewport */}
         <div className="flex-1 min-w-0 w-full flex flex-col gap-3">
-          {/* Active Section Header Strip */}
-          <section className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="min-w-0">
-              <h1 className="text-xl sm:text-[22px] font-extrabold leading-8 text-[var(--p-text)] truncate">
-                {sectionHeaderInfo[activeTab].title}
-              </h1>
-              <p className="text-xs leading-5 text-[var(--p-text-muted)] mt-0.5">
-                {sectionHeaderInfo[activeTab].subtitle}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              {activeTab === 'dashboard' && chains.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onChangeTab('cases')}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-surface-card)] text-[var(--p-text)] border border-[var(--p-border)] px-4 py-2 min-h-[40px] text-[13px] font-bold hover:bg-[var(--p-surface-low)] transition-colors whitespace-nowrap"
-                >
-                  <List
-                    className="w-4 h-4 text-[var(--p-primary-text)] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>مشاهده لیست کامل داده‌ها</span>
-                </button>
-              )}
-              {activeTab === 'cases' && chains.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => exportCasesToExcelCsv(business, filteredCases)}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--p-surface-card)] text-[var(--p-text)] border border-[var(--p-border)] px-4 py-2 min-h-[40px] text-[13px] font-bold hover:bg-[var(--p-surface-low)] transition-colors whitespace-nowrap"
-                >
-                  <FileSpreadsheet
-                    className="w-4 h-4 text-[var(--p-primary-text)] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>خروجی اکسل</span>
-                </button>
-              )}
+          {(activeTab === 'calendar' || activeTab === 'reports') && (
+            <section className="no-print flex items-center justify-end">
               {activeTab === 'calendar' && (
                 <div className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3.5 py-2 shrink-0">
                   <BellRing
@@ -2156,8 +2117,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   <span>همگام با آخرین مرحله هر زنجیره</span>
                 </span>
               )}
-            </div>
-          </section>
+            </section>
+          )}
 
           {/* VIEW 1: Executive Dashboard Overview (Separated from Data Table) */}
           {activeTab === 'dashboard' && (
@@ -2656,83 +2617,48 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 </div>
               ) : (
                 <>
-                  {/* Dedicated Data Filter Toolbar */}
-                  <div className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 space-y-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      {renderYearFilterControls()}
-
-                      {/* Bucket Segmented Control: جاری vs بایگانی vs همه */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)]">
-                          <button
-                            type="button"
-                            onClick={() => setCaseBucket('active')}
-                            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                              caseBucket === 'active'
-                                ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)]'
-                                : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
-                            }`}
-                          >
-                            جاری ({toPersianDigits(bucketCounts.active)})
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setCaseBucket('archived')}
-                            className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                              caseBucket === 'archived'
-                                ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)]'
-                                : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
-                            }`}
-                          >
-                            <Archive className="w-3 h-3" />
-                            <span>
-                              قطعی و بایگانی (
-                              {toPersianDigits(bucketCounts.archived)})
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setCaseBucket('all')}
-                            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                              caseBucket === 'all'
-                                ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)]'
-                                : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)]'
-                            }`}
-                          >
-                            همه ({toPersianDigits(bucketCounts.all)})
-                          </button>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => handleOpenNewCase()}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap min-h-[38px]"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>ثبت جدید</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Search + TaxType + DocType Filter Row */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-[var(--p-border)]">
-                      <div className="relative">
-                        <Search className="w-[18px] h-[18px] text-[var(--p-text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  {/* Compact Two-Row Data Filter Toolbar */}
+                  <div className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-3.5 py-3 space-y-2.5">
+                    {/* Row 1: Search + Selects + Bucket Segmented Control + Clear */}
+                    <div className="flex flex-wrap xl:flex-nowrap items-center gap-2">
+                      <div className="relative flex-1 min-w-[200px]">
+                        <Search className="w-4 h-4 text-[var(--p-text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder="جستجو در شماره برگه، کارشناس یا توضیحات..."
-                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] pr-10 pl-3 py-2 text-xs text-[var(--p-text)] placeholder:text-[var(--p-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)] min-h-[40px]"
+                          placeholder="جستجو در شماره برگ، کارشناس یا توضیحات..."
+                          className="w-full h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] pr-9 pl-3 text-xs text-[var(--p-text)] placeholder:text-[var(--p-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
                         />
                       </div>
+
+                      <select
+                        value={filterYear === null ? 'all' : String(filterYear)}
+                        onChange={(e) =>
+                          setFilterYear(
+                            e.target.value === 'all'
+                              ? null
+                              : Number(e.target.value),
+                          )
+                        }
+                        aria-label="فیلتر سال مالی"
+                        className="shrink-0 h-9 min-w-[116px] rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 text-xs font-semibold text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
+                      >
+                        <option value="all">همه سال‌ها</option>
+                        {populatedYears.map((yr) => (
+                          <option key={yr} value={String(yr)}>
+                            {toPersianDigits(yr)}
+                          </option>
+                        ))}
+                      </select>
 
                       <select
                         value={filterTaxType}
                         onChange={(e) =>
                           setFilterTaxType(e.target.value as TaxType | 'all')
                         }
-                        className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-2 text-xs font-semibold text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)] min-h-[40px]"
+                        aria-label="فیلتر نوع مالیات"
+                        className="shrink-0 h-9 min-w-[138px] rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 text-xs font-semibold text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
                       >
                         <option value="all">همه انواع مالیات</option>
                         {TAX_TYPES.map((t) => (
@@ -2742,42 +2668,86 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                         ))}
                       </select>
 
-                      <div className="flex items-center gap-2">
-                        <select
-                          value={filterDocType}
-                          onChange={(e) =>
-                            setFilterDocType(
-                              e.target.value as TaxDocumentType | 'all',
-                            )
-                          }
-                          className="flex-1 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-2 text-xs font-semibold text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)] min-h-[40px]"
-                        >
-                          <option value="all">همه انواع اوراق</option>
-                          {TAX_DOCUMENT_TYPES.map((d) => (
-                            <option key={d} value={d}>
-                              {d}
-                            </option>
-                          ))}
-                        </select>
+                      <select
+                        value={filterDocType}
+                        onChange={(e) =>
+                          setFilterDocType(
+                            e.target.value as TaxDocumentType | 'all',
+                          )
+                        }
+                        aria-label="فیلتر نوع اوراق"
+                        className="shrink-0 h-9 min-w-[118px] rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 text-xs font-semibold text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
+                      >
+                        <option value="all">همه اوراق</option>
+                        {TAX_DOCUMENT_TYPES.map((d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        ))}
+                      </select>
 
-                        {(searchQuery ||
-                          filterYear !== null ||
-                          filterDocType !== 'all' ||
-                          filterTaxType !== 'all' ||
-                          quickFilter !== 'all') && (
-                          <button
-                            type="button"
-                            onClick={resetFilters}
-                            className="px-3 py-2 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] text-xs font-semibold text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:bg-[var(--p-surface-container)] min-h-[40px] whitespace-nowrap transition-colors"
-                          >
-                            پاک‌کردن
-                          </button>
-                        )}
+                      {/* Bucket Segmented Control: همه / جاری / بایگانی */}
+                      <div className="shrink-0 inline-flex items-center gap-0.5 p-0.5 h-9 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)]">
+                        <button
+                          type="button"
+                          onClick={() => setCaseBucket('all')}
+                          className={`px-2.5 h-full rounded-lg text-xs transition-all whitespace-nowrap tabular-nums ${
+                            caseBucket === 'all'
+                              ? 'bg-[var(--p-surface-card)] text-[var(--p-primary-text)] font-bold shadow-sm'
+                              : 'text-[var(--p-text-muted)] font-semibold hover:text-[var(--p-text)]'
+                          }`}
+                        >
+                          همه ({toPersianDigits(bucketCounts.all)})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCaseBucket('active')}
+                          className={`px-2.5 h-full rounded-lg text-xs transition-all whitespace-nowrap tabular-nums ${
+                            caseBucket === 'active'
+                              ? 'bg-[var(--p-surface-card)] text-[var(--p-primary-text)] font-bold shadow-sm'
+                              : 'text-[var(--p-text-muted)] font-semibold hover:text-[var(--p-text)]'
+                          }`}
+                        >
+                          جاری ({toPersianDigits(bucketCounts.active)})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCaseBucket('archived')}
+                          className={`px-2.5 h-full rounded-lg text-xs transition-all whitespace-nowrap tabular-nums ${
+                            caseBucket === 'archived'
+                              ? 'bg-[var(--p-surface-card)] text-[var(--p-primary-text)] font-bold shadow-sm'
+                              : 'text-[var(--p-text-muted)] font-semibold hover:text-[var(--p-text)]'
+                          }`}
+                        >
+                          بایگانی ({toPersianDigits(bucketCounts.archived)})
+                        </button>
                       </div>
+
+                      <button
+                        type="button"
+                        onClick={resetFilters}
+                        disabled={
+                          !searchQuery &&
+                          filterYear === null &&
+                          filterDocType === 'all' &&
+                          filterTaxType === 'all' &&
+                          quickFilter === 'all' &&
+                          caseBucket === 'active'
+                        }
+                        className="shrink-0 inline-flex items-center gap-1 h-9 px-2.5 rounded-xl text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap transition-colors"
+                      >
+                        <FilterX
+                          className="w-3.5 h-3.5 text-[var(--p-text-muted)] shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>پاک کردن</span>
+                      </button>
                     </div>
 
-                    <div className="flex flex-col gap-2">
+                    {/* Row 2: Compact Quick Filters + Inline Count Summary */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--p-border)]/70">
                       <QuickCaseFilters
+                        compact
                         activeFilter={quickFilter}
                         counts={quickFilterCounts}
                         onChange={(next) => {
@@ -2787,9 +2757,9 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                           }
                         }}
                       />
-                      <p className="text-xs font-semibold text-[var(--p-text-muted)] tabular-nums">
-                        نمایش {toPersianDigits(visibleChains.length)} زنجیره پرونده از مجموع{' '}
-                        {toPersianDigits(cases.length)} برگ ثبت‌شده
+                      <p className="text-xs font-medium text-[var(--p-text-muted)] tabular-nums whitespace-nowrap">
+                        نمایش {toPersianDigits(visibleChains.length)} پرونده از
+                        مجموع {toPersianDigits(cases.length)} برگ
                       </p>
                     </div>
                   </div>
@@ -3469,25 +3439,60 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           onClose={() => setReferralCaseId(null)}
           onSubmitReferral={(taxCaseId: string, referral: SpecialistReferralRecord) => {
             const target = cases.find((c) => c.id === taxCaseId);
+            if (!target || (target.specialistReferrals?.length ?? 0) > 0) return;
+            onUpdateCase({
+              ...target,
+              specialistReferrals: [referral],
+            });
+          }}
+          onUpdateReferral={(taxCaseId: string, referral: SpecialistReferralRecord) => {
+            const target = cases.find((c) => c.id === taxCaseId);
             if (!target) return;
             onUpdateCase({
               ...target,
-              specialistReferrals: [
-                referral,
-                ...(target.specialistReferrals ?? []),
-              ],
+              specialistReferrals: (target.specialistReferrals ?? []).map((r) =>
+                r.id === referral.id ? referral : r,
+              ),
             });
           }}
-          onDeleteReferral={(taxCaseId: string, referralId: string) => {
+          onDeleteReferral={(
+            taxCaseId: string,
+            referralId: string,
+            reason,
+          ) => {
             const target = cases.find((c) => c.id === taxCaseId);
             if (!target) return;
+            const deletedItem = (target.specialistReferrals ?? []).find(
+              (r) => r.id === referralId,
+            );
             onUpdateCase({
               ...target,
               specialistReferrals: (target.specialistReferrals ?? []).filter(
                 (r) => r.id !== referralId,
               ),
+              specialistReferralDeletionLog: deletedItem
+                ? [
+                    ...(target.specialistReferralDeletionLog ?? []),
+                    {
+                      referralId: deletedItem.id,
+                      requestType: deletedItem.requestType,
+                      reason,
+                      deletedAt: new Date().toISOString(),
+                    },
+                  ]
+                : target.specialistReferralDeletionLog,
             });
           }}
+        />
+      )}
+
+      {/* Case History Modal */}
+      {historyCase && (
+        <CaseHistoryModal
+          taxCase={historyCase}
+          businessName={business.name}
+          entityType={business.entityType}
+          onClose={() => setHistoryCaseId(null)}
         />
       )}
 

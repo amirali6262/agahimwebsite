@@ -4,12 +4,14 @@ import {createId} from '../../utils/ids';
 import {
   AlertTriangle,
   BellRing,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   Eye,
+  FileText,
   History,
   Info,
   MoreHorizontal,
@@ -1382,7 +1384,17 @@ export const EventsCaseWorkflowModal: React.FC<
   onPreviewAttachment,
   onOpenSpecialistReferral,
 }) => {
-  const dialogRef = useModalAccessibility<HTMLDivElement>(true, onClose);
+  const [isObjectionEditorOpen, setIsObjectionEditorOpen] = useState(false);
+  const [objectionEditorDraft, setObjectionEditorDraft] = useState('');
+  const [objectionEditorHadSavedText, setObjectionEditorHadSavedText] =
+    useState(false);
+  const dialogRef = useModalAccessibility<HTMLDivElement>(true, () => {
+    if (isObjectionEditorOpen) {
+      setIsObjectionEditorOpen(false);
+      return;
+    }
+    onClose();
+  });
   const today = getTodayJalali();
   const todayStr = getTodayJalaliString();
   const defaultFutureHearing = addDaysToJalali(today.jy, today.jm, today.jd, 15);
@@ -1791,6 +1803,9 @@ export const EventsCaseWorkflowModal: React.FC<
   const [description, setDescription] = useState(
     () => editingEvent?.description ?? '',
   );
+  const [objectionText, setObjectionText] = useState(
+    () => editingEvent?.objectionText ?? '',
+  );
   const [outOfDeadlineNote, setOutOfDeadlineNote] = useState(
     () => editingEvent?.outOfDeadlineNote ?? '',
   );
@@ -1944,6 +1959,7 @@ export const EventsCaseWorkflowModal: React.FC<
         todayStr,
     );
     setDescription(targetEvt?.description ?? '');
+    setObjectionText(targetEvt?.objectionText ?? '');
     setOutOfDeadlineNote(targetEvt?.outOfDeadlineNote ?? '');
     setSelectedFile(null);
     setExistingAttachment(targetEvt?.attachment ?? null);
@@ -3098,6 +3114,7 @@ export const EventsCaseWorkflowModal: React.FC<
         notificationDate: validationInput.notificationDate,
         issueDate: validationInput.issueDate,
         description: validationInput.description,
+        objectionText: objectionText.trim() ? objectionText : undefined,
         attachment,
         figures: validationInput.figures,
         expertName: validationInput.expertName,
@@ -5128,6 +5145,30 @@ export const EventsCaseWorkflowModal: React.FC<
                         )}
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setObjectionEditorDraft(objectionText);
+                        setObjectionEditorHadSavedText(
+                          objectionText.trim().length > 0,
+                        );
+                        setIsObjectionEditorOpen(true);
+                      }}
+                      className="w-full rounded-xl border border-[var(--p-primary)]/35 bg-[var(--p-surface-container)] hover:border-[var(--p-primary)] px-3 py-2 flex items-center justify-between gap-2 text-right transition-colors"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <FileText className="w-4 h-4 text-[var(--p-primary-text)] shrink-0" />
+                        <span className="text-xs font-bold text-[var(--p-primary-text)] leading-snug">
+                          متن اعتراض (میتوانید لایحه یا متن اعتراض را در اینجا
+                          ذخیره کنید)
+                        </span>
+                      </span>
+                      <span className="shrink-0 rounded-md bg-[var(--p-surface-card)] border border-[var(--p-border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--p-text-muted)]">
+                        {objectionText.trim().length > 0
+                          ? 'ویرایش متن'
+                          : 'ثبت متن'}
+                      </span>
+                    </button>
                   </div>
 
                   {/* Dynamic Outcome Prediction Banner */}
@@ -5296,6 +5337,95 @@ export const EventsCaseWorkflowModal: React.FC<
           )}
         </footer>
       </form>
+
+      {/* Full-Screen Objection Text Editor */}
+      {isObjectionEditorOpen && (
+        <div
+          dir="rtl"
+          role="dialog"
+          aria-modal="true"
+          aria-label="متن اعتراض"
+          className="fixed inset-0 z-[70] w-screen h-dvh bg-[var(--p-bg)] text-[var(--p-text)] flex flex-col overflow-hidden"
+        >
+          <header className="shrink-0 bg-[var(--p-surface-card)] border-b border-[var(--p-border)] px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-9 h-9 rounded-xl bg-[var(--p-surface-container)] text-[var(--p-primary-text)] inline-flex items-center justify-center shrink-0">
+                <FileText className="w-4.5 h-4.5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-extrabold text-[var(--p-text)] truncate">
+                  متن اعتراض
+                </h2>
+                <p className="text-[11px] text-[var(--p-text-muted)] truncate">
+                  میتوانید متن بلند اعتراض یا لایحه را در اینجا تایپ یا پیست
+                  کنید.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsObjectionEditorOpen(false)}
+                className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-4 h-9 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+              >
+                انصراف
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setObjectionText(objectionEditorDraft);
+                  setIsObjectionEditorOpen(false);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-4 h-9 text-xs font-bold transition-colors"
+              >
+                <Check className="w-4 h-4" />
+                <span>
+                  {objectionEditorHadSavedText ? 'ثبت تغییرات' : 'ثبت'}
+                </span>
+              </button>
+            </div>
+          </header>
+
+          <div className="flex-1 min-h-0 flex flex-col p-4 sm:p-6">
+            <textarea
+              dir="rtl"
+              autoFocus
+              value={objectionEditorDraft}
+              onChange={(e) => setObjectionEditorDraft(e.target.value)}
+              placeholder="متن کامل اعتراض یا لایحه دفاعی را اینجا تایپ یا پیست کنید..."
+              className="flex-1 w-full min-h-0 rounded-2xl border border-[var(--p-border)] bg-[var(--p-surface-card)] p-4 sm:p-6 text-sm leading-8 text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)] resize-none overflow-y-auto"
+            />
+          </div>
+
+          <footer className="shrink-0 bg-[var(--p-surface-card)] border-t border-[var(--p-border)] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] text-[var(--p-text-muted)] font-mono-num">
+              {toPersianDigits(objectionEditorDraft.length)} نویسه
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsObjectionEditorOpen(false)}
+                className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-4 h-9 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+              >
+                انصراف
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setObjectionText(objectionEditorDraft);
+                  setIsObjectionEditorOpen(false);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-4 h-9 text-xs font-bold transition-colors"
+              >
+                <Check className="w-4 h-4" />
+                <span>
+                  {objectionEditorHadSavedText ? 'ثبت تغییرات' : 'ثبت'}
+                </span>
+              </button>
+            </div>
+          </footer>
+        </div>
+      )}
     </div>
   );
 };

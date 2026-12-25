@@ -351,6 +351,7 @@ export async function getAttachmentBlob(
 export function collectCaseAttachmentIds(taxCase: TaxCase): string[] {
   const ids: string[] = [];
   if (taxCase.attachment?.id) ids.push(taxCase.attachment.id);
+  taxCase.auditReportAttachments?.forEach((att) => ids.push(att.id));
   taxCase.stageAttachments?.forEach((att) => ids.push(att.id));
   taxCase.workflowEvents?.forEach((evt) => {
     if (evt.attachment?.id) ids.push(evt.attachment.id);
