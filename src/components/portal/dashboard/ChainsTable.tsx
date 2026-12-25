@@ -240,8 +240,41 @@ export const ChainsTable: React.FC<ChainsTableProps> = ({
               latest,
               chain.currentDebtRials,
             );
+            const lastEffectiveFiguresEvent =
+              isEvents && derived
+                ? [...derived.activeEvents]
+                    .reverse()
+                    .find(
+                      (e) =>
+                        Boolean(e.figures) ||
+                        (e.type === 'final_sheet_issued' &&
+                          e.finalAmountRials !== undefined),
+                    )
+                : undefined;
+            const isDebtNetOfExistingPayments =
+              lastEffectiveFiguresEvent?.type === 'final_sheet_issued';
+            const effectiveRemainingDebtRials = (() => {
+              const debt = Math.max(0, Number(chain.currentDebtRials) || 0);
+              if (!isDebtNetOfExistingPayments || !lastEffectiveFiguresEvent) {
+                return paymentSummary.remainingDebtRials;
+              }
+              const cutoff = lastEffectiveFiguresEvent.createdAt;
+              const postFinalSheetPaid = (latest.payments ?? []).reduce(
+                (sum, p) => {
+                  if (p.status !== 'paid') return sum;
+                  if (cutoff && p.createdAt && p.createdAt <= cutoff) {
+                    return sum;
+                  }
+                  return sum + Math.max(0, Number(p.amountRials) || 0);
+                },
+                0,
+              );
+              return Math.max(0, debt - postFinalSheetPaid);
+            })();
+            const isDebtSettled =
+              chain.currentDebtRials > 0 && effectiveRemainingDebtRials === 0;
             const isClosedOrSettled =
-              paymentSummary.isFullyPaid ||
+              isDebtSettled ||
               (isEvents && derived?.stageId === 'closed');
             const referralCount = latest.specialistReferrals?.length ?? 0;
             const isMenuOpen = openRowMenuId === chain.id;
@@ -440,7 +473,7 @@ export const ChainsTable: React.FC<ChainsTableProps> = ({
                     </span>
                     {isClosedOrSettled ? (
                       <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-[var(--p-tertiary-bg)] text-[var(--p-tertiary-text)] text-[11px] font-semibold leading-none">
-                        {paymentSummary.isFullyPaid ? 'تسویه‌شده' : 'مختومه'}
+                        {isDebtSettled ? 'تسویه‌شده' : 'مختومه'}
                       </span>
                     ) : daysLeftForStatus !== null ? (
                       <span
@@ -470,31 +503,26 @@ export const ChainsTable: React.FC<ChainsTableProps> = ({
                   <div className="flex flex-col whitespace-nowrap">
                     <span
                       className={`text-[13px] font-bold tabular-nums ${
-                        paymentSummary.isFullyPaid
+                        isDebtSettled
                           ? 'text-[var(--p-tertiary-text)]'
-                          : 'text-[var(--p-text)]'
-                      }`}
-                    >
-                      {formatRials(chain.currentDebtRials)}
-                    </span>
-                    <span
-                      className={`text-xs tabular-nums ${
-                        paymentSummary.isFullyPaid
-                          ? 'text-[var(--p-tertiary-text)]'
-                          : paymentSummary.remainingDebtRials > 0
-                            ? daysLeftForStatus !== null &&
+                          : effectiveRemainingDebtRials > 0 &&
+                              daysLeftForStatus !== null &&
                               daysLeftForStatus <= 7
-                              ? 'text-[var(--p-error-text)]'
-                              : 'text-[var(--p-text-muted)]'
-                            : 'text-[var(--p-text-muted)]'
+                            ? 'text-[var(--p-error-text)]'
+                            : 'text-[var(--p-text)]'
                       }`}
                     >
-                      {paymentSummary.isFullyPaid
-                        ? 'تسویه کامل'
-                        : chain.currentDebtRials > 0
-                          ? `مانده: ${toPersianDigits(paymentSummary.remainingDebtRials.toLocaleString('en-US'))}`
-                          : 'بدون بدهی'}
+                      {formatRials(effectiveRemainingDebtRials)}
                     </span>
+                    {isDebtSettled ? (
+                      <span className="text-xs text-[var(--p-tertiary-text)]">
+                        تسویه کامل
+                      </span>
+                    ) : chain.currentDebtRials <= 0 ? (
+                      <span className="text-xs text-[var(--p-text-muted)]">
+                        بدون بدهی
+                      </span>
+                    ) : null}
                   </div>
                 </td>
 
