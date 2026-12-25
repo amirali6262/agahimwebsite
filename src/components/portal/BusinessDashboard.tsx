@@ -24,11 +24,11 @@ import {
   List,
   ListOrdered,
   ListTodo,
+  Loader2,
   MessageSquare,
   MoreVertical,
   Percent,
   Plus,
-  Printer,
   ReceiptText,
   Search,
   ShieldCheck,
@@ -85,6 +85,11 @@ import {
   exportCasesToExcelCsv,
   getTaxCaseDeletionGuard,
 } from '../../utils/storage';
+import {
+  exportCaseHistoryExcel,
+  exportCaseHistoryPdf,
+  exportCasesSummaryPdf,
+} from '../../utils/caseExports';
 import {createId} from '../../utils/ids';
 import {getCasePaymentSummary} from '../../utils/casePayments';
 import {AttachmentPreviewModal} from './AttachmentPreviewModal';
@@ -172,6 +177,13 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   const [expandedBreakdowns, setExpandedBreakdowns] = useState<
     Record<string, boolean>
   >({});
+  const [exportingRowPdfId, setExportingRowPdfId] = useState<string | null>(
+    null,
+  );
+  const [exportingRowExcelId, setExportingRowExcelId] = useState<string | null>(
+    null,
+  );
+  const [exportingReportPdf, setExportingReportPdf] = useState(false);
 
   useEffect(() => {
     if (!openRowMenuId) return;
@@ -1841,6 +1853,74 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                           </button>
                         </div>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (exportingRowPdfId) return;
+                          setOpenRowMenuId(null);
+                          setExportingRowPdfId(latest.id);
+                          try {
+                            await exportCaseHistoryPdf({
+                              taxCase: latest,
+                              businessName: business.name,
+                              entityType: business.entityType,
+                            });
+                          } finally {
+                            setExportingRowPdfId(null);
+                          }
+                        }}
+                        disabled={exportingRowPdfId === latest.id}
+                        title="دانلود PDF پرونده"
+                        aria-label="دانلود PDF پرونده"
+                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] hover:bg-[var(--p-error-bg)] disabled:opacity-60 disabled:cursor-wait text-[var(--p-error-text)] transition-colors shrink-0"
+                      >
+                        {exportingRowPdfId === latest.id ? (
+                          <Loader2
+                            className="w-3.5 h-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <FileText
+                            className="w-3.5 h-3.5"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (exportingRowExcelId) return;
+                          setOpenRowMenuId(null);
+                          setExportingRowExcelId(latest.id);
+                          try {
+                            await exportCaseHistoryExcel({
+                              taxCase: latest,
+                              businessName: business.name,
+                              entityType: business.entityType,
+                            });
+                          } finally {
+                            setExportingRowExcelId(null);
+                          }
+                        }}
+                        disabled={exportingRowExcelId === latest.id}
+                        title="دانلود اکسل پرونده (.xlsx)"
+                        aria-label="دانلود اکسل پرونده"
+                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] hover:bg-[var(--p-tertiary-bg)] disabled:opacity-60 disabled:cursor-wait text-[var(--p-tertiary-text)] transition-colors shrink-0"
+                      >
+                        {exportingRowExcelId === latest.id ? (
+                          <Loader2
+                            className="w-3.5 h-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <FileSpreadsheet
+                            className="w-3.5 h-3.5"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -2962,16 +3042,32 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 className="inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] disabled:opacity-50 px-4 py-2.5 text-xs font-bold transition-colors min-h-[40px]"
               >
                 <FileSpreadsheet className="w-4 h-4" />
-                <span>خروجی اکسل (CSV)</span>
+                <span>خروجی اکسل (.xlsx)</span>
               </button>
               <button
                 type="button"
-                disabled={filteredCases.length === 0}
-                onClick={() => window.print()}
+                disabled={filteredCases.length === 0 || exportingReportPdf}
+                onClick={async () => {
+                  if (exportingReportPdf) return;
+                  setExportingReportPdf(true);
+                  try {
+                    await exportCasesSummaryPdf({
+                      business,
+                      cases: filteredCases,
+                      entityType: business.entityType,
+                    });
+                  } finally {
+                    setExportingReportPdf(false);
+                  }
+                }}
                 className="inline-flex items-center gap-2 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] hover:bg-[var(--p-surface-low)] disabled:opacity-50 text-[var(--p-text)] px-4 py-2.5 text-xs font-semibold transition-colors min-h-[40px]"
               >
-                <Printer className="w-4 h-4" />
-                <span>چاپ گزارش رسمی</span>
+                {exportingReportPdf ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <FileText className="w-4 h-4" />
+                )}
+                <span>دانلود PDF گزارش</span>
               </button>
             </div>
           </div>

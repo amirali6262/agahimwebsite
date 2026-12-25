@@ -8,8 +8,10 @@ import {
   ChevronRight,
   Edit3,
   Eye,
+  FileSpreadsheet,
   FileText,
   History,
+  Loader2,
   Lock,
   Paperclip,
   Plus,
@@ -41,6 +43,10 @@ import {
   getTodayJalaliString,
   toPersianDigits,
 } from '../../utils/jalali';
+import {
+  exportCaseTimelineExcel,
+  exportCaseTimelinePdf,
+} from '../../utils/caseExports';
 import {getTaxCaseDeletionGuard} from '../../utils/storage';
 import {
   DotTone,
@@ -444,6 +450,28 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
   const [deletingEventId, setDeletingEventId] = useState<string | null>(null);
   const [rowDeleteReason, setRowDeleteReason] = useState('');
   const [rowDeleteError, setRowDeleteError] = useState('');
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
+
+  const handleExportPdf = async () => {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      await exportCaseTimelinePdf({taxCase, businessName, entityType});
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    if (exportingExcel) return;
+    setExportingExcel(true);
+    try {
+      await exportCaseTimelineExcel({taxCase, businessName, entityType});
+    } finally {
+      setExportingExcel(false);
+    }
+  };
 
   const activeIndexMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -782,6 +810,34 @@ export const EventsCaseTimelineView: React.FC<EventsCaseTimelineViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            disabled={exportingPdf}
+            title="دانلود PDF روند پرونده"
+            aria-label="دانلود PDF روند پرونده"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:bg-[var(--p-error-bg)] disabled:opacity-60 disabled:cursor-wait text-[var(--p-error-text)] transition-colors"
+          >
+            {exportingPdf ? (
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <FileText className="w-4 h-4" aria-hidden="true" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={exportingExcel}
+            title="دانلود اکسل روند پرونده (.xlsx)"
+            aria-label="دانلود اکسل روند پرونده"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:bg-[var(--p-tertiary-bg)] disabled:opacity-60 disabled:cursor-wait text-[var(--p-tertiary-text)] transition-colors"
+          >
+            {exportingExcel ? (
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
+            )}
+          </button>
           {onOpenSpecialistReferral && (
             <SpecialistReferralButton
               count={taxCase.specialistReferrals?.length ?? 0}

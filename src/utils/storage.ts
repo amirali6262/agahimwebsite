@@ -605,40 +605,29 @@ export function buildExcelCsvRows(
   });
 }
 
-// --- Excel-compatible UTF-8 BOM CSV export ---
+// --- Real .xlsx Excel workbook export ---
 export function exportCasesToExcelCsv(
   business: Business,
   cases: TaxCase[],
 ): void {
-  const escapeCell = (val: string | number) => {
-    const raw = String(val ?? '');
-    const neutralized =
-      typeof val === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-    const str = neutralized.replace(/"/g, '""');
-    return `"${str}"`;
-  };
-
   const rows = buildExcelCsvRows(business, cases);
-
-  const csvContent =
-    '\uFEFF' +
-    [EXCEL_CSV_HEADERS, ...rows]
-      .map((row) => row.map(escapeCell).join(','))
-      .join('\r\n');
-
-  const blob = new Blob([csvContent], {type: 'text/csv;charset=utf-8;'});
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
   const safeBusinessName = Array.from(business.name)
     .filter((ch) => ch.charCodeAt(0) >= 32)
     .join('')
     .replace(/[\\/:*?"<>|]/g, '')
     .replace(/\s+/g, '-')
     .slice(0, 80);
-  link.download = `گزارش-مالیاتی-${safeBusinessName || 'کسب-وکار'}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+
+  import('./caseExports')
+    .then(({downloadXlsxWorkbook}) =>
+      downloadXlsxWorkbook({
+        sheetName: 'گزارش مالیاتی',
+        headers: [...EXCEL_CSV_HEADERS],
+        rows,
+        fileName: `گزارش-مالیاتی-${safeBusinessName || 'کسب-وکار'}.xlsx`,
+      }),
+    )
+    .catch(() => {
+      // Ignore transient export failure
+    });
 }

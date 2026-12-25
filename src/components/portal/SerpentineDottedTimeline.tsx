@@ -2,6 +2,9 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {
   AlertCircle,
   Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   FileText,
   Plus,
@@ -228,6 +231,13 @@ export const SerpentineDottedTimeline: React.FC<
                 key="__next_action__"
                 className="relative flex items-center gap-3.5"
               >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-[14px] -top-[20px] flex flex-col items-center -space-y-1.5 text-[var(--p-text-muted)] z-10"
+                >
+                  <ChevronDown className="w-3 h-3 stroke-[2.8]" />
+                  <ChevronDown className="w-3 h-3 stroke-[2.8]" />
+                </span>
                 <button
                   type="button"
                   onClick={cell.next.onClick}
@@ -261,6 +271,15 @@ export const SerpentineDottedTimeline: React.FC<
 
           return (
             <div key={node.id} className="relative flex items-center gap-3.5">
+              {cell.globalIdx > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-[14px] -top-[20px] flex flex-col items-center -space-y-1.5 text-[var(--p-primary-text)] z-10"
+                >
+                  <ChevronDown className="w-3 h-3 stroke-[2.8]" />
+                  <ChevronDown className="w-3 h-3 stroke-[2.8]" />
+                </span>
+              )}
               <button
                 type="button"
                 onClick={handleCircleClick}
@@ -464,31 +483,60 @@ export const SerpentineDottedTimeline: React.FC<
                       />
                     )}
 
-                    {/* Horizontal Connector Rail between adjacent circles */}
-                    {hasHorizontalNext &&
-                      (connectsToNextPending ? (
+                    {/* Horizontal Connector Rail between adjacent circles with 2 directional arrows */}
+                    {hasHorizontalNext && (
+                      <>
+                        {connectsToNextPending ? (
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-0 border-t-[3px] border-dashed border-[var(--p-border)] z-0"
+                            style={
+                              isEvenRow
+                                ? {right: '50%', width: '100%'}
+                                : {left: '50%', width: '100%'}
+                            }
+                          />
+                        ) : (
+                          <div
+                            aria-hidden="true"
+                            className={`pointer-events-none absolute top-1/2 -translate-y-1/2 h-[3px] z-0 ${
+                              isEvenRow ? 'bg-gradient-to-l' : 'bg-gradient-to-r'
+                            } ${SEGMENT_FROM_TONE[fromTone]} ${SEGMENT_TO_TONE[toTone]}`}
+                            style={
+                              isEvenRow
+                                ? {right: '50%', width: '100%'}
+                                : {left: '50%', width: '100%'}
+                            }
+                          />
+                        )}
                         <div
                           aria-hidden="true"
-                          className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-0 border-t-[3px] border-dashed border-[var(--p-border)] z-0"
+                          className="pointer-events-none absolute top-1/2 -translate-y-1/2 z-[1] flex items-center justify-evenly px-8"
                           style={
                             isEvenRow
                               ? {right: '50%', width: '100%'}
                               : {left: '50%', width: '100%'}
                           }
-                        />
-                      ) : (
-                        <div
-                          aria-hidden="true"
-                          className={`pointer-events-none absolute top-1/2 -translate-y-1/2 h-[3px] z-0 ${
-                            isEvenRow ? 'bg-gradient-to-l' : 'bg-gradient-to-r'
-                          } ${SEGMENT_FROM_TONE[fromTone]} ${SEGMENT_TO_TONE[toTone]}`}
-                          style={
-                            isEvenRow
-                              ? {right: '50%', width: '100%'}
-                              : {left: '50%', width: '100%'}
-                          }
-                        />
-                      ))}
+                        >
+                          {[0, 1].map((arrowIdx) => (
+                            <span
+                              key={arrowIdx}
+                              className={`w-4 h-4 rounded-full bg-[var(--p-surface-card)] border flex items-center justify-center shadow-xs ${
+                                connectsToNextPending
+                                  ? 'border-[var(--p-border)] text-[var(--p-text-muted)]'
+                                  : 'border-[var(--p-primary)]/45 text-[var(--p-primary-text)]'
+                              }`}
+                            >
+                              {isEvenRow ? (
+                                <ChevronLeft className="w-3 h-3 stroke-[3]" />
+                              ) : (
+                                <ChevronRight className="w-3 h-3 stroke-[3]" />
+                              )}
+                            </span>
+                          ))}
+                        </div>
+                      </>
+                    )}
 
                     {/* Circle Node */}
                     {cell.kind === 'next' ? (
@@ -556,7 +604,7 @@ export const SerpentineDottedTimeline: React.FC<
                     )}
                   </div>
 
-                  {/* Smooth Semicircular U-Turn Connector between Row N (80px) and Row N+1 (80px) */}
+                  {/* Smooth Semicircular U-Turn Connector between Row N (80px) and Row N+1 (80px) with 2 downward arrows */}
                   {hasVerticalDrop && (
                     <div
                       aria-hidden="true"
@@ -584,7 +632,23 @@ export const SerpentineDottedTimeline: React.FC<
                               width: 'calc(50% - 4px)',
                             }
                       }
-                    />
+                    >
+                      {[32, 68].map((pct) => (
+                        <span
+                          key={pct}
+                          style={{top: `${pct}%`}}
+                          className={`absolute -translate-y-1/2 w-4 h-4 rounded-full bg-[var(--p-surface-card)] border flex items-center justify-center shadow-xs ${
+                            isEvenRow ? '-left-[9.5px]' : '-right-[9.5px]'
+                          } ${
+                            uTurnToNextPending
+                              ? 'border-[var(--p-border)] text-[var(--p-text-muted)]'
+                              : 'border-[var(--p-primary)]/45 text-[var(--p-primary-text)]'
+                          }`}
+                        >
+                          <ChevronDown className="w-3 h-3 stroke-[3]" />
+                        </span>
+                      ))}
+                    </div>
                   )}
 
                   {/* Hover Quick Summary Tooltip — opens upward on last multi-row line to avoid bottom scroll overflow */}
