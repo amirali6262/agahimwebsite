@@ -52,38 +52,38 @@ const RULES_SECTIONS = [
 
 export const RulesPage: React.FC<RulesPageProps> = ({onOpenPortal}) => {
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
-      <div className="pb-8 border-b border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/20">
-        <div className="flex items-center gap-2 text-xs font-semibold text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40]">
-          <ShieldCheck className="w-4 h-4" />
+    <div className="max-w-5xl w-full mx-auto px-4 lg:px-6 py-10 space-y-6">
+      <div className="pb-6 border-b border-[var(--p-border)]">
+        <div className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--p-primary-text)]">
+          <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>چارچوب حقوقی و انطباق مالیاتی</span>
         </div>
-        <h1 className="mt-3 text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+        <h1 className="mt-2 text-[26px] sm:text-[30px] leading-[40px] font-extrabold text-[var(--p-text)]">
           قوانین و مقررات استفاده از سامانه آگاهیم
         </h1>
-        <p className="mt-3 text-sm sm:text-base text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/80 leading-relaxed max-w-3xl">
+        <p className="mt-2 text-[14px] leading-[24px] text-[var(--p-text-muted)] max-w-3xl">
           این مجموعه مقررات با هدف شفافیت در نحوه نگهداری اطلاعات مالیاتی، حدود مسئولیت‌ها و کارکرد سیستم هشدارهای سررسید تدوین شده است.
         </p>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-4">
         {RULES_SECTIONS.map((sec) => (
           <section
             key={sec.number}
-            className="rounded-2xl bg-[#FAF4E6] dark:bg-[#0E1630] aizome:bg-[#222F55] border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/20 p-6 sm:p-8"
+            className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6"
           >
-            <div className="flex items-baseline gap-3">
-              <span className="text-sm font-bold text-teal-700 dark:text-teal-400 aizome:text-[#FF7A40] font-mono-num">
+            <div className="flex items-baseline gap-2.5">
+              <span className="text-[14px] font-bold text-[var(--p-primary-text)] font-mono-num">
                 {sec.number}.
               </span>
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white aizome:text-[#DCDFE0]">
+              <h2 className="text-[18px] leading-[28px] font-bold text-[var(--p-text)]">
                 {sec.title}
               </h2>
             </div>
-            <ul className="mt-4 space-y-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0]/85">
+            <ul className="mt-3.5 space-y-2.5 text-[14px] leading-[24px] text-[var(--p-text-muted)]">
               {sec.points.map((pt, i) => (
                 <li key={i} className="flex items-start gap-2.5">
-                  <span className="mt-2 w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-600 aizome:bg-[#DCDFE0]/60 shrink-0" />
+                  <span className="mt-2.5 w-1.5 h-1.5 rounded-full bg-[var(--p-primary)] shrink-0" />
                   <span>{pt}</span>
                 </li>
               ))}
@@ -92,19 +92,19 @@ export const RulesPage: React.FC<RulesPageProps> = ({onOpenPortal}) => {
         ))}
       </div>
 
-      <div className="rounded-2xl bg-[#1E3B2F] dark:bg-[#0E1630] aizome:bg-[#16203B] border border-[#2B5242] dark:border-[#2F6BFF]/45 aizome:border-[#DCDFE0]/25 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="rounded-3xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] hero-grid-pattern border border-[var(--p-sidebar-border)] p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h3 className="text-base font-bold text-[#F4EAD5] dark:text-white aizome:text-[#DCDFE0]">
+          <h3 className="text-[18px] font-bold text-[var(--p-sidebar-text)]">
             آماده ثبت کسب‌وکار و مدیریت پرونده‌های مالیاتی هستید؟
           </h3>
-          <p className="mt-1 text-xs sm:text-sm text-[#F4EAD5]/85 dark:text-[#F6F4EE]/85 aizome:text-[#DCDFE0]/80">
+          <p className="mt-1 text-[13px] text-[var(--p-sidebar-muted)]">
             با ورود به پرتال مشتریان و تایید شماره تماس، بلافاصله فضای کاری خود را ایجاد کنید.
           </p>
         </div>
         <button
           type="button"
           onClick={onOpenPortal}
-          className="px-5 py-2.5 rounded-xl bg-[#FF3EA5] hover:bg-[#E62B8F] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] text-[#090A10] aizome:text-[#12192E] text-sm font-bold transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
+          className="px-6 py-2.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] text-[13px] font-bold transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
         >
           ورود به پرتال مشتریان
         </button>

@@ -99,19 +99,19 @@ export const ChainsTable: React.FC<ChainsTableProps> = ({
       <table className="w-full min-w-[780px] lg:min-w-0 table-auto text-right border-collapse">
         <thead>
           <tr className="bg-[var(--p-surface-low)] border-b border-[var(--p-border)]">
-            <th className="px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)] whitespace-nowrap rounded-tr-2xl">
+            <th className="px-4 py-3.5 text-xs font-semibold text-[var(--p-text-muted)] whitespace-nowrap rounded-tr-2xl">
               پرونده و دوره
             </th>
-            <th className="px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)] whitespace-nowrap">
+            <th className="px-4 py-3.5 text-xs font-semibold text-[var(--p-text-muted)] whitespace-nowrap">
               وضعیت و مستند
             </th>
-            <th className="px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)] whitespace-nowrap">
+            <th className="px-4 py-3.5 text-xs font-semibold text-[var(--p-text-muted)] whitespace-nowrap">
               مهلت اقدام
             </th>
-            <th className="px-3 py-2.5 text-xs font-semibold text-[var(--p-text-muted)] whitespace-nowrap">
+            <th className="px-4 py-3.5 text-xs font-semibold text-[var(--p-text-muted)] whitespace-nowrap">
               وضعیت بدهی
             </th>
-            <th className="no-print relative px-2.5 py-2.5 text-xs font-semibold text-[var(--p-text-muted)] text-center whitespace-nowrap rounded-tl-2xl">
+            <th className="no-print relative px-4 py-3.5 text-xs font-semibold text-[var(--p-text-muted)] text-center whitespace-nowrap rounded-tl-2xl">
               <div className="relative flex items-center justify-center min-h-[28px] px-16">
                 <span>اقدامات</span>
                 <div className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -431,9 +431,9 @@ export const ChainsTable: React.FC<ChainsTableProps> = ({
                 className="hover:bg-[var(--p-surface-low)]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-primary)] transition-colors cursor-pointer"
               >
                 {/* Col 1: پرونده و دوره */}
-                <td className="px-3 py-2.5 align-middle">
-                  <div className="flex flex-col">
-                    <span className="text-[13px] font-bold text-[var(--p-text)] whitespace-nowrap">
+                <td className="px-4 py-3.5 align-middle">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[14px] font-bold text-[var(--p-text)] whitespace-nowrap">
                       {latest.taxType}
                       {latest.season ? ` · ${latest.season}` : ''}
                       {' · '}
@@ -452,7 +452,7 @@ export const ChainsTable: React.FC<ChainsTableProps> = ({
                 </td>
 
                 {/* Col 2: وضعیت و مستند */}
-                <td className="px-3 py-2.5 align-middle">
+                <td className="px-4 py-3.5 align-middle">
                   <div className="flex flex-col items-start gap-1">
                     <span
                       className={`inline-flex items-center px-2 py-0.5 rounded-lg border text-[11px] font-semibold leading-none ${statusBadgeClass}`}
@@ -466,7 +466,7 @@ export const ChainsTable: React.FC<ChainsTableProps> = ({
                 </td>
 
                 {/* Col 3: مهلت اقدام */}
-                <td className="px-3 py-2.5 align-middle">
+                <td className="px-4 py-3.5 align-middle">
                   <div className="flex flex-col items-start gap-1">
                     <span className="text-xs font-mono-num text-[var(--p-text)] tabular-nums">
                       {effectiveDueDate ? toPersianDigits(effectiveDueDate) : '—'}
@@ -499,10 +499,10 @@ export const ChainsTable: React.FC<ChainsTableProps> = ({
                 </td>
 
                 {/* Col 4: وضعیت بدهی */}
-                <td className="px-3 py-2.5 align-middle">
+                <td className="px-4 py-3.5 align-middle">
                   <div className="flex flex-col whitespace-nowrap">
                     <span
-                      className={`text-[13px] font-bold tabular-nums ${
+                      className={`text-[15px] font-bold tabular-nums ${
                         isDebtSettled
                           ? 'text-[var(--p-tertiary-text)]'
                           : effectiveRemainingDebtRials > 0 &&
@@ -529,7 +529,7 @@ export const ChainsTable: React.FC<ChainsTableProps> = ({
                 {/* Col 5: اقدامات */}
                 <td
                   data-row-menu-cell
-                  className="no-print px-2.5 py-2.5 align-middle text-left"
+                  className="no-print px-4 py-3.5 align-middle text-left"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="relative inline-flex items-center justify-end gap-1.5">

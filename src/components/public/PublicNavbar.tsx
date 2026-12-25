@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {Menu, X} from 'lucide-react';
+import {Landmark, LogIn, Menu, PlayCircle, X} from 'lucide-react';
 
 export type PublicPage = 'home' | 'rules' | 'contact';
 
@@ -10,6 +10,18 @@ interface PublicNavbarProps {
   isLoggedIn: boolean;
 }
 
+type NavEntry =
+  | {id: string; kind: 'page'; page: PublicPage; label: string}
+  | {id: string; kind: 'anchor'; anchor: string; label: string};
+
+const NAV_ENTRIES: NavEntry[] = [
+  {id: 'home', kind: 'page', page: 'home', label: 'صفحه نخست'},
+  {id: 'capabilities', kind: 'anchor', anchor: 'capabilities', label: 'امکانات سامانه'},
+  {id: 'workflow', kind: 'anchor', anchor: 'workflow', label: 'نحوه کار'},
+  {id: 'rules', kind: 'page', page: 'rules', label: 'قوانین و مقررات'},
+  {id: 'contact', kind: 'page', page: 'contact', label: 'تماس با ما'},
+];
+
 export const PublicNavbar: React.FC<PublicNavbarProps> = ({
   activePage,
   onNavigate,
@@ -17,128 +29,213 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
   isLoggedIn,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [activeAnchor, setActiveAnchor] = useState<string | null>(null);
 
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 12);
-    handleScroll();
-    window.addEventListener('scroll', handleScroll, {passive: true});
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+    const updateScroll = () => {
+      const docHeight =
+        document.documentElement.scrollHeight - window.innerHeight;
+      const progress =
+        docHeight > 0 ? Math.min(Math.max(window.scrollY / docHeight, 0), 1) : 0;
+      setScrollProgress(progress);
 
-  const navItems: {id: PublicPage; label: string}[] = [
-    {id: 'home', label: 'صفحه نخست'},
-    {id: 'rules', label: 'قوانین و مقررات'},
-    {id: 'contact', label: 'تماس با ما'},
-  ];
+      if (activePage !== 'home') {
+        setActiveAnchor(null);
+        return;
+      }
 
-  const handleSelect = (page: PublicPage) => {
+      const workflowEl = document.getElementById('workflow');
+      const capabilitiesEl = document.getElementById('capabilities');
+      const probeY = window.scrollY + 180;
+      if (workflowEl && probeY >= workflowEl.offsetTop) {
+        setActiveAnchor('workflow');
+      } else if (capabilitiesEl && probeY >= capabilitiesEl.offsetTop) {
+        setActiveAnchor('capabilities');
+      } else {
+        setActiveAnchor(null);
+      }
+    };
+
+    updateScroll();
+    window.addEventListener('scroll', updateScroll, {passive: true});
+    window.addEventListener('resize', updateScroll, {passive: true});
+    return () => {
+      window.removeEventListener('scroll', updateScroll);
+      window.removeEventListener('resize', updateScroll);
+    };
+  }, [activePage]);
+
+  const scrollToAnchor = (anchor: string) => {
+    setMobileMenuOpen(false);
+    const tryScroll = () => {
+      const el = document.getElementById(anchor);
+      if (el) {
+        el.scrollIntoView({behavior: 'smooth', block: 'start'});
+      }
+    };
+    if (activePage !== 'home') {
+      onNavigate('home');
+      window.setTimeout(tryScroll, 80);
+    } else {
+      tryScroll();
+    }
+  };
+
+  const handleSelectPage = (page: PublicPage) => {
     onNavigate(page);
+    setActiveAnchor(null);
     setMobileMenuOpen(false);
   };
 
-  return (
-    <header
-      className={`sticky top-0 z-40 bg-[#F4EAD5]/95 dark:bg-[#090A10]/95 aizome:bg-[#1C2747]/95 backdrop-blur-md border-b border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 transition-shadow duration-300 ${
-        scrolled ? 'shadow-lg shadow-[#1E3B2F]/10 dark:shadow-black/50' : ''
-      }`}
-    >
-      <div
-        className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8 transition-[height] duration-300 ${
-          scrolled ? 'h-14' : 'h-16'
-        }`}
-      >
-        {/* Zone 1: Single Brand Wordmark / Logo */}
-        <button
-          type="button"
-          onClick={() => handleSelect('home')}
-          aria-label="صفحه نخست آگاهیم"
-          className="flex items-center shrink-0 rounded-xl bg-[#1E3B2F] dark:bg-[#0E1630] aizome:bg-[#16203B] px-2.5 py-1 border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3EA5] dark:focus-visible:ring-[#FF7A1A] aizome:focus-visible:ring-[#FF5B14]"
-        >
-          <img
-            src="/logo.png"
-            alt="آگاهیم"
-            className={`w-auto object-contain transition-[height] duration-300 ${
-              scrolled ? 'h-7' : 'h-8'
-            }`}
-          />
-        </button>
+  const isEntryActive = (entry: NavEntry) => {
+    if (entry.kind === 'anchor') {
+      return activePage === 'home' && activeAnchor === entry.anchor;
+    }
+    if (entry.page === 'home') {
+      return activePage === 'home' && !activeAnchor;
+    }
+    return activePage === entry.page;
+  };
 
-        {/* Zone 2: Exactly 3 Navigation Menus */}
+  return (
+    <header className="sticky top-0 z-40 bg-[var(--p-surface-card)]/95 backdrop-blur-md border-b border-[var(--p-border)]">
+      <div className="max-w-7xl mx-auto px-4 lg:px-6 h-16 flex items-center justify-between gap-4">
+        {/* Brand */}
+        <div className="flex items-center gap-2.5 shrink-0 min-w-0">
+          <button
+            type="button"
+            onClick={() => handleSelectPage('home')}
+            aria-label="صفحه نخست آگاهیم"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] px-3.5 py-1.5 shrink-0 hover:opacity-95 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--p-primary)]"
+          >
+            <Landmark className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+            <span className="text-[15px] font-bold leading-6">آگاهیم</span>
+          </button>
+          <span
+            aria-hidden="true"
+            className="hidden xl:inline text-[var(--p-border)]"
+          >
+            /
+          </span>
+          <span className="hidden xl:inline text-[12px] font-semibold text-[var(--p-text-muted)] whitespace-nowrap">
+            دستیار هوشمند پرونده‌های مالیاتی
+          </span>
+        </div>
+
+        {/* Primary Site Links */}
         <nav
-          className="hidden md:flex items-center gap-8"
-          aria-label="منوی اصلی سایت"
+          aria-label="منوی اصلی وب‌سایت"
+          className="hidden md:flex items-center gap-1"
         >
-          {navItems.map((item) => {
-            const isActive = activePage === item.id;
+          {NAV_ENTRIES.map((entry) => {
+            const active = isEntryActive(entry);
             return (
               <button
-                key={item.id}
+                key={entry.id}
                 type="button"
-                onClick={() => handleSelect(item.id)}
-                className={`relative py-2 text-sm transition-colors whitespace-nowrap shrink-0 ${
-                  isActive
-                    ? 'font-bold text-[#1E3B2F] dark:text-[#749AFF] aizome:text-[#DCDFE0]'
-                    : 'font-medium text-[#1E3B2F]/75 dark:text-[#F6F4EE]/80 aizome:text-[#DCDFE0]/75 hover:text-[#1E3B2F] dark:hover:text-white aizome:hover:text-[#DCDFE0]'
+                aria-current={active ? 'page' : undefined}
+                onClick={() =>
+                  entry.kind === 'page'
+                    ? handleSelectPage(entry.page)
+                    : scrollToAnchor(entry.anchor)
+                }
+                className={`inline-flex items-center px-3.5 py-2 rounded-xl text-[13px] transition-colors whitespace-nowrap shrink-0 min-h-[38px] ${
+                  active
+                    ? 'bg-[var(--p-surface-low)] text-[var(--p-primary-text)] font-bold'
+                    : 'text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:bg-[var(--p-surface-low)] font-semibold'
                 }`}
               >
-                {item.label}
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute bottom-0 right-0 left-0 h-0.5 bg-[#FF3EA5] dark:bg-[#FF7A1A] aizome:bg-[#FF5B14] rounded-full"
-                  />
-                )}
+                {entry.label}
               </button>
             );
           })}
         </nav>
 
-        {/* Zone 3: 1 Primary Action + Mobile Trigger */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Header CTAs */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => scrollToAnchor('workflow')}
+            className="hidden sm:inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-surface-card)] text-[var(--p-text)] border border-[var(--p-border)] px-3.5 py-2 min-h-[40px] text-[13px] font-bold hover:bg-[var(--p-surface-low)] transition-colors whitespace-nowrap"
+          >
+            <PlayCircle
+              className="w-[18px] h-[18px] text-[var(--p-primary-text)] shrink-0"
+              aria-hidden="true"
+            />
+            <span>دموی تعاملی</span>
+          </button>
+
           <button
             type="button"
             onClick={onOpenPortal}
-            className="px-4 py-2 text-xs sm:text-sm font-bold text-[#090A10] aizome:text-[#12192E] bg-[#FF3EA5] hover:bg-[#E62B8F] dark:bg-[#FF7A1A] dark:hover:bg-[#E8690E] aizome:bg-[#FF5B14] aizome:hover:bg-[#E04D0D] rounded-xl transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-primary)] text-[var(--p-on-primary)] px-4 py-2 min-h-[40px] text-[13px] font-bold hover:bg-[var(--p-primary-hover)] transition-colors whitespace-nowrap"
           >
-            {isLoggedIn ? 'ورود به پرتال من' : 'پرتال مشتریان'}
+            <LogIn className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+            <span>{isLoggedIn ? 'ورود به پرتال من' : 'ورود به پرتال من'}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="md:hidden p-2 rounded-lg text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0] hover:bg-[#1E3B2F]/10 dark:hover:bg-[#2F6BFF]/20 aizome:hover:bg-[#222F55] min-w-[40px] min-h-[40px] flex items-center justify-center"
+            className="md:hidden inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text)] hover:bg-[var(--p-surface-low)] w-10 h-10 transition-colors"
             aria-label={mobileMenuOpen ? 'بستن منو' : 'باز کردن منو'}
           >
             {mobileMenuOpen ? (
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             ) : (
-              <Menu className="w-5 h-5" />
+              <Menu className="w-5 h-5" aria-hidden="true" />
             )}
           </button>
         </div>
       </div>
 
-      {/* Mobile Dropdown for the 3 menus */}
+      {/* Scroll Progress Indicator */}
+      <div
+        className="h-0.5 w-full bg-[var(--p-surface-low)] overflow-hidden"
+        aria-hidden="true"
+      >
+        <div
+          className="h-full bg-[var(--p-primary)] origin-right transition-transform duration-75"
+          style={{transform: `scaleX(${scrollProgress})`}}
+        />
+      </div>
+
+      {/* Mobile Dropdown */}
       {mobileMenuOpen && (
         <nav
-          className="md:hidden border-t border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] px-4 py-3 space-y-1"
+          className="md:hidden border-t border-[var(--p-border)] bg-[var(--p-surface-card)] px-4 py-3 space-y-1 shadow-lg"
           aria-label="منوی موبایل"
         >
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleSelect(item.id)}
-              className={`w-full text-right px-3 py-2.5 rounded-xl text-sm font-medium transition-colors min-h-[44px] flex items-center ${
-                activePage === item.id
-                  ? 'bg-[#FF3EA5] dark:bg-[#FF7A1A] aizome:bg-[#FF5B14] text-[#090A10] aizome:text-[#12192E] font-bold'
-                  : 'text-[#1E3B2F] dark:text-[#F6F4EE]/85 aizome:text-[#DCDFE0] hover:bg-[#1E3B2F]/10 dark:hover:bg-[#2F6BFF]/20 aizome:hover:bg-[#222F55]'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+          {NAV_ENTRIES.map((entry) => {
+            const active = isEntryActive(entry);
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() =>
+                  entry.kind === 'page'
+                    ? handleSelectPage(entry.page)
+                    : scrollToAnchor(entry.anchor)
+                }
+                className={`w-full text-right px-3.5 py-2.5 rounded-xl text-[13px] transition-colors min-h-[44px] flex items-center ${
+                  active
+                    ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)] font-bold'
+                    : 'text-[var(--p-text)] hover:bg-[var(--p-surface-low)] font-semibold'
+                }`}
+              >
+                {entry.label}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => scrollToAnchor('workflow')}
+            className="sm:hidden w-full text-right px-3.5 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--p-primary-text)] bg-[var(--p-surface-low)] min-h-[44px] flex items-center gap-2"
+          >
+            <PlayCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>دموی تعاملی</span>
+          </button>
         </nav>
       )}
     </header>

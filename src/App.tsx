@@ -670,7 +670,7 @@ export default function App() {
   const unreadSmsCount = smsMessages.filter((m) => !m.read).length;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] text-[#1E3B2F] dark:text-[#F6F4EE] aizome:text-[#DCDFE0]">
+    <div className="min-h-screen flex flex-col bg-[var(--p-bg)] text-[var(--p-text)] transition-colors duration-150 overflow-x-hidden">
       <LanguageSwitcher />
       {appMode === 'public' ? (
         <>
@@ -684,7 +684,7 @@ export default function App() {
             isLoggedIn={!!activeCustomer}
           />
 
-          <main className="flex-1">
+          <main className="flex-1 flex flex-col">
             {publicPage === 'home' && (
               <HomeSliderPage
                 onOpenPortal={() => setAppMode('portal')}
@@ -697,7 +697,7 @@ export default function App() {
             <ErrorBoundary>
               <Suspense
                 fallback={
-                  <div className="min-h-[50vh] flex items-center justify-center text-sm font-medium text-[#1E3B2F]/70 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                  <div className="min-h-[50vh] flex items-center justify-center text-sm font-medium text-[var(--p-text-muted)]">
                     در حال بارگذاری...
                   </div>
                 }
@@ -710,44 +710,84 @@ export default function App() {
             </ErrorBoundary>
           </main>
 
-          <footer className="border-t border-[#1E3B2F]/15 dark:border-[#2F6BFF]/30 aizome:border-[#DCDFE0]/20 bg-[#F4EAD5] dark:bg-[#090A10] aizome:bg-[#1C2747] pt-8 pb-28 sm:pb-8">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-4 text-xs text-[#284A3C] dark:text-[#90AEFF] aizome:text-[#DCDFE0]/80">
-                <span className="inline-flex items-center rounded-lg bg-[#1E3B2F] dark:bg-[#0E1630] dark:border dark:border-[#2F6BFF]/40 aizome:bg-[#16203B] aizome:border aizome:border-[#DCDFE0]/25 px-2 py-1">
-                  <img
-                    src="/logo.png"
-                    alt="آگاهیم"
-                    className="h-6 w-auto object-contain"
-                  />
+          <footer className="border-t border-[var(--p-border)] bg-[var(--p-surface-card)]">
+            <div className="max-w-7xl mx-auto px-4 lg:px-6 py-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-sidebar-bg)] text-[var(--p-sidebar-text)] px-3 py-1">
+                  <Landmark className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="text-[13px] font-bold">آگاهیم</span>
                 </span>
-                <span aria-hidden="true">·</span>
-                <span>سامانه مدیریت تعهدات و اوراق مالیاتی آگاهیم</span>
-                <span aria-hidden="true">·</span>
+                <span className="text-[12px] text-[var(--p-text-muted)]">
+                  سامانه هوشمند مدیریت پرونده‌ها و تعهدات مالیاتی
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4">
                 <button
                   type="button"
-                  onClick={() => setPublicPage('rules')}
-                  className="hover:text-slate-900 dark:hover:text-white aizome:hover:text-[#DCDFE0]"
+                  onClick={() => {
+                    setPublicPage('home');
+                    window.scrollTo({top: 0, behavior: 'smooth'});
+                  }}
+                  className="text-[12px] font-semibold text-[var(--p-text-muted)] hover:text-[var(--p-primary-text)] transition-colors"
+                >
+                  صفحه نخست
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (publicPage !== 'home') {
+                      setPublicPage('home');
+                      window.setTimeout(() => {
+                        document
+                          .getElementById('capabilities')
+                          ?.scrollIntoView({behavior: 'smooth', block: 'start'});
+                      }, 80);
+                    } else {
+                      document
+                        .getElementById('capabilities')
+                        ?.scrollIntoView({behavior: 'smooth', block: 'start'});
+                    }
+                  }}
+                  className="text-[12px] font-semibold text-[var(--p-text-muted)] hover:text-[var(--p-primary-text)] transition-colors"
+                >
+                  امکانات
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPublicPage('rules');
+                    window.scrollTo({top: 0, behavior: 'smooth'});
+                  }}
+                  className="text-[12px] font-semibold text-[var(--p-text-muted)] hover:text-[var(--p-primary-text)] transition-colors"
                 >
                   قوانین و مقررات
                 </button>
-                <span aria-hidden="true">·</span>
                 <button
                   type="button"
-                  onClick={() => setPublicPage('contact')}
-                  className="hover:text-slate-900 dark:hover:text-white aizome:hover:text-[#DCDFE0]"
+                  onClick={() => {
+                    setPublicPage('contact');
+                    window.scrollTo({top: 0, behavior: 'smooth'});
+                  }}
+                  className="text-[12px] font-semibold text-[var(--p-text-muted)] hover:text-[var(--p-primary-text)] transition-colors"
                 >
                   تماس با ما
                 </button>
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                <PWAInstallButton variant="subtle" />
-                <ThemeSwitcher
-                  theme={theme}
-                  onChange={setTheme}
-                  direction="up"
-                  buttonClassName="p-2 rounded-lg border border-slate-200 dark:border-slate-800 aizome:border-[#DCDFE0]/25 text-slate-600 dark:text-slate-300 aizome:text-[#DCDFE0] hover:bg-slate-100 dark:hover:bg-slate-800 aizome:hover:bg-[#222F55] min-w-[40px] min-h-[40px] flex items-center justify-center transition-colors"
-                />
+                <span
+                  dir="ltr"
+                  className="text-[12px] font-semibold font-mono-num text-[var(--p-text-muted)] tabular-nums"
+                >
+                  {toPersianDigits('021-88904510')}
+                </span>
+                <div className="flex items-center gap-2">
+                  <PWAInstallButton variant="subtle" />
+                  <ThemeSwitcher
+                    theme={theme}
+                    onChange={setTheme}
+                    direction="up"
+                    buttonClassName="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text-muted)] hover:bg-[var(--p-surface-low)] w-9 h-9 transition-colors"
+                  />
+                </div>
               </div>
             </div>
           </footer>

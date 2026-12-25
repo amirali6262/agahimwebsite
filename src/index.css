@@ -184,6 +184,8 @@
   --p-sidebar-border: #334155;
   --p-sidebar-text: #F8FAFC;
   --p-sidebar-muted: #94A3B8;
+  --p-sidebar-accent: #B4C5FF;
+  --p-sidebar-tertiary: #6BD8CB;
   --p-warning: #B45309;
   --p-warning-bg: #FEF3C7;
   --p-warning-text: #78350F;
@@ -214,6 +216,8 @@
   --p-sidebar-border: #315E4A;
   --p-sidebar-text: #F8FAFC;
   --p-sidebar-muted: #A7C4B8;
+  --p-sidebar-accent: #6EE7B7;
+  --p-sidebar-tertiary: #5EEAD4;
   --p-warning: #AC4D01;
   --p-warning-bg: #FEF3C7;
   --p-warning-text: #78350F;
@@ -310,5 +314,87 @@
 
   .print-break-inside-avoid {
     break-inside: avoid;
+  }
+}
+
+/* ==========================================================================
+   Public Website Hero Grid & Motion Graphic Keyframes
+   ========================================================================== */
+.hero-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes floatSlowReverse {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(6px); }
+}
+
+@keyframes dashFlow {
+  from { stroke-dashoffset: 48; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes orbitSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes orbitSpinReverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes stagePulse {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+
+.animate-float-slow {
+  animation: floatSlow 5s ease-in-out infinite;
+}
+
+.animate-float-reverse {
+  animation: floatSlowReverse 5.5s ease-in-out infinite;
+}
+
+.svg-flow-line {
+  stroke-dasharray: 6 6;
+  animation: dashFlow 1.8s linear infinite;
+}
+
+.svg-orbit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orbitSpin 18s linear infinite;
+}
+
+.svg-orbit-reverse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orbitSpinReverse 12s linear infinite;
+}
+
+.motion-node-active {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: stagePulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-float-reverse,
+  .svg-flow-line,
+  .svg-orbit,
+  .svg-orbit-reverse,
+  .motion-node-active {
+    animation: none !important;
   }
 }

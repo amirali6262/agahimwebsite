@@ -1,0 +1,966 @@
+<!DOCTYPE html><html lang="fa" dir="rtl" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>صفحه اصلی وب‌سایت — آگاهیم</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&amp;family=Vazirmatn:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'emerald-sidebar': '#19362A',
+        'emerald-primary': '#005C55',
+        'emerald-warning': '#AC4D01',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'sidebar-bg': '#111C2D',
+        'sidebar-surface': '#1E293B',
+        'sidebar-text': '#F8FAFC',
+        'sidebar-muted': '#94A3B8',
+        'light-primary': '#004AC6',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2563EB',
+        'light-on-primary-container': '#EEEFFF',
+        'light-secondary': '#545F73',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D5E0F8',
+        'light-on-secondary-container': '#1E293B',
+        'light-tertiary': '#006058',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#D1FAE5',
+        'light-on-tertiary-container': '#065F46',
+        'light-error': '#BF0715',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000B',
+        'light-background': '#F8F9FF',
+        'light-on-background': '#0B1C30',
+        'light-surface': '#F8F9FF',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF4FF',
+        'light-surface-container': '#E5EEFF',
+        'light-surface-container-high': '#DCE9FF',
+        'light-surface-container-highest': '#D3E4FE',
+        'light-on-surface': '#0B1C30',
+        'light-surface-variant': '#DFE1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737686',
+        'light-outline-variant': '#C3C6D7',
+        'light-inverse-surface': '#213145',
+        'light-inverse-on-surface': '#EAF1FF',
+        'light-inverse-primary': '#B4C5FF',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002A78',
+        'dark-primary-container': '#2563EB',
+        'dark-on-primary-container': '#EEEFFF',
+        'dark-secondary': '#BCC7DE',
+        'dark-on-secondary': '#263143',
+        'dark-secondary-container': '#3E495D',
+        'dark-on-secondary-container': '#AEB9D0',
+        'dark-tertiary': '#6BD8CB',
+        'dark-on-tertiary': '#003732',
+        'dark-tertiary-container': '#007B71',
+        'dark-on-tertiary-container': '#B3FFF3',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000B',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#031427',
+        'dark-on-background': '#D3E4FE',
+        'dark-surface': '#031427',
+        'dark-surface-dim': '#031427',
+        'dark-surface-bright': '#2A3A4F',
+        'dark-surface-container-lowest': '#000F21',
+        'dark-surface-container-low': '#0B1C30',
+        'dark-surface-container': '#102034',
+        'dark-surface-container-high': '#1B2B3F',
+        'dark-surface-container-highest': '#26364A',
+        'dark-on-surface': '#D3E4FE',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C3C6D7',
+        'dark-outline': '#8D90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#D3E4FE',
+        'dark-inverse-on-surface': '#213145',
+        'dark-inverse-primary': '#0053DB',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Vazirmatn"', 'sans-serif'],
+        'headline': ['"Vazirmatn"', 'sans-serif'],
+        'title': ['"Vazirmatn"', 'sans-serif'],
+        'body': ['"Vazirmatn"', 'sans-serif'],
+        'label': ['"Vazirmatn"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['30px', { lineHeight: '40px', letterSpacing: '0px', fontWeight: '800' }],
+        'headline-lg': ['22px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '800' }],
+        'headline-md': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    /* Subtle architectural grid for hero showcase */
+    .hero-grid-pattern {
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    /* Smooth scroll-reveal animations (compositor-only: transform + opacity) */
+    [data-reveal] {
+      transition-property: opacity, transform;
+      transition-duration: 500ms;
+      transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+      will-change: opacity, transform;
+    }
+    [data-reveal].reveal-pending {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    [data-reveal="left"].reveal-pending {
+      transform: translateX(-20px);
+    }
+    [data-reveal="right"].reveal-pending {
+      transform: translateX(20px);
+    }
+    [data-reveal].is-visible {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+
+    /* Gentle floating motion for hero status cards */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes floatSlowReverse {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(6px); }
+    }
+    .animate-float-slow {
+      animation: floatSlow 5s ease-in-out infinite;
+    }
+    .animate-float-reverse {
+      animation: floatSlowReverse 5.5s ease-in-out infinite;
+    }
+
+    /* Hero Motion Graphic Keyframes (compositor & SVG stroke-dashoffset) */
+    @keyframes dashFlow {
+      from { stroke-dashoffset: 48; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes orbitSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes orbitSpinReverse {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+    @keyframes stagePulse {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+    .svg-flow-line {
+      stroke-dasharray: 6 6;
+      animation: dashFlow 1.8s linear infinite;
+    }
+    .svg-orbit {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: orbitSpin 18s linear infinite;
+    }
+    .svg-orbit-reverse {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: orbitSpinReverse 12s linear infinite;
+    }
+    .motion-node-active {
+      animation: stagePulse 2.4s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      [data-reveal] {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
+      .animate-float-slow,
+      .animate-float-reverse,
+      .svg-flow-line,
+      .svg-orbit,
+      .svg-orbit-reverse,
+      .motion-node-active {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-[1024px] flex flex-col bg-light-surface text-light-on-surface font-body antialiased overflow-x-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Sticky Top Site Navigation -->
+  <header class="sticky top-0 z-40 bg-light-surface-container-lowest border-b border-light-outline-variant">
+    <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg h-16 flex items-center justify-between gap-gutter-md">
+      <!-- Brand -->
+      <a href="#top" class="flex items-center gap-gutter-sm shrink-0">
+        <div class="inline-flex items-center gap-gutter-xs rounded-md bg-sidebar-bg text-sidebar-text px-gutter-md py-gutter-xs">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">account_balance</span>
+          <span data-design-text-token="title-md" class="font-title text-title-md">آگاهیم</span>
+        </div>
+        <span data-design-text-token="label-sm" class="hidden sm:inline-flex items-center px-gutter-sm py-gutter-xs rounded-DEFAULT bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm">
+          دستیار هوشمند پرونده‌های مالیاتی
+        </span>
+      </a>
+
+      <!-- Primary Site Links -->
+      <nav aria-label="منوی اصلی وب‌سایت" class="hidden md:flex items-center gap-gutter-xs">
+        <a href="#top" aria-current="page" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-md bg-light-surface-container-low text-light-primary font-label text-label-lg">
+          <span data-design-text-token="label-lg">صفحه نخست</span>
+        </a>
+        <a href="#capabilities" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-md text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span data-design-text-token="label-lg">امکانات سامانه</span>
+        </a>
+        <a href="#workflow" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-md text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span data-design-text-token="label-lg">نحوه کار</span>
+        </a>
+        <a href="#rules" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-md text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span data-design-text-token="label-lg">قوانین و مقررات</span>
+        </a>
+        <a href="#contact" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-md text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span data-design-text-token="label-lg">تماس با ما</span>
+        </a>
+      </nav>
+
+      <!-- Header CTAs -->
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <a href="#workflow" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="hidden sm:inline-flex items-center justify-center gap-gutter-xs rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant px-gutter-md py-gutter-xs min-h-10 font-label text-label-lg hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">play_circle</span>
+          <span data-design-text-token="label-lg">دموی تعاملی</span>
+        </a>
+        <a href="#portal-login" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-xs rounded-md bg-light-primary text-light-on-primary px-gutter-md py-gutter-xs min-h-10 font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">login</span>
+          <span data-design-text-token="label-lg">ورود به پرتال من</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Scroll Progress Indicator -->
+    <div class="h-0.5 w-full bg-light-surface-container-low overflow-hidden" aria-hidden="true">
+      <div id="scroll-progress" class="h-full bg-light-primary origin-right" style="transform: scaleX(0);"></div>
+    </div>
+  </header>
+
+  <main id="top" class="flex-1 flex flex-col gap-gutter-xl pb-gutter-xl">
+
+    <!-- 1. Hero Section (Modern Fintech Dark-Navy Showcase Card) -->
+    <section aria-label="معرفی سامانه آگاهیم" class="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-lg pt-gutter-lg">
+      <div class="relative rounded-xl bg-sidebar-bg text-sidebar-text hero-grid-pattern border border-sidebar-surface p-gutter-lg lg:p-gutter-xl overflow-hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+
+          <!-- Right Column: Value Proposition & Actions -->
+          <div class="lg:col-span-6 flex flex-col gap-gutter-lg" data-reveal="right">
+            <div class="inline-flex items-center gap-gutter-sm self-start rounded-full bg-sidebar-surface border border-light-outline/30 px-gutter-md py-gutter-xs">
+              <span class="w-2 h-2 rounded-full bg-dark-tertiary" aria-hidden="true"></span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-text">
+                سامانه هوشمند مدیریت تعهدات مالیاتی آگاهیم
+              </span>
+            </div>
+
+            <h1 data-design-text-token="display-lg" class="font-display text-display-lg text-sidebar-text text-balance">
+              همه پرونده‌های مالیاتی کسب‌وکار شما، یکجا؛
+              <span class="text-light-inverse-primary">هیچ مهلتی از دست نمی‌رود.</span>
+            </h1>
+
+            <p data-design-text-token="body-md" class="font-body text-body-md text-sidebar-muted max-w-prose text-pretty">
+              پرونده‌ها، اوراق و مهلت‌های قانونی همه کسب‌وکارها را در یک داشبورد ببینید. بدهی و جرائم را لحظه‌ای محاسبه کنید و پیش از پایان مهلت اعتراض یا اقدام، هشدار پیامکی دقیق بگیرید.
+            </p>
+
+            <!-- Hero CTAs -->
+            <div class="flex flex-wrap items-center gap-gutter-md">
+              <a href="#portal-login" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm rounded-md bg-light-primary text-light-on-primary px-gutter-lg py-gutter-sm min-h-10 font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="label-lg">ورود یا ثبت‌نام در پرتال مشتریان</span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+              </a>
+
+              <a href="#workflow" class="inline-flex items-center justify-center gap-gutter-sm rounded-md bg-sidebar-surface text-sidebar-text border border-light-outline/40 px-gutter-lg py-gutter-sm min-h-10 font-label text-label-lg hover:bg-light-inverse-surface transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-[18px] text-light-inverse-primary" aria-hidden="true">play_circle</span>
+                <span data-design-text-token="label-lg">تماشای عملکرد سامانه</span>
+              </a>
+            </div>
+
+            <!-- Trust Metrics Strip -->
+            <div class="pt-gutter-md border-t border-sidebar-surface grid grid-cols-3 gap-gutter-md tabular-nums">
+              <div>
+                <p data-design-text-token="headline-md" class="font-headline text-headline-md text-sidebar-text">۱۲٬۴۰۰+</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">پرونده مالیاتی فعال</p>
+              </div>
+              <div>
+                <p data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-tertiary">۹۹٫۴٪</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">پیشگیری از جریمه دیرکرد</p>
+              </div>
+              <div>
+                <p data-design-text-token="headline-md" class="font-headline text-headline-md text-sidebar-text">۴٬۲۰۰+</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted">هشدار پیامکی به‌موقع</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Left Column: Interactive Portal Motion Graphic Stage -->
+          <div class="lg:col-span-6 relative" data-reveal="left">
+            <div class="rounded-xl bg-sidebar-surface border border-light-outline/30 p-gutter-md lg:p-gutter-lg shadow-xl flex flex-col gap-gutter-md overflow-hidden">
+
+              <!-- Motion Stage Top Bar -->
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <div class="inline-flex items-center gap-gutter-xs rounded-full bg-sidebar-bg border border-light-outline/30 px-gutter-md py-gutter-xs">
+                  <span class="w-2 h-2 rounded-full bg-dark-tertiary animate-pulse" aria-hidden="true"></span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-text">موتور پردازش زنده پرتال آگاهیم</span>
+                </div>
+                <span id="mg-scene-badge" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-inverse-primary tabular-nums">
+                  گام ۱ از ۴ · ابلاغ هوشمند
+                </span>
+              </div>
+
+              <!-- Animated Vector Motion Canvas -->
+              <div class="relative rounded-lg bg-sidebar-bg border border-light-outline/25 p-gutter-md overflow-hidden">
+                <!-- Background Animated SVG Data-Flow Network -->
+                <svg viewBox="0 0 520 260" class="w-full h-auto block" role="img" aria-label="انیمیشن عملکرد هوشمند پرتال آگاهیم از ثبت برگ مالیاتی تا هشدار پیامکی و تسویه">
+                  <!-- Subtle Concentric Orbits around Central Engine -->
+                  <circle cx="260" cy="118" r="82" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="4 6" class="text-sidebar-muted/30 svg-orbit"></circle>
+                  <circle cx="260" cy="118" r="64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="10 8" class="text-light-primary-container/60 svg-orbit-reverse"></circle>
+                  <circle cx="260" cy="118" r="50" fill="none" stroke="currentColor" stroke-width="1" class="text-dark-tertiary/40"></circle>
+
+                  <!-- Animated Flowing Data Paths (Right Node -> Center -> Left Node) -->
+                  <path d="M 382 118 L 306 118" fill="none" stroke="currentColor" stroke-width="2" class="text-light-primary-container svg-flow-line"></path>
+                  <path d="M 214 118 L 138 118" fill="none" stroke="currentColor" stroke-width="2" class="text-dark-tertiary svg-flow-line"></path>
+
+                  <!-- Secondary Vertical Flow to Bottom Timeline -->
+                  <path d="M 260 162 L 260 206" fill="none" stroke="currentColor" stroke-width="1.5" class="text-light-inverse-primary/70 svg-flow-line"></path>
+
+                  <!-- RIGHT NODE: Document Intake (برگ تشخیص) -->
+                  <g id="mg-node-doc" class="motion-node-active">
+                    <rect x="382" y="68" width="118" height="100" rx="12" fill="currentColor" class="text-sidebar-surface"></rect>
+                    <rect x="382" y="68" width="118" height="100" rx="12" fill="none" stroke="currentColor" stroke-width="1.5" class="text-light-primary-container"></rect>
+                    <circle cx="441" cy="98" r="16" fill="currentColor" class="text-light-primary"></circle>
+                    <text x="441" y="132" text-anchor="middle" fill="currentColor" class="text-sidebar-text font-label text-[12px] font-bold">ثبت برگ مالیاتی</text>
+                    <text x="441" y="150" text-anchor="middle" fill="currentColor" class="text-sidebar-muted font-body text-[10px]">تشخیص · عملکرد ۱۴۰۳</text>
+                  </g>
+
+                  <!-- CENTER NODE: Agahim Smart Engine -->
+                  <g id="mg-node-engine">
+                    <circle cx="260" cy="118" r="44" fill="currentColor" class="text-sidebar-surface"></circle>
+                    <circle cx="260" cy="118" r="44" fill="none" stroke="currentColor" stroke-width="2" class="text-dark-tertiary"></circle>
+                    <text x="260" y="113" text-anchor="middle" fill="currentColor" class="text-sidebar-text font-title text-[13px] font-bold">آگاهیم</text>
+                    <text id="mg-engine-sub" x="260" y="131" text-anchor="middle" fill="currentColor" class="text-dark-tertiary font-mono text-[9px]">ماده ۱۹۰ + ۲۳۸</text>
+                  </g>
+
+                  <!-- LEFT NODE: Smart Action & SMS Alert -->
+                  <g id="mg-node-alert">
+                    <rect x="20" y="68" width="118" height="100" rx="12" fill="currentColor" class="text-sidebar-surface"></rect>
+                    <rect x="20" y="68" width="118" height="100" rx="12" fill="none" stroke="currentColor" stroke-width="1.5" class="text-dark-tertiary"></rect>
+                    <circle cx="79" cy="98" r="16" fill="currentColor" class="text-light-tertiary"></circle>
+                    <text x="79" y="132" text-anchor="middle" fill="currentColor" class="text-sidebar-text font-label text-[12px] font-bold">هشدار و اقدام</text>
+                    <text id="mg-alert-sub" x="79" y="150" text-anchor="middle" fill="currentColor" class="text-dark-tertiary font-body text-[10px]">۲ روز تا پایان مهلت</text>
+                  </g>
+
+                  <!-- BOTTOM TIMELINE BAR -->
+                  <g transform="translate(36, 206)">
+                    <rect x="0" y="0" width="448" height="38" rx="10" fill="currentColor" class="text-sidebar-surface"></rect>
+                    <rect x="0" y="0" width="448" height="38" rx="10" fill="none" stroke="currentColor" stroke-width="1" class="text-light-outline/30"></rect>
+                    <text x="382" y="23" text-anchor="middle" fill="currentColor" class="text-sidebar-text font-label text-[11px]">۱. ابلاغ برگ</text>
+                    <text x="278" y="23" text-anchor="middle" fill="currentColor" class="text-light-inverse-primary font-label text-[11px]">۲. محاسبه مهلت</text>
+                    <text x="172" y="23" text-anchor="middle" fill="currentColor" class="text-dark-tertiary font-label text-[11px]">۳. هشدار پیامکی</text>
+                    <text x="66" y="23" text-anchor="middle" fill="currentColor" class="text-sidebar-muted font-label text-[11px]">۴. تعیین تکلیف</text>
+                  </g>
+                </svg>
+
+                <!-- Floating Live Telemetry Cards over Motion Stage -->
+                <div class="mt-gutter-sm grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm items-center">
+                  <div class="animate-float-slow rounded-lg bg-sidebar-surface border border-light-outline/30 px-gutter-md py-gutter-sm flex items-center gap-gutter-sm">
+                    <div class="w-8 h-8 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+                      <span id="mg-card1-icon" class="material-symbols-outlined text-[16px]" aria-hidden="true">notifications_active</span>
+                    </div>
+                    <div class="min-w-0">
+                      <p id="mg-card1-title" data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-text truncate">هشدار پیامکی ارسال شد</p>
+                      <p id="mg-card1-sub" data-design-text-token="body-sm" class="font-body text-body-sm text-sidebar-muted tabular-nums truncate">۲ روز تا پایان مهلت اعتراض</p>
+                    </div>
+                  </div>
+
+                  <div class="animate-float-reverse rounded-lg bg-sidebar-surface border border-light-outline/30 px-gutter-md py-gutter-sm flex items-center gap-gutter-sm">
+                    <div class="w-8 h-8 rounded-md bg-light-tertiary text-light-on-tertiary flex items-center justify-center shrink-0">
+                      <span id="mg-card2-icon" class="material-symbols-outlined text-[16px]" aria-hidden="true">calculate</span>
+                    </div>
+                    <div class="min-w-0">
+                      <p id="mg-card2-title" data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-text truncate">محاسبه آنی جرائم و بدهی</p>
+                      <p id="mg-card2-sub" data-design-text-token="body-sm" class="font-body text-body-sm text-dark-tertiary tabular-nums truncate">۱۴۲٬۰۰۰٬۰۰۰ ریال · به‌روز</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Interactive Scene Switcher Pills -->
+              <div class="grid grid-cols-4 gap-gutter-xs" role="group" aria-label="صحنه‌های موشن‌گرافی عملکرد پرتال">
+                <button type="button" onclick="setMotionScene(0)" id="mg-pill-0" class="rounded-md bg-light-primary text-light-on-primary px-gutter-sm py-gutter-xs font-label text-label-sm transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-sm">۱. ابلاغ برگ</span>
+                </button>
+                <button type="button" onclick="setMotionScene(1)" id="mg-pill-1" class="rounded-md bg-sidebar-bg text-sidebar-muted hover:text-sidebar-text px-gutter-sm py-gutter-xs font-label text-label-sm transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-sm">۲. محاسبه آنی</span>
+                </button>
+                <button type="button" onclick="setMotionScene(2)" id="mg-pill-2" class="rounded-md bg-sidebar-bg text-sidebar-muted hover:text-sidebar-text px-gutter-sm py-gutter-xs font-label text-label-sm transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-sm">۳. هشدار پیامکی</span>
+                </button>
+                <button type="button" onclick="setMotionScene(3)" id="mg-pill-3" class="rounded-md bg-sidebar-bg text-sidebar-muted hover:text-sidebar-text px-gutter-sm py-gutter-xs font-label text-label-sm transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-sm">۴. تعیین تکلیف</span>
+                </button>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Capabilities Bento Grid -->
+    <section id="capabilities" aria-label="امکانات کلیدی آگاهیم" class="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-lg flex flex-col gap-gutter-lg">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md" data-reveal>
+        <div class="max-w-2xl flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary">امکانات یکپارچه پرتال</span>
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface text-balance">
+            چرا مدیران مالی و صاحبان کسب‌وکار آگاهیم را انتخاب می‌کنند؟
+          </h2>
+        </div>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant max-w-md text-pretty">
+          تمامی ابزارهای پایش اوراق، محاسبه جرائم و زمان‌بندی سررسیدها بدون پیچیدگی‌های نرم‌افزارهای قدیمی.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-stretch">
+        <!-- Bento Card 1 (Wide: Multi-Business & Case Chains) -->
+        <article data-reveal class="md:col-span-7 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md hover:-translate-y-1 transition-transform duration-surface-enter ease-surface-enter">
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="w-10 h-10 rounded-md bg-light-surface-container text-light-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_tree</span>
+            </div>
+            <h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">
+              مدیریت زنجیره پرونده‌ها و چند کسب‌وکار در یک حساب
+            </h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+              از برگ تشخیص تا اعتراض، دعوت‌نامه هیئت بدوی، تجدیدنظر و برگ قطعی؛ هر مرحله با خط زمانی دقیق به هم متصل است تا بدون شمارش تکراری، تصویر واقعی بدهی را ببینید.
+            </p>
+          </div>
+          <!-- Mini Visual Chain -->
+          <div class="rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-wrap items-center gap-gutter-sm">
+            <span data-design-text-token="label-sm" class="px-gutter-sm py-gutter-xs rounded-DEFAULT bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-sm text-light-on-surface">۱. برگ تشخیص</span>
+            <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">arrow_back</span>
+            <span data-design-text-token="label-sm" class="px-gutter-sm py-gutter-xs rounded-DEFAULT bg-warning-container text-on-warning-container font-label text-label-sm">۲. مهلت اعتراض (۳ روز)</span>
+            <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">arrow_back</span>
+            <span data-design-text-token="label-sm" class="px-gutter-sm py-gutter-xs rounded-DEFAULT bg-light-surface-container text-light-primary font-label text-label-sm">۳. هیئت حل اختلاف</span>
+            <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">arrow_back</span>
+            <span data-design-text-token="label-sm" class="px-gutter-sm py-gutter-xs rounded-DEFAULT bg-light-tertiary-container text-light-on-tertiary-container font-label text-label-sm">۴. قطعی و تسویه</span>
+          </div>
+        </article>
+
+        <!-- Bento Card 2 (Narrow: Smart SMS Alerts) -->
+        <article data-reveal style="transition-delay: 80ms;" class="md:col-span-5 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md hover:-translate-y-1 transition-transform duration-surface-enter ease-surface-enter">
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="w-10 h-10 rounded-md bg-warning-container text-on-warning-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">sms</span>
+            </div>
+            <h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">
+              هشدار خودکار پیامکی پیش از سررسید
+            </h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+              زمان‌بندی هوشمند برای مهلت‌های اعتراض ماده ۲۳۸، جلسات هیئت و تکالیف فصلی ارزش افزوده.
+            </p>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="rounded-md bg-light-surface-container-low px-gutter-md py-gutter-sm flex items-center justify-between">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">یادآور اول پیش از سررسید</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary tabular-nums">۵ روز قبل</span>
+            </div>
+            <div class="rounded-md bg-warning-container/60 px-gutter-md py-gutter-sm flex items-center justify-between">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-warning-container">هشدار فوری اقدام</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-warning-container tabular-nums">۴۸ ساعت قبل</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Bento Card 3 (Narrow: Penalty Calculator) -->
+        <article data-reveal style="transition-delay: 120ms;" class="md:col-span-5 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md hover:-translate-y-1 transition-transform duration-surface-enter ease-surface-enter">
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="w-10 h-10 rounded-md bg-light-tertiary-container text-light-on-tertiary-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">payments</span>
+            </div>
+            <h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">
+              محاسبه لحظه‌ای بدهی و جرائم ماده ۱۹۰
+            </h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+              تخمین دقیق جرائم دیرکرد، پیش‌پرداخت‌های انجام‌شده و مانده نهایی پرونده در لحظه.
+            </p>
+          </div>
+          <div class="rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex items-center justify-between tabular-nums">
+            <div>
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">مانده قابل پرداخت</p>
+              <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">۱۴۲٬۰۰۰٬۰۰۰ ریال</p>
+            </div>
+            <span data-design-text-token="label-sm" class="px-gutter-sm py-gutter-xs rounded-sm bg-light-tertiary-container text-light-on-tertiary-container font-label text-label-sm">به‌روزرسانی آنی</span>
+          </div>
+        </article>
+
+        <!-- Bento Card 4 (Wide: 6 Tax Types Analytics) -->
+        <article data-reveal style="transition-delay: 160ms;" class="md:col-span-7 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md hover:-translate-y-1 transition-transform duration-surface-enter ease-surface-enter">
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="w-10 h-10 rounded-md bg-light-surface-container text-light-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bar_chart</span>
+            </div>
+            <h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">
+              گزارش‌های تحلیلی به تفکیک ۶ پایه مالیاتی
+            </h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+              تحلیل مقایسه‌ای مالیات عملکرد، ارزش افزوده، حقوق، تکلیفی و اجاره در سال‌های مالی مختلف همراه با ارجاع مستقیم به کارشناس رسمی.
+            </p>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm tabular-nums">
+            <div class="rounded-md bg-light-surface-container-low p-gutter-sm">
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">عملکرد</p>
+              <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-primary">۳ پرونده</p>
+            </div>
+            <div class="rounded-md bg-light-surface-container-low p-gutter-sm">
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">ارزش افزوده</p>
+              <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-primary">۳ پرونده</p>
+            </div>
+            <div class="rounded-md bg-light-surface-container-low p-gutter-sm">
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">حقوق</p>
+              <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">۲ پرونده</p>
+            </div>
+            <div class="rounded-md bg-light-surface-container-low p-gutter-sm">
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">تکلیفی و اجاره</p>
+              <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">تسویه‌شده</p>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 3. Interactive Workflow Steps -->
+    <section id="workflow" aria-label="نحوه کار با سامانه" class="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-lg" data-reveal>
+      <div class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg lg:p-gutter-xl flex flex-col gap-gutter-lg">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary">تجربه کاربری استاندارد</span>
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface">
+              در ۴ مرحله ساده بر همه تعهدات مالیاتی مسلط شوید
+            </h2>
+          </div>
+          <span data-design-text-token="label-sm" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-DEFAULT bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm">
+            <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">touch_app</span>
+            <span>روی هر مرحله کلیک کنید</span>
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+          <!-- Step Selector List -->
+          <div class="lg:col-span-5 flex flex-col gap-gutter-sm" role="tablist" aria-label="مراحل کار در آگاهیم">
+            <button type="button" role="tab" aria-selected="true" onclick="selectWorkflowStep(0)" id="wf-tab-0" class="text-right rounded-lg bg-light-surface-container border border-light-primary p-gutter-md flex items-center gap-gutter-md transition-colors duration-state-change ease-state-change">
+              <span class="w-9 h-9 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_circle</span>
+              </span>
+              <div>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">ثبت برگ مالیاتی و تاریخ ابلاغ</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">ورود اطلاعات برگ تشخیص، دعوت‌نامه یا قطعی</p>
+              </div>
+            </button>
+
+            <button type="button" role="tab" aria-selected="false" onclick="selectWorkflowStep(1)" id="wf-tab-1" class="text-right rounded-lg bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex items-center gap-gutter-md hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+              <span class="w-9 h-9 rounded-md bg-light-surface-container-lowest text-light-primary border border-light-outline-variant flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calculate</span>
+              </span>
+              <div>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">محاسبه خودکار مهلت قانونی و جرائم</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">تعیین دقیق مهلت اعتراض و جریمه دیرکرد</p>
+              </div>
+            </button>
+
+            <button type="button" role="tab" aria-selected="false" onclick="selectWorkflowStep(2)" id="wf-tab-2" class="text-right rounded-lg bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex items-center gap-gutter-md hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+              <span class="w-9 h-9 rounded-md bg-light-surface-container-lowest text-light-primary border border-light-outline-variant flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">gavel</span>
+              </span>
+              <div>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">تعیین تکلیف یا ارجاع به کارشناس</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">ثبت اعتراض، تقسیط یا ارجاع مستقیم پرونده</p>
+              </div>
+            </button>
+
+            <button type="button" role="tab" aria-selected="false" onclick="selectWorkflowStep(3)" id="wf-tab-3" class="text-right rounded-lg bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex items-center gap-gutter-md hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+              <span class="w-9 h-9 rounded-md bg-light-surface-container-lowest text-light-primary border border-light-outline-variant flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified</span>
+              </span>
+              <div>
+                <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">ثبت پرداخت و دریافت گزارش تحلیلی</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">بایگانی اسناد و پایش وضعیت مالی سالانه</p>
+              </div>
+            </button>
+          </div>
+
+          <!-- Step Detail Panel -->
+          <div class="lg:col-span-7 rounded-lg bg-light-surface-container-low border border-light-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-lg">
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span id="wf-badge" data-design-text-token="label-sm" class="px-gutter-md py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm">
+                  مرحله اول · ورود اطلاعات
+                </span>
+                <span id="wf-meta" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">زمان ثبت: کمتر از ۱ دقیقه</span>
+              </div>
+              <h3 id="wf-title" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface">
+                ثبت سریع برگ مالیاتی و اتصال به زنجیره پرونده
+              </h3>
+              <p id="wf-desc" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant max-w-prose text-pretty">
+                تنها با وارد کردن پایه مالیاتی، سال عملکرد و تاریخ ابلاغ واقعی یا قانونی، آگاهیم پرونده را در کارپوشه کسب‌وکار ثبت کرده و به صورت خودکار به اوراق قبلی همان سال متصل می‌کند.
+              </p>
+            </div>
+
+            <div class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+              <div>
+                <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">کسب‌وکار متصل</p>
+                <p id="wf-stat-1" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">نیوشا · حقوقی تهران</p>
+              </div>
+              <div>
+                <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">خروجی خودکار</p>
+                <p id="wf-stat-2" data-design-text-token="label-lg" class="font-label text-label-lg text-light-primary">تقویم مهلت ۳۰ روزه</p>
+              </div>
+              <div>
+                <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">اطلاع‌رسانی</p>
+                <p id="wf-stat-3" data-design-text-token="label-lg" class="font-label text-label-lg text-light-tertiary">ارسال پیامک زمان‌بندی‌شده</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Security & Final CTA Banner -->
+    <section id="rules" aria-label="امنیت و شروع استفاده" class="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-lg" data-reveal>
+      <div class="rounded-xl bg-sidebar-bg text-sidebar-text hero-grid-pattern p-gutter-lg lg:p-gutter-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-sm max-w-2xl">
+          <div class="inline-flex items-center gap-gutter-xs text-dark-tertiary">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified_user</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">امنیت بانکی اسناد و به‌روزرسانی مستمر قوانین</span>
+          </div>
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-sidebar-text text-balance">
+            همین امروز مدیریت پرونده‌های مالیاتی خود را هوشمند کنید
+          </h2>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-sidebar-muted text-pretty">
+            بدون نیاز به نصب نرم‌افزار؛ در کمتر از دو دقیقه وارد پرتال مشتریان آگاهیم شوید و اولین پرونده خود را ثبت کنید.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-md shrink-0">
+          <a href="#portal-login" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm rounded-md bg-light-primary text-light-on-primary px-gutter-lg py-gutter-sm min-h-10 font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">ورود به پرتال مشتریان</span>
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+          </a>
+          <a href="#contact" class="inline-flex items-center justify-center gap-gutter-sm rounded-md bg-sidebar-surface text-sidebar-text border border-light-outline/40 px-gutter-lg py-gutter-sm min-h-10 font-label text-label-lg hover:bg-light-inverse-surface transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">مشاوره تخصصی</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Clean Site Footer -->
+  <footer id="contact" class="border-t border-light-outline-variant bg-light-surface-container-lowest">
+    <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg py-gutter-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <div class="inline-flex items-center gap-gutter-xs rounded-md bg-sidebar-bg text-sidebar-text px-gutter-sm py-gutter-xs">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">account_balance</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">آگاهیم</span>
+        </div>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+          سامانه هوشمند مدیریت پرونده‌ها و تعهدات مالیاتی
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-gutter-md">
+        <a href="#top" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant hover:text-light-primary">صفحه نخست</a>
+        <a href="#capabilities" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant hover:text-light-primary">امکانات</a>
+        <a href="#rules" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant hover:text-light-primary">قوانین و مقررات</a>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">۰۲۱-۸۸۴۱۲۰۰۰</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // 1. Smooth Scroll Progress Bar + IntersectionObserver Scroll Reveal
+    (function initScrollAnimations() {
+      const progressBar = document.getElementById('scroll-progress');
+      const revealEls = document.querySelectorAll('[data-reveal]');
+      let scrollArmed = false;
+
+      function armScrollReveal() {
+        if (scrollArmed || !('IntersectionObserver' in window)) return;
+        scrollArmed = true;
+
+        const observer = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.remove('reveal-pending');
+              entry.target.classList.add('is-visible');
+              observer.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.12, rootMargin: '0px 0px -24px 0px' });
+
+        revealEls.forEach((el) => {
+          const rect = el.getBoundingClientRect();
+          if (rect.top > window.innerHeight * 0.9) {
+            el.classList.add('reveal-pending');
+            observer.observe(el);
+          } else {
+            el.classList.add('is-visible');
+          }
+        });
+      }
+
+      window.addEventListener('scroll', () => {
+        armScrollReveal();
+        if (progressBar) {
+          const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+          const progress = docHeight > 0 ? Math.min(window.scrollY / docHeight, 1) : 0;
+          progressBar.style.transform = 'scaleX(' + progress + ')';
+        }
+      }, { passive: true });
+    })();
+
+    // 2. Interactive Workflow Step Switcher
+    const workflowSteps = [
+      {
+        badge: 'مرحله اول · ورود اطلاعات',
+        meta: 'زمان ثبت: کمتر از ۱ دقیقه',
+        title: 'ثبت سریع برگ مالیاتی و اتصال به زنجیره پرونده',
+        desc: 'تنها با وارد کردن پایه مالیاتی، سال عملکرد و تاریخ ابلاغ واقعی یا قانونی، آگاهیم پرونده را در کارپوشه کسب‌وکار ثبت کرده و به صورت خودکار به اوراق قبلی همان سال متصل می‌کند.',
+        stat1: 'نیوشا · حقوقی تهران',
+        stat2: 'تقویم مهلت ۳۰ روزه',
+        stat3: 'ارسال پیامک زمان‌بندی‌شده'
+      },
+      {
+        badge: 'مرحله دوم · محاسبه هوشمند',
+        meta: 'دقت ۱۰۰٪ مطابق بخشنامه',
+        title: 'محاسبه خودکار مهلت‌های قانونی و جرائم دیرکرد',
+        desc: 'سیستم بر اساس تاریخ ابلاغ و نوع برگ مالیاتی، مهلت اعتراض ماده ۲۳۸ یا تسلیم اظهارنامه و همچنین میزان جریمه احتمالی را لحظه‌ای محاسبه و در داشبورد نمایش می‌دهد.',
+        stat1: 'ماده ۲۳۸ و ماده ۱۹۰',
+        stat2: 'محاسبه آنی ریالی',
+        stat3: 'نمایش روزشمار معکوس'
+      },
+      {
+        badge: 'مرحله سوم · اقدام و پیگیری',
+        meta: 'پاسخ‌گویی سریع کارشناسان',
+        title: 'تعیین تکلیف پرونده یا ارجاع مستقیم به کارشناس رسمی',
+        desc: 'مستقیماً از داخل داشبورد وضعیت پرونده را به «ثبت اعتراض»، «درخواست تقسیط» یا «ارجاع به کارشناس» تغییر دهید و تمام اسناد دفاعیه را یکجا نگهداری کنید.',
+        stat1: 'تعیین تکلیف یک‌کلیکی',
+        stat2: 'ارجاع به کارشناس رسمی',
+        stat3: 'بایگانی لایحه و اسناد'
+      },
+      {
+        badge: 'مرحله چهارم · تسویه و تحلیل',
+        meta: 'همگام با ۶ پایه مالیاتی',
+        title: 'ثبت پرداخت‌ها و مشاهده گزارش تحلیلی سالانه',
+        desc: 'با ثبت قبض‌های پرداختی یا بخشیده‌شدن جرائم، تراز مالی کسب‌وکار به‌روزرسانی می‌شود و نمودارهای مقایسه‌ای سال به سال در دسترس مدیران قرار می‌گیرد.',
+        stat1: 'ثبت قبض و تسویه',
+        stat2: 'گزارش ۶ پایه مالیاتی',
+        stat3: 'خروجی مدیریتی دقیق'
+      }
+    ];
+
+    function selectWorkflowStep(index) {
+      const step = workflowSteps[index];
+      if (!step) return;
+
+      document.getElementById('wf-badge').textContent = step.badge;
+      document.getElementById('wf-meta').textContent = step.meta;
+      document.getElementById('wf-title').textContent = step.title;
+      document.getElementById('wf-desc').textContent = step.desc;
+      document.getElementById('wf-stat-1').textContent = step.stat1;
+      document.getElementById('wf-stat-2').textContent = step.stat2;
+      document.getElementById('wf-stat-3').textContent = step.stat3;
+
+      for (let i = 0; i < workflowSteps.length; i++) {
+        const tab = document.getElementById('wf-tab-' + i);
+        if (!tab) continue;
+        const iconBox = tab.querySelector('span');
+        if (i === index) {
+          tab.setAttribute('aria-selected', 'true');
+          tab.className = 'text-right rounded-lg bg-light-surface-container border border-light-primary p-gutter-md flex items-center gap-gutter-md transition-colors duration-state-change ease-state-change';
+          if (iconBox) iconBox.className = 'w-9 h-9 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0';
+        } else {
+          tab.setAttribute('aria-selected', 'false');
+          tab.className = 'text-right rounded-lg bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex items-center gap-gutter-md hover:bg-light-surface-container transition-colors duration-state-change ease-state-change';
+          if (iconBox) iconBox.className = 'w-9 h-9 rounded-md bg-light-surface-container-lowest text-light-primary border border-light-outline-variant flex items-center justify-center shrink-0';
+        }
+      }
+    }
+
+    // 3. Hero Motion Graphic Scene Controller (Auto-Cycling + Clickable)
+    const motionScenes = [
+      {
+        badge: 'گام ۱ از ۴ · ابلاغ هوشمند',
+        engineSub: 'ثبت در زنجیره',
+        alertSub: 'مهلت ۳۰ روزه فعال شد',
+        card1Icon: 'description',
+        card1Title: 'برگ تشخیص عملکرد ۱۴۰۳ ثبت شد',
+        card1Sub: 'اتصال خودکار به پرونده نیوشا · تهران',
+        card2Icon: 'schedule',
+        card2Title: 'شروع شمارش مهلت قانونی',
+        card2Sub: 'تاریخ ابلاغ: ۱۴۰۳/۰۹/۰۵ · ۳۰ روز',
+        activeNode: 'mg-node-doc'
+      },
+      {
+        badge: 'گام ۲ از ۴ · محاسبه لحظه‌ای',
+        engineSub: 'ماده ۱۹۰ + ۲۳۸',
+        alertSub: 'بدهی به‌روزرسانی شد',
+        card1Icon: 'calculate',
+        card1Title: 'محاسبه آنی جرائم و بدهی',
+        card1Sub: '۱۴۲٬۰۰۰٬۰۰۰ ریال · جریمه صفر',
+        card2Icon: 'account_balance_wallet',
+        card2Title: 'پایش تراز مالی ۶ پایه',
+        card2Sub: 'همگام با آخرین بخشنامه مالیاتی',
+        activeNode: 'mg-node-engine'
+      },
+      {
+        badge: 'گام ۳ از ۴ · هشدار پیامکی',
+        engineSub: 'ارسال خودکار SMS',
+        alertSub: '۲ روز تا پایان مهلت',
+        card1Icon: 'notifications_active',
+        card1Title: 'هشدار پیامکی ارسال شد',
+        card1Sub: '۲ روز تا پایان مهلت اعتراض ماده ۲۳۸',
+        card2Icon: 'sms',
+        card2Title: 'ثبت در صندوق پیامک پرتال',
+        card2Sub: 'ارسال‌شده به مدیرعامل و مشاور مالی',
+        activeNode: 'mg-node-alert'
+      },
+      {
+        badge: 'گام ۴ از ۴ · تعیین تکلیف و تسویه',
+        engineSub: 'پرونده مختومه شد',
+        alertSub: 'گزارش تحلیلی آماده',
+        card1Icon: 'gavel',
+        card1Title: 'اعتراض یا پرداخت ثبت شد',
+        card1Sub: 'انتقال خودکار به مرحله بعدی زنجیره',
+        card2Icon: 'verified',
+        card2Title: 'بایگانی و گزارش سالانه',
+        card2Sub: 'پیشگیری ۱۰۰٪ از جریمه دیرکرد',
+        activeNode: 'mg-node-alert'
+      }
+    ];
+
+    let currentMotionIndex = 0;
+    let motionTimer = null;
+
+    function setMotionScene(index, fromUser) {
+      const scene = motionScenes[index];
+      if (!scene) return;
+      currentMotionIndex = index;
+
+      document.getElementById('mg-scene-badge').textContent = scene.badge;
+      document.getElementById('mg-engine-sub').textContent = scene.engineSub;
+      document.getElementById('mg-alert-sub').textContent = scene.alertSub;
+      document.getElementById('mg-card1-icon').textContent = scene.card1Icon;
+      document.getElementById('mg-card1-title').textContent = scene.card1Title;
+      document.getElementById('mg-card1-sub').textContent = scene.card1Sub;
+      document.getElementById('mg-card2-icon').textContent = scene.card2Icon;
+      document.getElementById('mg-card2-title').textContent = scene.card2Title;
+      document.getElementById('mg-card2-sub').textContent = scene.card2Sub;
+
+      ['mg-node-doc', 'mg-node-engine', 'mg-node-alert'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('motion-node-active', id === scene.activeNode);
+      });
+
+      for (let i = 0; i < motionScenes.length; i++) {
+        const pill = document.getElementById('mg-pill-' + i);
+        if (!pill) continue;
+        pill.className = i === index
+          ? 'rounded-md bg-light-primary text-light-on-primary px-gutter-sm py-gutter-xs font-label text-label-sm transition-colors duration-state-change ease-state-change'
+          : 'rounded-md bg-sidebar-bg text-sidebar-muted hover:text-sidebar-text px-gutter-sm py-gutter-xs font-label text-label-sm transition-colors duration-state-change ease-state-change';
+      }
+
+      if (fromUser && motionTimer) {
+        clearInterval(motionTimer);
+        motionTimer = setInterval(() => {
+          setMotionScene((currentMotionIndex + 1) % motionScenes.length, false);
+        }, 3500);
+      }
+    }
+
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      motionTimer = setInterval(() => {
+        setMotionScene((currentMotionIndex + 1) % motionScenes.length, false);
+      }, 3500);
+    }
+  </script>
+
+
+</body></html>

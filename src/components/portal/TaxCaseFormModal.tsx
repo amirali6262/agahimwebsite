@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useReducer, useRef} from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -45,7 +45,6 @@ import {
   WorkflowStageId,
 } from '../../types/tax';
 import {
-  buildPerformanceFinalFormState,
   computePerformanceFinalForm,
   PerformanceFinalFormState,
   performanceFinalFormToBreakdown,
@@ -67,7 +66,6 @@ import {
   compareJalaliDates,
   getMissingHolidayWarning,
   formatRials,
-  formatRialsInWords,
   getTodayJalaliString,
   parseGroupedNumber,
   parseJalaliString,
@@ -89,13 +87,10 @@ import {
   WithholdingFieldKey,
   WithholdingInputsState,
   WITHHOLDING_CATEGORY_KEYS,
-  WITHHOLDING_CATEGORIES,
-  buildWithholdingInputs,
   Article169CategoryKey,
   Article169FieldKey,
   Article169InputsState,
   ARTICLE169_CATEGORIES,
-  buildArticle169Inputs,
   VatFieldKey,
   VatInputsState,
   buildVatInputs,
@@ -103,7 +98,6 @@ import {
   TerminalRowKey,
   TerminalRowFieldKey,
   TerminalInputsState,
-  TERMINAL_ROWS,
   buildTerminalInputs,
   computeTerminalTotals,
   ADVANCED_STAGE_OPTIONS,
@@ -112,6 +106,18 @@ import {
   fileMimeFallback,
   createRowDraft,
 } from './tax-form/formDrafts';
+import {
+  createInitialTaxCaseFormState,
+  TaxCaseFormAction,
+  taxCaseFormReducer,
+  TaxCaseFormState,
+  TaxCaseValueUpdater,
+} from './tax-form/taxFormReducer';
+import {VatFinancialSection} from './tax-form/VatFinancialSection';
+import {TerminalFinancialSection} from './tax-form/TerminalFinancialSection';
+import {Article169FinancialSection} from './tax-form/Article169FinancialSection';
+import {WithholdingFinancialSection} from './tax-form/WithholdingFinancialSection';
+import {SalaryFinancialSection} from './tax-form/SalaryFinancialSection';
 import {PenaltyHintLabel} from './tax-form/PenaltyHintLabel';
 import {TaxCaseFormHeader} from './tax-form/TaxCaseFormHeader';
 import {CoreIdentityRow} from './tax-form/CoreIdentityRow';
@@ -146,16 +152,147 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   onDelete,
   onPreviewAttachment,
 }) => {
-  const [auditReportEditorRowId, setAuditReportEditorRowId] = useState<
-    string | null
-  >(null);
-  const [auditReportEditorDraft, setAuditReportEditorDraft] =
-    useState<string>('');
-  const [auditReportEditorHadSavedText, setAuditReportEditorHadSavedText] =
-    useState<boolean>(false);
+  const [formState, dispatch] = useReducer(
+    taxCaseFormReducer,
+    {initialCase, draftTemplate, initialEditMode},
+    createInitialTaxCaseFormState,
+  );
+  const {
+    auditReportEditorRowId,
+    auditReportEditorDraft,
+    auditReportEditorHadSavedText,
+    isEditing,
+    formStep,
+    activeSeasonTab,
+    confirmDelete,
+    fiscalYear,
+    taxType,
+    documentType,
+    notificationType,
+    pen190Input,
+    pen192Input,
+    pen193BalanceInput,
+    pen193BooksKind,
+    pen193BooksInput,
+    pen272Input,
+    pen197Input,
+    pen199Input,
+    withholdingInputs,
+    article169Inputs,
+    performanceFinalState,
+    isPenaltyBreakdownOpen,
+    rows,
+    lockedRowIds,
+    pendingTaxTypeSwitch,
+    fieldErrors,
+    saving,
+    pendingSavePayload,
+    isAdvancedStart,
+    advancedStage,
+    advancedActionDate,
+    advancedDueDate,
+    advancedRefNumber,
+    advancedHearingDate,
+    advancedHearingTime,
+    advancedHearingLocation,
+    advancedExpertName,
+    advancedVerdictOutcome,
+    advancedParallelOrigin,
+  } = formState;
+
+  const setField = useCallback(
+    <K extends keyof TaxCaseFormState>(
+      field: K,
+      value: TaxCaseValueUpdater<TaxCaseFormState[K]>,
+    ) => {
+      dispatch({type: 'SET_FIELD', field, value} as TaxCaseFormAction);
+    },
+    [],
+  );
+
+  const setAuditReportEditorDraft = (v: TaxCaseValueUpdater<string>) =>
+    setField('auditReportEditorDraft', v);
+  const setIsEditing = (v: TaxCaseValueUpdater<boolean>) =>
+    setField('isEditing', v);
+  const setFormStep = (v: TaxCaseValueUpdater<'basic' | 'details'>) =>
+    setField('formStep', v);
+  const setActiveSeasonTab = (v: TaxCaseValueUpdater<TaxSeason>) =>
+    setField('activeSeasonTab', v);
+  const setConfirmDelete = (v: TaxCaseValueUpdater<boolean>) =>
+    setField('confirmDelete', v);
+  const setFiscalYear = (v: TaxCaseValueUpdater<number | null>) =>
+    setField('fiscalYear', v);
+  const setTaxType = (v: TaxCaseValueUpdater<TaxType | ''>) =>
+    setField('taxType', v);
+  const setDocumentType = (v: TaxCaseValueUpdater<TaxDocumentType | ''>) =>
+    setField('documentType', v);
+  const setNotificationType = (
+    v: TaxCaseValueUpdater<NotificationType | ''>,
+  ) => setField('notificationType', v);
+  const setPen190Input = (v: TaxCaseValueUpdater<string>) =>
+    setField('pen190Input', v);
+  const setPen192Input = (v: TaxCaseValueUpdater<string>) =>
+    setField('pen192Input', v);
+  const setPen193BalanceInput = (v: TaxCaseValueUpdater<string>) =>
+    setField('pen193BalanceInput', v);
+  const setPen193BooksKind = (
+    v: TaxCaseValueUpdater<Article193BooksPenaltyKind>,
+  ) => setField('pen193BooksKind', v);
+  const setPen193BooksInput = (v: TaxCaseValueUpdater<string>) =>
+    setField('pen193BooksInput', v);
+  const setPen272Input = (v: TaxCaseValueUpdater<string>) =>
+    setField('pen272Input', v);
+  const setPen197Input = (v: TaxCaseValueUpdater<string>) =>
+    setField('pen197Input', v);
+  const setPen199Input = (v: TaxCaseValueUpdater<string>) =>
+    setField('pen199Input', v);
+  const setWithholdingInputs = (
+    v: TaxCaseValueUpdater<WithholdingInputsState>,
+  ) => setField('withholdingInputs', v);
+  const setArticle169Inputs = (
+    v: TaxCaseValueUpdater<Article169InputsState>,
+  ) => setField('article169Inputs', v);
+  const setIsPenaltyBreakdownOpen = (v: TaxCaseValueUpdater<boolean>) =>
+    setField('isPenaltyBreakdownOpen', v);
+  const setRows = (v: TaxCaseValueUpdater<CaseRowDraft[]>) =>
+    setField('rows', v);
+  const setLockedRowIds = (v: TaxCaseValueUpdater<Record<string, boolean>>) =>
+    setField('lockedRowIds', v);
+  const setPendingTaxTypeSwitch = (v: TaxCaseValueUpdater<TaxType | null>) =>
+    setField('pendingTaxTypeSwitch', v);
+  const setFieldErrors = (v: TaxCaseValueUpdater<FieldErrorMap>) =>
+    setField('fieldErrors', v);
+  const setSaving = (v: TaxCaseValueUpdater<boolean>) => setField('saving', v);
+  const setPendingSavePayload = (v: TaxCaseValueUpdater<TaxCase[] | null>) =>
+    setField('pendingSavePayload', v);
+  const setIsAdvancedStart = (v: TaxCaseValueUpdater<boolean>) =>
+    setField('isAdvancedStart', v);
+  const setAdvancedStage = (v: TaxCaseValueUpdater<WorkflowStageId>) =>
+    setField('advancedStage', v);
+  const setAdvancedActionDate = (v: TaxCaseValueUpdater<string>) =>
+    setField('advancedActionDate', v);
+  const setAdvancedDueDate = (v: TaxCaseValueUpdater<string>) =>
+    setField('advancedDueDate', v);
+  const setAdvancedRefNumber = (v: TaxCaseValueUpdater<string>) =>
+    setField('advancedRefNumber', v);
+  const setAdvancedHearingDate = (v: TaxCaseValueUpdater<string>) =>
+    setField('advancedHearingDate', v);
+  const setAdvancedHearingTime = (v: TaxCaseValueUpdater<string>) =>
+    setField('advancedHearingTime', v);
+  const setAdvancedHearingLocation = (v: TaxCaseValueUpdater<string>) =>
+    setField('advancedHearingLocation', v);
+  const setAdvancedExpertName = (v: TaxCaseValueUpdater<string>) =>
+    setField('advancedExpertName', v);
+  const setAdvancedVerdictOutcome = (
+    v: TaxCaseValueUpdater<'confirm' | 'adjust'>,
+  ) => setField('advancedVerdictOutcome', v);
+  const setAdvancedParallelOrigin = (
+    v: TaxCaseValueUpdater<'supreme_council' | 'divan'>,
+  ) => setField('advancedParallelOrigin', v);
+
   const dialogRef = useModalAccessibility<HTMLDivElement>(true, () => {
     if (auditReportEditorRowId) {
-      setAuditReportEditorRowId(null);
+      dispatch({type: 'CLOSE_AUDIT_EDITOR'});
       return;
     }
     onClose();
@@ -170,122 +307,6 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         initialCase.documentType as (typeof REGISTRATION_DOCUMENT_TYPES)[number],
       ),
   );
-
-  const [isEditing, setIsEditing] = useState<boolean>(
-    initialCase ? initialEditMode : true,
-  );
-  // New case registration is a 2-step flow: basic fields first, then amounts and the rest.
-  const [formStep, setFormStep] = useState<'basic' | 'details'>(
-    initialCase ? 'details' : 'basic',
-  );
-  const [activeSeasonTab, setActiveSeasonTab] = useState<TaxSeason>('بهار');
-  const [confirmDelete, setConfirmDelete] = useState(false);
-
-  // Section 1 - Row 1: Shared Specifications (سال مالی، نوع مالیات، نوع برگه، نوع ابلاغ)
-  const [fiscalYear, setFiscalYear] = useState<number | null>(
-    initialCase?.fiscalYear ?? draftTemplate?.fiscalYear ?? null,
-  );
-  const [taxType, setTaxType] = useState<TaxType | ''>(
-    initialCase?.taxType ?? draftTemplate?.taxType ?? '',
-  );
-  const [documentType, setDocumentType] = useState<TaxDocumentType | ''>(() => {
-    if (initialCase?.documentType) return initialCase.documentType;
-    if (draftTemplate?.documentType) return draftTemplate.documentType;
-    const draftCfg = getTaxTypeFormConfig(draftTemplate?.taxType);
-    return draftCfg?.defaultDocumentType ?? '';
-  });
-  const [notificationType, setNotificationType] = useState<
-    NotificationType | ''
-  >(initialCase?.notificationType ?? draftTemplate?.notificationType ?? 'واقعی');
-
-  // Separated statutory penalties for مالیات بر عملکرد (Articles 190, 192, 193, 272)
-  const initBreakdown =
-    initialCase?.penaltyBreakdown ?? draftTemplate?.penaltyBreakdown;
-  const [pen190Input, setPen190Input] = useState<string>(
-    initBreakdown?.article190Rials !== undefined
-      ? String(initBreakdown.article190Rials)
-      : '',
-  );
-  const [pen192Input, setPen192Input] = useState<string>(
-    initBreakdown?.article192Rials !== undefined
-      ? String(initBreakdown.article192Rials)
-      : '',
-  );
-  const [pen193BalanceInput, setPen193BalanceInput] = useState<string>(
-    initBreakdown?.article193BalanceSheetRials !== undefined
-      ? String(initBreakdown.article193BalanceSheetRials)
-      : '',
-  );
-  const [pen193BooksKind, setPen193BooksKind] =
-    useState<Article193BooksPenaltyKind>(
-      initBreakdown?.article193BooksKind ?? 'none',
-    );
-  const [pen193BooksInput, setPen193BooksInput] = useState<string>(
-    initBreakdown?.article193BooksRials !== undefined
-      ? String(initBreakdown.article193BooksRials)
-      : '',
-  );
-  const [pen272Input, setPen272Input] = useState<string>(
-    initBreakdown?.article272AuditRials !== undefined
-      ? String(initBreakdown.article272AuditRials)
-      : '',
-  );
-
-  // مالیات بر حقوق: جریمه موضوع ماده ۱۹۷ و ماده ۱۹۹
-  const legacySalaryPenaltyRials =
-    initialCase?.taxType === 'مالیات بر حقوق' &&
-    initialCase.article197PenaltyRials === undefined &&
-    initialCase.article199PenaltyRials === undefined
-      ? (initialCase.taxPenaltiesRials ?? 0)
-      : 0;
-  const [pen197Input, setPen197Input] = useState<string>(
-    initialCase?.article197PenaltyRials !== undefined
-      ? String(initialCase.article197PenaltyRials)
-      : legacySalaryPenaltyRials > 0
-        ? String(legacySalaryPenaltyRials)
-        : '',
-  );
-  const [pen199Input, setPen199Input] = useState<string>(
-    initialCase?.article199PenaltyRials !== undefined
-      ? String(initialCase.article199PenaltyRials)
-      : '',
-  );
-
-  // مالیات تکلیفی: ریز مبالغ چهار دسته (تبصره ۹ ماده ۵۳، مواد ۱۰۴، ۱۰۷ و سایر)
-  const [withholdingInputs, setWithholdingInputs] = useState(
-    (): WithholdingInputsState =>
-      buildWithholdingInputs(initialCase ?? draftTemplate),
-  );
-
-  // ماده ۱۶۹ مکرر: ریز جرائم هفت‌گانه (تعداد صورتحساب و مبلغ مورد معامله)
-  const [article169Inputs, setArticle169Inputs] = useState(
-    (): Article169InputsState =>
-      buildArticle169Inputs(initialCase ?? draftTemplate),
-  );
-
-  // ارزش افزوده: ریز مبالغ هر فصل در row.vatInputs همان سطر نگهداری می‌شود.
-
-  const [isPenaltyBreakdownOpen, setIsPenaltyBreakdownOpen] =
-    useState<boolean>(false);
-
-  // Section 1 - Row 2 & Row-level details (1 row for annual / edit; multi-row for seasonal new registration)
-  const [rows, setRows] = useState<CaseRowDraft[]>(() => {
-    const seed = createRowDraft(initialCase ?? draftTemplate);
-    const presetType = draftTemplate?.taxType;
-    if (
-      initialCase ||
-      (presetType !== 'مالیات بر ارزش افزوده' &&
-        presetType !== 'قانون پایانه‌های فروشگاهی')
-    ) {
-      return [seed];
-    }
-    return TAX_SEASONS.map((season) => {
-      if (seed.season === season) return seed;
-      const base = seed.season ? createRowDraft() : seed;
-      return {...base, rowId: createRowId(), season};
-    });
-  });
-  const [lockedRowIds, setLockedRowIds] = useState<Record<string, boolean>>({});
 
   // Active config per selected tax type
   const activeConfig = useMemo(() => getTaxTypeFormConfig(taxType), [taxType]);
@@ -351,27 +372,6 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     return effectiveType === 'برگ قطعی';
   }, [taxType, documentType, initialCase?.documentType, activeConfig]);
 
-  const [performanceFinalState, setPerformanceFinalState] =
-    useState<PerformanceFinalFormState>(() =>
-      buildPerformanceFinalFormState(
-        initialCase?.finalSheetPerformanceBreakdown,
-        initialCase
-          ? {
-              taxableIncomeRials: initialCase.taxableIncomeRials,
-              assessedTaxRials: initialCase.assessedTaxRials,
-              taxPenaltiesRials: initialCase.taxPenaltiesRials,
-              article105IncentiveRials: initialCase.article105IncentiveRials,
-              taxExemptionRials: initialCase.taxExemptionRials,
-              paidTaxRials: initialCase.paidTaxRials,
-              goodComplianceRewardRials: initialCase.goodComplianceRewardRials,
-              taxDebtRials:
-                initialCase.taxDebtRials ?? initialCase.amountRials ?? 0,
-            }
-          : undefined,
-        initialCase ?? undefined,
-      ),
-    );
-
   const autoFinalPayments = useMemo(
     () =>
       initialCase
@@ -388,65 +388,15 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   const handlePerformanceFinalStateChange = (
     next: PerformanceFinalFormState,
   ) => {
-    setPerformanceFinalState(next);
-    const calc = computePerformanceFinalForm(next, autoFinalPayments);
-    const first = rows[0];
-    if (!first) return;
-    updateRow(first.rowId, (r) => ({
-      ...r,
-      fieldInputs: {
-        ...r.fieldInputs,
-        taxableIncomeRials: String(Math.max(0, calc.netTaxable)),
-        assessedTaxRials: String(Math.max(0, calc.taxGross)),
-        taxPenaltiesRials: String(Math.max(0, calc.penaltiesTotal)),
-        article105IncentiveRials: '0',
-        taxExemptionRials: String(
-          Math.max(0, calc.taxDiscount + calc.penaltyWaiver),
-        ),
-        paidTaxRials:
-          parseGroupedNumber(next.taxPaid) === undefined
-            ? ''
-            : String(Math.max(0, calc.taxPaid)),
-        goodComplianceRewardRials: String(Math.max(0, calc.rewardSum)),
-      },
-    }));
-    clearFieldError(rowErrKey(first.rowId, 'taxableIncomeRials'));
-    clearFieldError(rowErrKey(first.rowId, 'assessedTaxRials'));
-    if (parseGroupedNumber(next.taxPaid) !== undefined) {
-      clearFieldError(rowErrKey(first.rowId, 'paidTaxRials'));
-    }
+    dispatch({
+      type: 'SET_PERFORMANCE_FINAL_AND_SYNC_ROW',
+      next,
+      autoFinalPayments,
+    });
   };
 
-  // Tax-type switch confirmation state (only triggered when switching seasonal -> annual drops season/extra rows or drops custom fields)
-  const [pendingTaxTypeSwitch, setPendingTaxTypeSwitch] =
-    useState<TaxType | null>(null);
-
-  // Field-level errors + save flight state
-  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap>({});
-  const [saving, setSaving] = useState(false);
-  const [pendingSavePayload, setPendingSavePayload] = useState<
-    TaxCase[] | null
-  >(null);
   const hasCompletedSaveRef = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
-
-  // Feature 4: "این پرونده قبلاً پیش رفته است" (start from current real-world stage)
-  const [isAdvancedStart, setIsAdvancedStart] = useState(false);
-  const [advancedStage, setAdvancedStage] =
-    useState<WorkflowStageId>('art238_objected');
-  const [advancedActionDate, setAdvancedActionDate] = useState('');
-  const [advancedDueDate, setAdvancedDueDate] = useState('');
-  const [advancedRefNumber, setAdvancedRefNumber] = useState('');
-  const [advancedHearingDate, setAdvancedHearingDate] = useState('');
-  const [advancedHearingTime, setAdvancedHearingTime] = useState('۱۰:۰۰');
-  const [advancedHearingLocation, setAdvancedHearingLocation] = useState('');
-  const [advancedExpertName, setAdvancedExpertName] = useState('');
-  const [advancedVerdictOutcome, setAdvancedVerdictOutcome] = useState<
-    'confirm' | 'adjust'
-  >('confirm');
-  const [advancedParallelOrigin, setAdvancedParallelOrigin] = useState<
-    'supreme_council' | 'divan'
-  >('supreme_council');
 
   const selectedAdvancedMeta = useMemo(
     () =>
@@ -471,12 +421,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   }, [pendingSavePayload, onSave]);
 
   const clearFieldError = (key: string) => {
-    setFieldErrors((prev) => {
-      if (!prev[key]) return prev;
-      const next = {...prev};
-      delete next[key];
-      return next;
-    });
+    dispatch({type: 'CLEAR_FIELD_ERROR', key});
   };
 
   const rowErrKey = (rowId: string, field: string) => `${rowId}:${field}`;
@@ -877,9 +822,12 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   };
 
   const openAuditReportEditor = (row: CaseRowDraft) => {
-    setAuditReportEditorRowId(row.rowId);
-    setAuditReportEditorDraft(row.auditReportText);
-    setAuditReportEditorHadSavedText(row.auditReportText.trim().length > 0);
+    dispatch({
+      type: 'OPEN_AUDIT_EDITOR',
+      rowId: row.rowId,
+      draft: row.auditReportText,
+      hadSavedText: row.auditReportText.trim().length > 0,
+    });
   };
 
   const saveAuditReportEditor = () => {
@@ -889,11 +837,11 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
       ...r,
       auditReportText: nextText,
     }));
-    setAuditReportEditorRowId(null);
+    dispatch({type: 'CLOSE_AUDIT_EDITOR'});
   };
 
   const cancelAuditReportEditor = () => {
-    setAuditReportEditorRowId(null);
+    dispatch({type: 'CLOSE_AUDIT_EDITOR'});
   };
 
   const validateBasicStep = (): FieldErrorMap => {
@@ -2305,95 +2253,16 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     });
   };
 
-  const renderVatFinancialSection = (row: CaseRowDraft) => {
-    const rowVatInputs = row.vatInputs ?? buildVatInputs(null);
-    const rowVatTotals = computeVatTotals(rowVatInputs);
-    const purchaseErrKey = rowErrKey(row.rowId, 'paidTaxRials');
-    const readOnlyBoxClass =
-      'w-full min-h-[42px] rounded-xl border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] px-2.5 flex items-center justify-between gap-2';
-    const creditBadge = (
-      <span className="px-1.5 py-0.5 rounded-md bg-[var(--p-warning-bg)] text-[var(--p-warning-text)] text-[10px] font-bold shrink-0">
-        اعتبار
-      </span>
-    );
-    const renderVatInput = (
-      field: VatFieldKey,
-      label: string,
-      required = false,
-      errKey?: string,
-      placeholder?: string,
-    ) => (
-      <div className="min-w-0">
-        <label className="block text-xs font-semibold text-[var(--p-text)] mb-1 leading-snug">
-          {label}{' '}
-          {required && <span className="text-[var(--p-error)]">*</span>}
-        </label>
-        <FormattedNumberInput
-          compact
-          unitLabel=""
-          value={rowVatInputs[field]}
-          disabled={!isEditing}
-          onChange={(val) => setVatField(row.rowId, field, val)}
-          ariaLabel={label}
-          placeholder={placeholder}
-          className={errKey && fieldErrors[errKey] ? 'border-[var(--p-error)]' : ''}
-        />
-        {errKey && renderFieldError(errKey)}
-      </div>
-    );
-    return (
-      <div className="w-full max-w-5xl mx-auto flex flex-col gap-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 items-start">
-          {renderVatInput('taxBase', 'مأخذ مشمول مالیات و عوارض / فروش', true)}
-          {renderVatInput('salesTax', 'جمع مالیات و عوارض فروش', true)}
-          {renderVatInput(
-            'purchaseTax',
-            'جمع مالیات و عوارض پرداختی قابل کسر خرید',
-            true,
-            purchaseErrKey,
-            'در صورت نداشتن، ۰ وارد کنید',
-          )}
-          <div className="min-w-0">
-            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1 leading-snug">
-              مانده اصل مالیات
-            </label>
-            <div className={readOnlyBoxClass}>
-              <span className="font-mono-num text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
-                {formatRials(Math.abs(rowVatTotals.difference))}
-              </span>
-              {rowVatTotals.difference < 0 ? (
-                creditBadge
-              ) : (
-                <Lock
-                  className="w-3 h-3 text-[var(--p-primary-text)] shrink-0"
-                  aria-hidden="true"
-                />
-              )}
-            </div>
-          </div>
-          {renderVatInput('penalty2636', 'اضافه می‌شود جریمه موضوع ماده ۲۶ و ۳۶')}
-          {renderVatInput('penalty37', 'اضافه می‌شود جرایم موضوع ماده ۳۷')}
-        </div>
-        <div className="min-w-0">
-          <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-            جمع کل بدهی/اعتبار
-          </label>
-          <div className="w-full min-h-[46px] rounded-xl border border-[var(--p-primary)]/35 bg-[var(--p-surface-container)] px-3 flex items-center justify-between gap-2">
-            <span className="font-mono-num text-sm font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
-              {formatRials(Math.abs(rowVatTotals.total))}
-            </span>
-            {rowVatTotals.total < 0 ? (
-              creditBadge
-            ) : (
-              <span className="px-1.5 py-0.5 rounded-md bg-[var(--p-surface-low)] text-[var(--p-text-muted)] text-[10px] font-bold shrink-0">
-                بدهی
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  };
+  const renderVatFinancialSection = (row: CaseRowDraft) => (
+    <VatFinancialSection
+      row={row}
+      isEditing={isEditing}
+      fieldErrors={fieldErrors}
+      rowErrKey={rowErrKey}
+      renderFieldError={renderFieldError}
+      onChangeVatField={setVatField}
+    />
+  );
 
   const setTerminalField = (
     rowId: string,
@@ -2421,132 +2290,13 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     });
   };
 
-  const renderTerminalFinancialSection = (row: CaseRowDraft) => {
-    const rowInputs = row.terminalInputs ?? buildTerminalInputs(null);
-    const totals = computeTerminalTotals(rowInputs);
-    const readOnlyCellClass =
-      'min-h-[32px] rounded-lg border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] px-2 flex items-center justify-between gap-1';
-    const renderCellInput = (
-      rowKey: TerminalRowKey,
-      field: TerminalRowFieldKey,
-      ariaLabel: string,
-    ) => (
-      <FormattedNumberInput
-        compact
-        unitLabel=""
-        value={rowInputs[rowKey][field]}
-        disabled={!isEditing}
-        onChange={(val) => setTerminalField(row.rowId, rowKey, field, val)}
-        ariaLabel={ariaLabel}
-      />
-    );
-    return (
-      <div className="w-full max-w-5xl mx-auto flex flex-col gap-2">
-        <div className="overflow-x-auto rounded-xl border border-[var(--p-border)]">
-          <table className="w-full text-right border-collapse min-w-[860px]">
-            <thead>
-              <tr className="bg-[var(--p-surface-low)] border-b border-[var(--p-border)] text-[11px] font-bold text-[var(--p-text)]">
-                <th className="py-2 px-2 whitespace-nowrap w-[1%]">
-                  موضوع جریمه
-                </th>
-                <th className="py-2 px-2 leading-snug min-w-[150px]">
-                  مأخذ مشمول جریمه (مجموع فروش/ صورتحساب) - سیستمی
-                </th>
-                <th className="py-2 px-2 leading-snug min-w-[150px]">
-                  مأخذ مشمول جریمه (مجموع فروش/ صورتحساب) - دستی
-                </th>
-                <th className="py-2 px-2 whitespace-nowrap min-w-[120px]">
-                  جریمه
-                </th>
-                <th className="py-2 px-2 whitespace-nowrap min-w-[110px]">
-                  میزان بخشودگی
-                </th>
-                <th className="py-2 px-2 whitespace-nowrap min-w-[140px] text-[var(--p-primary-text)]">
-                  جریمه قابل پرداخت
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--p-border)]/60 text-xs">
-              {TERMINAL_ROWS.map((def) => {
-                const calc = totals.rows[def.key];
-                return (
-                  <tr key={def.key} className="align-middle">
-                    <td className="py-1 px-2 text-[11px] font-bold text-[var(--p-text)] whitespace-nowrap">
-                      {def.label}
-                    </td>
-                    <td className="py-1 px-1.5">
-                      {renderCellInput(
-                        def.key,
-                        'systemBase',
-                        `مأخذ سیستمی - ${def.label}`,
-                      )}
-                    </td>
-                    <td className="py-1 px-1.5">
-                      {renderCellInput(
-                        def.key,
-                        'manualBase',
-                        `مأخذ دستی - ${def.label}`,
-                      )}
-                    </td>
-                    <td className="py-1 px-1.5">
-                      {renderCellInput(
-                        def.key,
-                        'penalty',
-                        `جریمه - ${def.label}`,
-                      )}
-                    </td>
-                    <td className="py-1 px-1.5">
-                      {renderCellInput(
-                        def.key,
-                        'discount',
-                        `میزان بخشودگی - ${def.label}`,
-                      )}
-                    </td>
-                    <td className="py-1 px-2">
-                      <div className={readOnlyCellClass}>
-                        <span className="font-mono-num text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
-                          {formatRials(calc.payable)}
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-              <tr className="bg-[var(--p-surface-low)]/70">
-                <td
-                  colSpan={3}
-                  className="py-1.5 px-2 text-xs font-extrabold text-[var(--p-text)]"
-                >
-                  مجموع
-                </td>
-                <td className="py-1.5 px-2">
-                  <div className={readOnlyCellClass}>
-                    <span className="font-mono-num text-xs font-extrabold text-[var(--p-text)] tabular-nums truncate">
-                      {formatRials(totals.totalPenalty)}
-                    </span>
-                  </div>
-                </td>
-                <td className="py-1.5 px-2">
-                  <div className={readOnlyCellClass}>
-                    <span className="font-mono-num text-xs font-extrabold text-[var(--p-text)] tabular-nums truncate">
-                      {formatRials(totals.totalDiscount)}
-                    </span>
-                  </div>
-                </td>
-                <td className="py-1.5 px-2">
-                  <div className={readOnlyCellClass}>
-                    <span className="font-mono-num text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
-                      {formatRials(totals.totalPayable)}
-                    </span>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    );
-  };
+  const renderTerminalFinancialSection = (row: CaseRowDraft) => (
+    <TerminalFinancialSection
+      row={row}
+      isEditing={isEditing}
+      onChangeTerminalField={setTerminalField}
+    />
+  );
 
   const setArticle169Field = (
     category: Article169CategoryKey,
@@ -2579,419 +2329,78 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
     }
   };
 
-  const renderArticle169FinancialSection = () => {
-    const totalPenalties = article169Totals.penalties;
-    const readOnlyBoxClass =
-      'w-full min-h-[42px] rounded-xl border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] px-2.5 flex items-center justify-between gap-2';
-    return (
-      <div className="w-full max-w-6xl mx-auto flex flex-col gap-2.5">
-        <div className="overflow-x-auto rounded-xl border border-[var(--p-border)]">
-          <table className="w-full text-right border-collapse min-w-[760px]">
-            <thead>
-              <tr className="bg-[var(--p-surface-low)] border-b border-[var(--p-border)] text-[11px] font-bold text-[var(--p-text)]">
-                <th className="py-2 px-2 whitespace-nowrap w-12">ردیف</th>
-                <th className="py-2 px-2 min-w-[220px]">
-                  مصادیق عدم رعایت ضوابط
-                </th>
-                <th className="py-2 px-2 whitespace-nowrap w-[1%]">
-                  تعداد صورتحساب
-                </th>
-                <th className="py-2 px-2 min-w-[180px]">
-                  مبلغ مورد معامله / صورتحساب مشمول جریمه
-                </th>
-                <th className="py-2 px-2 whitespace-nowrap w-[1%]">
-                  درصد جریمه
-                </th>
-                <th className="py-2 px-2 whitespace-nowrap w-[24%] min-w-[180px]">
-                  مبلغ جریمه
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--p-border)]/60 text-xs">
-              {ARTICLE169_CATEGORIES.map((cat, idx) => {
-                const inputs = article169Inputs[cat.key];
-                const amount = parseGroupedNumber(inputs.amount) ?? 0;
-                const penalty = Math.round((amount * cat.percent) / 100);
-                return (
-                  <tr key={cat.key} className="align-middle">
-                    <td className="py-1.5 px-2 text-center font-mono-num font-bold text-[var(--p-text-muted)] tabular-nums">
-                      {toPersianDigits(idx + 1)}
-                    </td>
-                    <td className="py-1.5 px-2 text-[11px] font-semibold text-[var(--p-text)] leading-snug">
-                      {cat.title}
-                    </td>
-                    <td className="py-1.5 px-1.5 w-[1%]">
-                      <div className="w-[96px]">
-                        <FormattedNumberInput
-                          compact
-                          unitLabel=""
-                          value={inputs.invoicesCount}
-                          disabled={!isEditing}
-                          onChange={(val) =>
-                            setArticle169Field(cat.key, 'invoicesCount', val)
-                          }
-                          ariaLabel={`تعداد صورتحساب - ${cat.title}`}
-                        />
-                      </div>
-                    </td>
-                    <td className="py-1.5 px-1.5">
-                      <FormattedNumberInput
-                        compact
-                        unitLabel=""
-                        value={inputs.amount}
-                        disabled={!isEditing}
-                        onChange={(val) =>
-                          setArticle169Field(cat.key, 'amount', val)
-                        }
-                        ariaLabel={`مبلغ مورد معامله - ${cat.title}`}
-                      />
-                    </td>
-                    <td className="py-1.5 px-2 w-[1%] text-center font-mono-num text-xs font-bold text-[var(--p-text)] tabular-nums whitespace-nowrap">
-                      {toPersianDigits(cat.percent)}٪
-                    </td>
-                    <td className="py-1.5 px-2">
-                      <div className="min-h-[36px] rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2 flex items-center justify-between gap-1">
-                        <span className="font-mono-num text-xs font-bold text-[var(--p-text)] tabular-nums truncate">
-                          {formatRials(penalty)}
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+  const renderArticle169FinancialSection = () => (
+    <Article169FinancialSection
+      article169Inputs={article169Inputs}
+      totalPenalties={article169Totals.penalties}
+      isEditing={isEditing}
+      onChangeArticle169Field={setArticle169Field}
+    />
+  );
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-start">
-          <div className="min-w-0">
-            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-              جمع کل جرائم (عدد)
-            </label>
-            <div className={readOnlyBoxClass}>
-              <span className="font-mono-num text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
-                {formatRials(totalPenalties)}
-              </span>
-              <Lock
-                className="w-3 h-3 text-[var(--p-primary-text)] shrink-0"
-                aria-hidden="true"
-              />
-            </div>
-          </div>
-          <div className="min-w-0">
-            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-              جمع (بحروف)
-            </label>
-            <div className={readOnlyBoxClass}>
-              <span className="text-xs font-bold text-[var(--p-primary-text)] leading-snug">
-                {formatRialsInWords(totalPenalties)}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  const renderWithholdingFinancialSection = (row: CaseRowDraft) => {
-    const paidKey = rowErrKey(row.rowId, 'paidTaxRials');
-    const paidTax = parseGroupedNumber(row.fieldInputs.paidTaxRials) ?? 0;
-    const remainingPrincipal = computeRemainingTaxPrincipalRials(
-      withholdingTotals.tax,
-      paidTax,
-    );
-    const total = remainingPrincipal + withholdingTotals.penalties;
-    const readOnlyBoxClass =
-      'w-full min-h-[42px] rounded-xl border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] px-2.5 flex items-center justify-between gap-2';
-    return (
-      <div className="w-full max-w-5xl mx-auto flex flex-col gap-2.5">
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5">
-          {WITHHOLDING_CATEGORIES.map((cat) => (
-            <div
-              key={cat.key}
-              className="rounded-xl border border-[var(--p-border)] overflow-hidden"
-            >
-              <div className="bg-[var(--p-surface-low)] px-3 py-1.5 border-b border-[var(--p-border)] text-xs font-bold text-[var(--p-text)]">
-                {cat.title}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-2.5 items-start">
-                {(
-                  [
-                    {field: 'payments', label: 'پرداخت های مشمول'},
-                    {field: 'tax', label: 'مالیات تکلیفی'},
-                    {field: 'penalties', label: 'جمع جرائم متعلقه'},
-                  ] as const
-                ).map((col) => (
-                  <div key={col.field} className="min-w-0">
-                    <label className="block text-[11px] font-semibold text-[var(--p-text-muted)] mb-1 truncate">
-                      {col.label}
-                    </label>
-                    <FormattedNumberInput
-                      compact
-                      unitLabel=""
-                      value={withholdingInputs[cat.key][col.field]}
-                      disabled={!isEditing}
-                      onChange={(val) =>
-                        setWithholdingField(cat.key, col.field, val)
-                      }
-                      ariaLabel={`${col.label} - ${cat.title}`}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-start pt-2 border-t border-[var(--p-border)]/60">
-          <div className="min-w-0">
-            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-              مالیات پرداختی <span className="text-[var(--p-error)]">*</span>
-            </label>
-            <FormattedNumberInput
-              compact
-              unitLabel=""
-              value={row.fieldInputs.paidTaxRials}
-              disabled={!isEditing}
-              onChange={(val) => {
-                updateRow(row.rowId, (r) => ({
-                  ...r,
-                  fieldInputs: {...r.fieldInputs, paidTaxRials: val},
-                }));
-                clearFieldError(paidKey);
-              }}
-              ariaLabel="مالیات پرداختی"
-              className={fieldErrors[paidKey] ? 'border-[var(--p-error)]' : ''}
-            />
-            {renderFieldError(paidKey)}
-          </div>
-          <div className="min-w-0">
-            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-              مانده اصل مالیات
-            </label>
-            <div className={readOnlyBoxClass}>
-              <span className="font-mono-num text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
-                {formatRials(remainingPrincipal)}
-              </span>
-              <Lock
-                className="w-3 h-3 text-[var(--p-primary-text)] shrink-0"
-                aria-hidden="true"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-start pt-1">
-          <div className="min-w-0">
-            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-              مالیات کل
-            </label>
-            <div className={readOnlyBoxClass}>
-              <span className="font-mono-num text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
-                {formatRials(total)}
-              </span>
-              <Lock
-                className="w-3 h-3 text-[var(--p-primary-text)] shrink-0"
-                aria-hidden="true"
-              />
-            </div>
-          </div>
-          <div className="min-w-0">
-            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-              مالیات کل (بحروف)
-            </label>
-            <div className={readOnlyBoxClass}>
-              <span className="text-xs font-bold text-[var(--p-primary-text)] leading-snug">
-                {formatRialsInWords(total)}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {isNewCaseDetailsStep && (
-          <div className="min-w-0">
-            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-              توضیحات:
-            </label>
-            <textarea
-              rows={2}
-              disabled={!isEditing}
-              value={row.notes}
-              onChange={(e) =>
-                updateRow(row.rowId, (r) => ({
-                  ...r,
-                  notes: e.target.value,
-                }))
-              }
-              placeholder="توضیحات تکمیلی..."
-              className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 disabled:opacity-60 resize-none"
-            />
-          </div>
-        )}
-      </div>
-    );
-  };
+  const renderWithholdingFinancialSection = (row: CaseRowDraft) => (
+    <WithholdingFinancialSection
+      row={row}
+      withholdingInputs={withholdingInputs}
+      withholdingTotals={withholdingTotals}
+      isEditing={isEditing}
+      isNewCaseDetailsStep={isNewCaseDetailsStep}
+      fieldErrors={fieldErrors}
+      rowErrKey={rowErrKey}
+      renderFieldError={renderFieldError}
+      onChangeWithholdingField={setWithholdingField}
+      onChangePaidTax={(rowId, paidKey, val) => {
+        updateRow(rowId, (r) => ({
+          ...r,
+          fieldInputs: {...r.fieldInputs, paidTaxRials: val},
+        }));
+        clearFieldError(paidKey);
+      }}
+      onChangeNotes={(rowId, notes) =>
+        updateRow(rowId, (r) => ({...r, notes}))
+      }
+    />
+  );
 
   const renderSalaryFinancialSection = (row: CaseRowDraft) => {
-    const baseKey = rowErrKey(row.rowId, 'taxableIncomeRials');
-    const taxKey = rowErrKey(row.rowId, 'assessedTaxRials');
-    const paidKey = rowErrKey(row.rowId, 'paidTaxRials');
-    const assessedTax = parseGroupedNumber(row.fieldInputs.assessedTaxRials) ?? 0;
-    const paidTax = parseGroupedNumber(row.fieldInputs.paidTaxRials) ?? 0;
-    const remainingPrincipal = computeRemainingTaxPrincipalRials(
-      assessedTax,
-      paidTax,
-    );
-    const pen197 = parseGroupedNumber(pen197Input) ?? 0;
-    const pen199 = parseGroupedNumber(pen199Input) ?? 0;
-    const totalDebt = remainingPrincipal + pen197 + pen199;
-    const syncSalaryPenalties = (next197: string, next199: string) => {
+    const syncSalaryPenalties = (
+      rowId: string,
+      next197: string,
+      next199: string,
+    ) => {
       const total =
         (parseGroupedNumber(next197) ?? 0) + (parseGroupedNumber(next199) ?? 0);
-      updateRow(row.rowId, (r) => ({
+      updateRow(rowId, (r) => ({
         ...r,
         fieldInputs: {...r.fieldInputs, taxPenaltiesRials: String(total)},
       }));
     };
-    const readOnlyBoxClass =
-      'w-full min-h-[42px] rounded-xl border border-[var(--p-primary)]/30 bg-[var(--p-surface-container)] px-2.5 flex items-center justify-between gap-2';
 
     return (
-      <div className="w-full max-w-3xl mx-auto flex flex-col gap-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-          <div className="min-w-0">
-            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-              ماخذ محاسبه مالیات{' '}
-              <span className="text-[var(--p-error)]">*</span>
-            </label>
-            <FormattedNumberInput
-              compact
-              unitLabel=""
-              value={row.fieldInputs.taxableIncomeRials}
-              disabled={!isEditing}
-              onChange={(val) => {
-                updateRow(row.rowId, (r) => ({
-                  ...r,
-                  fieldInputs: {...r.fieldInputs, taxableIncomeRials: val},
-                }));
-                clearFieldError(baseKey);
-              }}
-              ariaLabel="ماخذ محاسبه مالیات"
-              className={fieldErrors[baseKey] ? 'border-[var(--p-error)]' : ''}
-            />
-            {renderFieldError(baseKey)}
-          </div>
-          <div className="min-w-0">
-            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-              مالیات متعلق <span className="text-[var(--p-error)]">*</span>
-            </label>
-            <FormattedNumberInput
-              compact
-              unitLabel=""
-              value={row.fieldInputs.assessedTaxRials}
-              disabled={!isEditing}
-              onChange={(val) => {
-                updateRow(row.rowId, (r) => ({
-                  ...r,
-                  fieldInputs: {...r.fieldInputs, assessedTaxRials: val},
-                }));
-                clearFieldError(taxKey);
-              }}
-              ariaLabel="مالیات متعلق"
-              className={fieldErrors[taxKey] ? 'border-[var(--p-error)]' : ''}
-            />
-            {renderFieldError(taxKey)}
-          </div>
-        </div>
-
-        <div className="pt-2 border-t border-[var(--p-border)]/60">
-          <p className="text-xs font-bold text-[var(--p-text-muted)] mb-2">
-            کسر می‌شود:
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-            <div className="min-w-0">
-              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-                مالیات پرداخت شده{' '}
-                <span className="text-[var(--p-error)]">*</span>
-              </label>
-              <FormattedNumberInput
-                compact
-                unitLabel=""
-                value={row.fieldInputs.paidTaxRials}
-                disabled={!isEditing}
-                onChange={(val) => {
-                  updateRow(row.rowId, (r) => ({
-                    ...r,
-                    fieldInputs: {...r.fieldInputs, paidTaxRials: val},
-                  }));
-                  clearFieldError(paidKey);
-                }}
-                ariaLabel="مالیات پرداخت شده"
-                className={fieldErrors[paidKey] ? 'border-[var(--p-error)]' : ''}
-              />
-              {renderFieldError(paidKey)}
-            </div>
-            <div className="min-w-0">
-              <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-                مانده اصل مالیات
-              </label>
-              <div className={readOnlyBoxClass}>
-                <span className="font-mono-num text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums truncate">
-                  {formatRials(remainingPrincipal)}
-                </span>
-                <Lock
-                  className="w-3 h-3 text-[var(--p-primary-text)] shrink-0"
-                  aria-hidden="true"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="pt-2 border-t border-[var(--p-border)]/60 grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-          <div className="min-w-0">
-            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-              جریمه موضوع ماده ۱۹۷
-            </label>
-            <FormattedNumberInput
-              compact
-              unitLabel=""
-              value={pen197Input}
-              disabled={!isEditing}
-              onChange={(val) => {
-                setPen197Input(val);
-                syncSalaryPenalties(val, pen199Input);
-              }}
-              ariaLabel="جریمه موضوع ماده ۱۹۷"
-            />
-          </div>
-          <div className="min-w-0">
-            <label className="block text-xs font-semibold text-[var(--p-text)] mb-1">
-              جریمه موضوع ماده ۱۹۹
-            </label>
-            <FormattedNumberInput
-              compact
-              unitLabel=""
-              value={pen199Input}
-              disabled={!isEditing}
-              onChange={(val) => {
-                setPen199Input(val);
-                syncSalaryPenalties(pen197Input, val);
-              }}
-              ariaLabel="جریمه موضوع ماده ۱۹۹"
-            />
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-[var(--p-surface-container)] border border-[var(--p-primary)]/30 px-3.5 py-2.5 flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[var(--p-text)]">
-            مجموع بدهی
-          </span>
-          <span className="font-mono-num text-lg font-extrabold text-[var(--p-primary-text)] tabular-nums">
-            {formatRials(totalDebt)}
-          </span>
-        </div>
-      </div>
+      <SalaryFinancialSection
+        row={row}
+        pen197Input={pen197Input}
+        pen199Input={pen199Input}
+        isEditing={isEditing}
+        fieldErrors={fieldErrors}
+        rowErrKey={rowErrKey}
+        renderFieldError={renderFieldError}
+        onChangeRowField={(rowId, field, errKey, val) => {
+          updateRow(rowId, (r) => ({
+            ...r,
+            fieldInputs: {...r.fieldInputs, [field]: val},
+          }));
+          clearFieldError(errKey);
+        }}
+        onChangePen197={(rowId, val) => {
+          setPen197Input(val);
+          syncSalaryPenalties(rowId, val, pen199Input);
+        }}
+        onChangePen199={(rowId, val) => {
+          setPen199Input(val);
+          syncSalaryPenalties(rowId, pen197Input, val);
+        }}
+      />
     );
   };
 

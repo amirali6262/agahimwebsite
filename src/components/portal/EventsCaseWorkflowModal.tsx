@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useReducer, useRef} from 'react';
 import {useModalAccessibility} from '../../hooks/useModalAccessibility';
 import {createId} from '../../utils/ids';
 import {
@@ -35,7 +35,6 @@ import {
   TaxCaseNumbersSnapshot,
 } from '../../types/tax';
 import {
-  buildPerformanceFinalFormState,
   computePerformanceFinalForm,
   PerformanceFinalFormState,
   performanceFinalFormToBreakdown,
@@ -60,9 +59,7 @@ import {getFinalSheetAutoPayments} from '../../utils/casePayments';
 import {
   addDaysToJalali,
   addDeadlineDays,
-  formatGroupedDigits,
   formatRials,
-  formatRialsInWords,
   getTodayJalali,
   getTodayJalaliString,
   parseGroupedNumber,
@@ -78,16 +75,12 @@ import {
   inputsToValues,
   WithholdingFinalFieldKey,
   WithholdingFinalInputs,
-  buildWithholdingFinalInputs,
   computeWithholdingFinal,
   SalaryFinalFieldKey,
   SalaryFinalInputs,
-  buildSalaryFinalInputs,
   computeSalaryFinal,
   Article169FinalFieldKey,
   Article169FinalInputs,
-  ARTICLE169_FINAL_ROWS,
-  buildArticle169FinalInputs,
   computeArticle169Final,
 } from './events-workflow/figureInputs';
 import {
@@ -103,6 +96,20 @@ import {WorkflowDrawers} from './events-workflow/WorkflowDrawers';
 import {BoardReinviteSection} from './events-workflow/BoardReinviteSection';
 import {OptionalMetaFields} from './events-workflow/OptionalMetaFields';
 import {WorkflowFooter} from './events-workflow/WorkflowFooter';
+import {
+  createInitialEventsWorkflowState,
+  EventsWorkflowAction,
+  eventsWorkflowReducer,
+  EventsWorkflowState,
+  WorkflowValueUpdater,
+} from './events-workflow/eventsWorkflowReducer';
+import {
+  Article169FinalSheetTable,
+  FinalAutoBox,
+  FinalReadOnlyField,
+  SalaryFinalSheetTable,
+  WithholdingFinalSheetTable,
+} from './events-workflow/FinalSheetTables';
 
 interface EventsCaseWorkflowModalProps {
   businessName: string;
@@ -137,6 +144,217 @@ interface EventsCaseWorkflowModalProps {
   onOpenSpecialistReferral?: (taxCase: TaxCase) => void;
 }
 
+interface InitArgs {
+  taxCase: TaxCase;
+  entityType?: EntityType;
+  initialSelectedEventType?: CaseEventType;
+  initialStepCursor?: number;
+  insertBeforeEventId?: string;
+  todayStr: string;
+  defaultFutureHearing: string;
+}
+
+function initEventsWorkflowStateFromProps(args: InitArgs): EventsWorkflowState {
+  const {
+    taxCase,
+    entityType,
+    initialSelectedEventType,
+    initialStepCursor,
+    insertBeforeEventId,
+    todayStr,
+    defaultFutureHearing,
+  } = args;
+  const activeEvents = (taxCase.events ?? []).filter((e) => !e.voided);
+  const insertIdx = insertBeforeEventId
+    ? activeEvents.findIndex((e) => e.id === insertBeforeEventId)
+    : -1;
+  const isInsert = insertIdx !== -1;
+  const targetAfter = isInsert ? activeEvents[insertIdx] : null;
+  const cursor = isInsert
+    ? insertIdx
+    : initialStepCursor !== undefined
+      ? Math.max(0, Math.min(initialStepCursor, activeEvents.length))
+      : activeEvents.length;
+  const isPast = !isInsert && cursor < activeEvents.length;
+  const editingEvt = isPast ? activeEvents[cursor] : null;
+  const prefixIds = new Set(activeEvents.slice(0, cursor).map((e) => e.id));
+  const ctxCase: TaxCase =
+    isPast || isInsert
+      ? {
+          ...taxCase,
+          events: (taxCase.events ?? []).filter(
+            (e) => e.voided || prefixIds.has(e.id),
+          ),
+        }
+      : taxCase;
+  const initDerived = deriveTaxCaseState(ctxCase, todayStr, entityType);
+  const baseSpec = buildStageSpec(initDerived, taxCase.notificationType);
+  let initSpec: StageQuestionSpec = baseSpec;
+  if (
+    !isInsert &&
+    initDerived.stageId === 'final_sheet_issued' &&
+    !initDerived.hasFinalSheetAfterArt251Adjust
+  ) {
+    const shortcutType = editingEvt ? editingEvt.type : initialSelectedEventType;
+    const shortcutOpt = shortcutType
+      ? FINAL_SHEET_EXECUTIVE_SHORTCUT_OPTIONS[shortcutType]
+      : undefined;
+    if (shortcutOpt) {
+      initSpec = {question: shortcutOpt.title, options: [shortcutOpt]};
+    }
+  } else if (isInsert && targetAfter) {
+    if (targetAfter.type === 'board_verdict') {
+      initSpec = {
+        ...baseSpec,
+        options: baseSpec.options.filter(
+          (o) => o.eventType === 'board_expert_order',
+        ),
+      };
+    } else if (targetAfter.type === 'art238_result') {
+      initSpec = {
+        ...baseSpec,
+        options: baseSpec.options.filter(
+          (o) => o.eventType === 'art238_expert_order',
+        ),
+      };
+    } else {
+      const nonDup = baseSpec.options.filter(
+        (o) => o.eventType !== targetAfter.type,
+      );
+      initSpec = {
+        ...baseSpec,
+        options: nonDup.length > 0 ? nonDup : baseSpec.options,
+      };
+    }
+  }
+
+  const isGuided =
+    !isInsert &&
+    !editingEvt &&
+    POST_FINAL_SHEET_CONFIG.allowArt251Bis &&
+    initDerived.art251TrackStatus === 'pending' &&
+    !initDerived.hasSupremeCouncilVisited &&
+    !initDerived.hasDivanFinalComplaintRejected &&
+    (initDerived.stageId === 'final_sheet_issued' ||
+      initDerived.stageId === 'art251_pending') &&
+    initDerived.allowedActions.some((a) => a.eventType === 'supreme_complaint') &&
+    initDerived.allowedActions.some((a) => a.eventType === 'art251_verdict');
+  const isDual =
+    !isInsert &&
+    !editingEvt &&
+    !isGuided &&
+    POST_FINAL_SHEET_CONFIG.allowArt251Bis &&
+    (initDerived.stageId === 'final_sheet_issued' ||
+      initDerived.stageId === 'board_parallel_divan_confirmed' ||
+      initDerived.stageId === 'supreme_council_pending' ||
+      initDerived.stageId === 'board_parallel_waiting_invite' ||
+      initDerived.stageId === 'board_parallel_invited' ||
+      initDerived.stageId === 'divan_pending' ||
+      initDerived.stageId === 'divan_recomplaint_pending' ||
+      initDerived.stageId === 'divan_official_expert_pending');
+  const allowedSet = new Set(initDerived.allowedActions.map((a) => a.eventType));
+  const initOptions: StageQuestionOption[] = isGuided
+    ? [
+        {
+          id: 'art251_verdict_confirm',
+          title: '',
+          subtitle: '',
+          eventType: 'art251_verdict',
+          verdictOutcome: 'confirm_as_is',
+          previewText: '',
+        },
+        {
+          id: 'art251_verdict_adjust',
+          title: '',
+          subtitle: '',
+          eventType: 'art251_verdict',
+          verdictOutcome: 'adjust',
+          previewText: '',
+        },
+        ...(allowedSet.has('supreme_complaint')
+          ? [
+              {
+                id: 'supreme_complaint_parallel',
+                title: '',
+                subtitle: '',
+                eventType: 'supreme_complaint' as CaseEventType,
+                previewText: '',
+              },
+            ]
+          : []),
+        ...initSpec.options.filter(
+          (o) =>
+            o.eventType !== 'art251_verdict' &&
+            o.eventType !== 'art251_objection' &&
+            o.eventType !== 'supreme_complaint',
+        ),
+      ]
+    : isDual
+      ? [
+          ...initSpec.options.filter(
+            (o) =>
+              o.eventType !== 'art251_objection' &&
+              o.eventType !== 'art251_verdict',
+          ),
+          ...(initDerived.art251TrackStatus === 'not_filed' &&
+          allowedSet.has('art251_objection')
+            ? [
+                {
+                  id: 'art251_objection_dual',
+                  title: '',
+                  subtitle: '',
+                  eventType: 'art251_objection' as CaseEventType,
+                  previewText: '',
+                },
+              ]
+            : initDerived.art251TrackStatus === 'pending' &&
+                allowedSet.has('art251_verdict')
+              ? [
+                  {
+                    id: 'art251_verdict_dual',
+                    title: '',
+                    subtitle: '',
+                    eventType: 'art251_verdict' as CaseEventType,
+                    verdictOutcome: 'confirm_as_is' as const,
+                    previewText: '',
+                  },
+                ]
+              : []),
+        ]
+      : initSpec.options;
+
+  let priorInvite: TaxCaseEvent | null = null;
+  if (isInsert) {
+    for (
+      let i = Math.min(cursor - 1, activeEvents.length - 1);
+      i >= 0;
+      i--
+    ) {
+      if (activeEvents[i].type === 'board_invite') {
+        priorInvite = activeEvents[i];
+        break;
+      }
+    }
+  }
+
+  return createInitialEventsWorkflowState({
+    taxCase,
+    editingEvent: editingEvt,
+    derived: initDerived,
+    initialSelectedOptionId: findMatchingOptionId(
+      initOptions,
+      editingEvt,
+      initialSelectedEventType,
+    ),
+    initialStepCursor: cursor,
+    insertBeforeEventId,
+    targetAfterEvent: targetAfter,
+    priorInviteEvent: priorInvite,
+    todayStr,
+    defaultFutureHearing,
+  });
+}
+
 export const EventsCaseWorkflowModal: React.FC<
   EventsCaseWorkflowModalProps
 > = ({
@@ -156,20 +374,233 @@ export const EventsCaseWorkflowModal: React.FC<
   onPreviewAttachment,
   onOpenSpecialistReferral,
 }) => {
-  const [isObjectionEditorOpen, setIsObjectionEditorOpen] = useState(false);
-  const [objectionEditorDraft, setObjectionEditorDraft] = useState('');
-  const [objectionEditorHadSavedText, setObjectionEditorHadSavedText] =
-    useState(false);
+  const today = getTodayJalali();
+  const todayStr = getTodayJalaliString();
+  const defaultFutureHearing = addDaysToJalali(today.jy, today.jm, today.jd, 15);
+
+  const [workflowState, dispatch] = useReducer(
+    eventsWorkflowReducer,
+    {
+      taxCase,
+      entityType,
+      initialSelectedEventType,
+      initialStepCursor,
+      insertBeforeEventId,
+      todayStr,
+      defaultFutureHearing,
+    },
+    initEventsWorkflowStateFromProps,
+  );
+
+  const setField = useCallback(
+    <K extends keyof EventsWorkflowState>(
+      field: K,
+      value: WorkflowValueUpdater<EventsWorkflowState[K]>,
+    ) => {
+      dispatch({type: 'SET_FIELD', field, value} as EventsWorkflowAction);
+    },
+    [],
+  );
+
+  const {
+    isObjectionEditorOpen,
+    objectionEditorDraft,
+    objectionEditorHadSavedText,
+    activeInsertBeforeId,
+    stepCursor,
+    art251VerdictOutcomeChoice,
+    selectedOptionId,
+    eventDate,
+    notificationDate,
+    issueDate,
+    documentNumber,
+    finalSheetPenaltiesRials,
+    finalSheetPenaltyWaiverRials,
+    fsArt190,
+    fsArt192,
+    fsArt193Bal,
+    fsArt193Books,
+    fsArt272,
+    withholdingFinalInputs,
+    performanceFinalInputs,
+    article169FinalInputs,
+    salaryFinalInputs,
+    newAssessmentNumber,
+    newAssessmentIssueDate,
+    newAssessmentNotificationDate,
+    description,
+    objectionText,
+    outOfDeadlineNote,
+    selectedFile,
+    existingAttachment,
+    expertName,
+    expertExecutionDate,
+    expertResult,
+    hearingDate,
+    hearingTime,
+    hearingLocation,
+    taxAdministrationApproved,
+    reinviteNotificationDate,
+    reinviteHearingDate,
+    reinviteHearingTime,
+    reinviteHearingLocation,
+    reinviteDocumentNumber,
+    objector,
+    residency,
+    closingReason,
+    closingReasonNote,
+    executionAmountInput,
+    installmentAmountInput,
+    installmentCountInput,
+    installmentStartDate,
+    forgivenPenaltyInput,
+    executiveAdjustedAmountInput,
+    showAllFinancialFields,
+    menuOpen,
+    historyOpen,
+    voidPanelOpen,
+    voidReason,
+    voidError,
+    isSubmitting,
+    submitError,
+    saveSuccessMsg,
+    pendingBranchVoidCount,
+    confirmDeleteStep,
+    showErrors,
+    figuresInputs,
+  } = workflowState;
+
+  const setIsObjectionEditorOpen = (v: WorkflowValueUpdater<boolean>) =>
+    setField('isObjectionEditorOpen', v);
+  const setObjectionEditorDraft = (v: WorkflowValueUpdater<string>) =>
+    setField('objectionEditorDraft', v);
+  const setObjectionEditorHadSavedText = (v: WorkflowValueUpdater<boolean>) =>
+    setField('objectionEditorHadSavedText', v);
+  const setArt251VerdictOutcomeChoice = (
+    v: WorkflowValueUpdater<'confirm_as_is' | 'adjust'>,
+  ) => setField('art251VerdictOutcomeChoice', v);
+  const setEventDate = (v: WorkflowValueUpdater<string>) =>
+    setField('eventDate', v);
+  const setNotificationDate = (v: WorkflowValueUpdater<string>) =>
+    setField('notificationDate', v);
+  const setIssueDate = (v: WorkflowValueUpdater<string>) =>
+    setField('issueDate', v);
+  const setDocumentNumber = (v: WorkflowValueUpdater<string>) =>
+    setField('documentNumber', v);
+  const setFinalSheetPenaltiesRials = (v: WorkflowValueUpdater<string>) =>
+    setField('finalSheetPenaltiesRials', v);
+  const setFinalSheetPenaltyWaiverRials = (v: WorkflowValueUpdater<string>) =>
+    setField('finalSheetPenaltyWaiverRials', v);
+  const setFsArt190 = (v: WorkflowValueUpdater<string>) =>
+    setField('fsArt190', v);
+  const setFsArt192 = (v: WorkflowValueUpdater<string>) =>
+    setField('fsArt192', v);
+  const setFsArt193Bal = (v: WorkflowValueUpdater<string>) =>
+    setField('fsArt193Bal', v);
+  const setFsArt193Books = (v: WorkflowValueUpdater<string>) =>
+    setField('fsArt193Books', v);
+  const setFsArt272 = (v: WorkflowValueUpdater<string>) =>
+    setField('fsArt272', v);
+  const setWithholdingFinalInputs = (
+    v: WorkflowValueUpdater<WithholdingFinalInputs>,
+  ) => setField('withholdingFinalInputs', v);
+  const setPerformanceFinalInputs = (
+    v: WorkflowValueUpdater<PerformanceFinalFormState>,
+  ) => setField('performanceFinalInputs', v);
+  const setArticle169FinalInputs = (
+    v: WorkflowValueUpdater<Article169FinalInputs>,
+  ) => setField('article169FinalInputs', v);
+  const setSalaryFinalInputs = (v: WorkflowValueUpdater<SalaryFinalInputs>) =>
+    setField('salaryFinalInputs', v);
+  const setDescription = (v: WorkflowValueUpdater<string>) =>
+    setField('description', v);
+  const setOutOfDeadlineNote = (v: WorkflowValueUpdater<string>) =>
+    setField('outOfDeadlineNote', v);
+  const setSelectedFile = (v: WorkflowValueUpdater<File | null>) =>
+    setField('selectedFile', v);
+  const setExistingAttachment = (
+    v: WorkflowValueUpdater<AttachmentMeta | null>,
+  ) => setField('existingAttachment', v);
+  const setExpertName = (v: WorkflowValueUpdater<string>) =>
+    setField('expertName', v);
+  const setExpertExecutionDate = (v: WorkflowValueUpdater<string>) =>
+    setField('expertExecutionDate', v);
+  const setExpertResult = (v: WorkflowValueUpdater<string>) =>
+    setField('expertResult', v);
+  const setHearingDate = (v: WorkflowValueUpdater<string>) =>
+    setField('hearingDate', v);
+  const setHearingTime = (v: WorkflowValueUpdater<string>) =>
+    setField('hearingTime', v);
+  const setHearingLocation = (v: WorkflowValueUpdater<string>) =>
+    setField('hearingLocation', v);
+  const setTaxAdministrationApproved = (v: WorkflowValueUpdater<boolean>) =>
+    setField('taxAdministrationApproved', v);
+  const setReinviteNotificationDate = (v: WorkflowValueUpdater<string>) =>
+    setField('reinviteNotificationDate', v);
+  const setReinviteHearingDate = (v: WorkflowValueUpdater<string>) =>
+    setField('reinviteHearingDate', v);
+  const setReinviteHearingTime = (v: WorkflowValueUpdater<string>) =>
+    setField('reinviteHearingTime', v);
+  const setReinviteHearingLocation = (v: WorkflowValueUpdater<string>) =>
+    setField('reinviteHearingLocation', v);
+  const setReinviteDocumentNumber = (v: WorkflowValueUpdater<string>) =>
+    setField('reinviteDocumentNumber', v);
+  const setObjector = (v: WorkflowValueUpdater<CaseObjectorParty>) =>
+    setField('objector', v);
+  const setResidency = (v: WorkflowValueUpdater<DivanResidencyType>) =>
+    setField('residency', v);
+  const setClosingReason = (v: WorkflowValueUpdater<CaseClosingReason>) =>
+    setField('closingReason', v);
+  const setClosingReasonNote = (v: WorkflowValueUpdater<string>) =>
+    setField('closingReasonNote', v);
+  const setExecutionAmountInput = (v: WorkflowValueUpdater<string>) =>
+    setField('executionAmountInput', v);
+  const setInstallmentAmountInput = (v: WorkflowValueUpdater<string>) =>
+    setField('installmentAmountInput', v);
+  const setInstallmentCountInput = (v: WorkflowValueUpdater<string>) =>
+    setField('installmentCountInput', v);
+  const setInstallmentStartDate = (v: WorkflowValueUpdater<string>) =>
+    setField('installmentStartDate', v);
+  const setForgivenPenaltyInput = (v: WorkflowValueUpdater<string>) =>
+    setField('forgivenPenaltyInput', v);
+  const setExecutiveAdjustedAmountInput = (v: WorkflowValueUpdater<string>) =>
+    setField('executiveAdjustedAmountInput', v);
+  const setShowAllFinancialFields = (v: WorkflowValueUpdater<boolean>) =>
+    setField('showAllFinancialFields', v);
+  const setMenuOpen = (v: WorkflowValueUpdater<boolean>) =>
+    setField('menuOpen', v);
+  const setHistoryOpen = (v: WorkflowValueUpdater<boolean>) =>
+    setField('historyOpen', v);
+  const setVoidPanelOpen = (v: WorkflowValueUpdater<boolean>) =>
+    setField('voidPanelOpen', v);
+  const setVoidReason = (v: WorkflowValueUpdater<string>) =>
+    setField('voidReason', v);
+  const setVoidError = (v: WorkflowValueUpdater<string>) =>
+    setField('voidError', v);
+  const setIsSubmitting = (v: WorkflowValueUpdater<boolean>) =>
+    setField('isSubmitting', v);
+  const setSubmitError = useCallback(
+    (v: WorkflowValueUpdater<string>) => setField('submitError', v),
+    [setField],
+  );
+  const setSaveSuccessMsg = (v: WorkflowValueUpdater<string>) =>
+    setField('saveSuccessMsg', v);
+  const setPendingBranchVoidCount = (v: WorkflowValueUpdater<number>) =>
+    setField('pendingBranchVoidCount', v);
+  const setConfirmDeleteStep = (v: WorkflowValueUpdater<boolean>) =>
+    setField('confirmDeleteStep', v);
+  const setShowErrors = (v: WorkflowValueUpdater<boolean>) =>
+    setField('showErrors', v);
+  const setFiguresInputs = (v: WorkflowValueUpdater<FiguresInputMap>) =>
+    setField('figuresInputs', v);
+
   const dialogRef = useModalAccessibility<HTMLDivElement>(true, () => {
     if (isObjectionEditorOpen) {
-      setIsObjectionEditorOpen(false);
+      dispatch({type: 'CLOSE_OBJECTION_EDITOR'});
       return;
     }
     onClose();
   });
-  const today = getTodayJalali();
-  const todayStr = getTodayJalaliString();
-  const defaultFutureHearing = addDaysToJalali(today.jy, today.jm, today.jd, 15);
 
   const tipActiveEvents = useMemo(
     () => (taxCase.events ?? []).filter((e) => !e.voided),
@@ -181,9 +612,6 @@ export const EventsCaseWorkflowModal: React.FC<
   );
 
   // When set, we are inserting missed intermediate event(s) right before active event with this ID.
-  const [activeInsertBeforeId, setActiveInsertBeforeId] = useState<
-    string | undefined
-  >(() => insertBeforeEventId);
   const insertBeforeIdx = useMemo(
     () =>
       activeInsertBeforeId
@@ -195,19 +623,10 @@ export const EventsCaseWorkflowModal: React.FC<
   const targetAfterEvent = isInsertBeforeMode
     ? tipActiveEvents[insertBeforeIdx]
     : null;
+  const defaultInsertEventDate = targetAfterEvent?.eventDate ?? todayStr;
 
   // Cursor across recorded active events [0 .. tipActiveEvents.length].
   // stepCursor === tipActiveEvents.length means creating a new event at the tip.
-  const [stepCursor, setStepCursor] = useState<number>(() => {
-    if (insertBeforeEventId) {
-      const idx = tipActiveEvents.findIndex((e) => e.id === insertBeforeEventId);
-      if (idx !== -1) return idx;
-    }
-    if (initialStepCursor !== undefined) {
-      return Math.max(0, Math.min(initialStepCursor, tipActiveEvents.length));
-    }
-    return tipActiveEvents.length;
-  });
   const clampedCursor = Math.min(stepCursor, tipActiveEvents.length);
   const isEditingPastEvent =
     !isInsertBeforeMode && clampedCursor < tipActiveEvents.length;
@@ -292,10 +711,6 @@ export const EventsCaseWorkflowModal: React.FC<
     editingEvent,
     initialSelectedEventType,
   ]);
-
-  const [art251VerdictOutcomeChoice, setArt251VerdictOutcomeChoice] = useState<
-    'confirm_as_is' | 'adjust'
-  >('confirm_as_is');
 
   const isGuidedArt251VerdictStage =
     !isInsertBeforeMode &&
@@ -447,248 +862,6 @@ export const EventsCaseWorkflowModal: React.FC<
     ],
   );
 
-  const [selectedOptionId, setSelectedOptionId] = useState<string>(() =>
-    findMatchingOptionId(
-      isGuidedArt251VerdictStage
-        ? [...guidedArt251PrimaryOptions, ...guidedArt251SecondaryOptions]
-        : isDualTrackStage
-          ? [...mainTrackOptions, ...art251TrackOptions]
-          : stageSpec.options,
-      editingEvent,
-      initialSelectedEventType,
-    ),
-  );
-
-  const defaultInsertEventDate = targetAfterEvent?.eventDate ?? todayStr;
-  const priorInviteEvent = useMemo(() => {
-    if (!isInsertBeforeMode) return null;
-    for (let i = Math.min(clampedCursor - 1, tipActiveEvents.length - 1); i >= 0; i--) {
-      if (tipActiveEvents[i].type === 'board_invite') {
-        return tipActiveEvents[i];
-      }
-    }
-    return null;
-  }, [isInsertBeforeMode, clampedCursor, tipActiveEvents]);
-
-  // Common event fields
-  const [eventDate, setEventDate] = useState(
-    () => editingEvent?.eventDate ?? defaultInsertEventDate,
-  );
-  const [notificationDate, setNotificationDate] = useState(
-    () =>
-      editingEvent?.notificationDate ??
-      editingEvent?.eventDate ??
-      defaultInsertEventDate,
-  );
-  const [issueDate, setIssueDate] = useState(
-    () =>
-      editingEvent?.issueDate ??
-      editingEvent?.eventDate ??
-      defaultInsertEventDate,
-  );
-  const [documentNumber, setDocumentNumber] = useState(
-    () => editingEvent?.documentNumber ?? '',
-  );
-  const [finalSheetPenaltiesRials, setFinalSheetPenaltiesRials] = useState(
-    () =>
-      editingEvent?.finalSheetPenaltiesRials !== undefined
-        ? String(editingEvent.finalSheetPenaltiesRials)
-        : '',
-  );
-  const [finalSheetPenaltyWaiverRials, setFinalSheetPenaltyWaiverRials] =
-    useState(() =>
-      editingEvent?.finalSheetPenaltyWaiverRials !== undefined
-        ? String(editingEvent.finalSheetPenaltyWaiverRials)
-        : '',
-    );
-  const [fsArt190, setFsArt190] = useState(() =>
-    editingEvent?.finalSheetPenaltyBreakdown?.article190Rials !== undefined
-      ? String(editingEvent.finalSheetPenaltyBreakdown.article190Rials)
-      : '',
-  );
-  const [fsArt192, setFsArt192] = useState(() =>
-    editingEvent?.finalSheetPenaltyBreakdown?.article192Rials !== undefined
-      ? String(editingEvent.finalSheetPenaltyBreakdown.article192Rials)
-      : '',
-  );
-  const [fsArt193Bal, setFsArt193Bal] = useState(() =>
-    editingEvent?.finalSheetPenaltyBreakdown?.article193BalanceSheetRials !== undefined
-      ? String(editingEvent.finalSheetPenaltyBreakdown.article193BalanceSheetRials)
-      : '',
-  );
-  const [fsArt193Books, setFsArt193Books] = useState(() =>
-    editingEvent?.finalSheetPenaltyBreakdown?.article193BooksRials !== undefined
-      ? String(editingEvent.finalSheetPenaltyBreakdown.article193BooksRials)
-      : '',
-  );
-  const [fsArt272, setFsArt272] = useState(() =>
-    editingEvent?.finalSheetPenaltyBreakdown?.article272AuditRials !== undefined
-      ? String(editingEvent.finalSheetPenaltyBreakdown.article272AuditRials)
-      : '',
-  );
-  // برگ قطعی مالیات تکلیفی: جدول «محاسبه مالیات تکلیفی»
-  const [withholdingFinalInputs, setWithholdingFinalInputs] =
-    useState<WithholdingFinalInputs>(() =>
-      buildWithholdingFinalInputs(
-        editingEvent?.finalSheetWithholdingBreakdown,
-        editingEvent?.figures ?? derived.effectiveFigures,
-      ),
-    );
-  // برگ قطعی / اصلاحی مالیات بر عملکرد (چیدمان ۱۲ستونه مطابق فایل ارسالی)
-  const [performanceFinalInputs, setPerformanceFinalInputs] =
-    useState<PerformanceFinalFormState>(() =>
-      buildPerformanceFinalFormState(
-        editingEvent?.finalSheetPerformanceBreakdown,
-        editingEvent?.figures ?? derived.effectiveFigures,
-        taxCase,
-      ),
-    );
-  // برگ قطعی ماده ۱۶۹ مکرر: جدول جرائم هفت‌گانه + هزینه دادرسی، بخشودگی و پرداختی‌ها
-  const [article169FinalInputs, setArticle169FinalInputs] =
-    useState<Article169FinalInputs>(() =>
-      buildArticle169FinalInputs(
-        editingEvent?.finalSheetArticle169Breakdown,
-        taxCase,
-      ),
-    );
-  // برگ قطعی مالیات حقوق: جدول «محاسبه مالیات حقوق»
-  const [salaryFinalInputs, setSalaryFinalInputs] = useState<SalaryFinalInputs>(
-    () =>
-      buildSalaryFinalInputs(
-        editingEvent?.finalSheetSalaryBreakdown,
-        editingEvent?.figures ?? derived.effectiveFigures,
-        taxCase,
-      ),
-  );
-  // برگ تشخیص جدید صادرشده پس از تعدیل ارقام (جزئی از مراحل اعتراض همین پرونده)
-  const [newAssessmentNumber, setNewAssessmentNumber] = useState(
-    () => editingEvent?.newAssessmentNumber ?? '',
-  );
-  const [newAssessmentIssueDate, setNewAssessmentIssueDate] = useState(
-    () =>
-      editingEvent?.newAssessmentIssueDate ??
-      editingEvent?.eventDate ??
-      defaultInsertEventDate,
-  );
-  const [newAssessmentNotificationDate, setNewAssessmentNotificationDate] =
-    useState(
-      () =>
-        editingEvent?.newAssessmentNotificationDate ??
-        editingEvent?.notificationDate ??
-        editingEvent?.eventDate ??
-        defaultInsertEventDate,
-    );
-  const [description, setDescription] = useState(
-    () => editingEvent?.description ?? '',
-  );
-  const [objectionText, setObjectionText] = useState(
-    () => editingEvent?.objectionText ?? '',
-  );
-  const [outOfDeadlineNote, setOutOfDeadlineNote] = useState(
-    () => editingEvent?.outOfDeadlineNote ?? '',
-  );
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [existingAttachment, setExistingAttachment] =
-    useState<AttachmentMeta | null>(() => editingEvent?.attachment ?? null);
-
-  // Action-specific fields
-  const [expertName, setExpertName] = useState(
-    () => editingEvent?.expertName ?? '',
-  );
-  const [expertExecutionDate, setExpertExecutionDate] = useState(
-    () => editingEvent?.expertExecutionDate ?? '',
-  );
-  const [expertResult, setExpertResult] = useState(
-    () => editingEvent?.expertResult ?? '',
-  );
-  const [hearingDate, setHearingDate] = useState(
-    () => editingEvent?.hearingDate ?? defaultFutureHearing,
-  );
-  const [hearingTime, setHearingTime] = useState(
-    () => editingEvent?.hearingTime ?? '10:00',
-  );
-  const [hearingLocation, setHearingLocation] = useState(
-    () => editingEvent?.hearingLocation ?? '',
-  );
-  const [taxAdministrationApproved, setTaxAdministrationApproved] = useState(
-    () => Boolean(editingEvent?.taxAdministrationApproved),
-  );
-
-  // Paired follow-up board_invite fields when inserting board_expert_order before board_verdict
-  const [reinviteNotificationDate, setReinviteNotificationDate] = useState(
-    () => targetAfterEvent?.eventDate ?? todayStr,
-  );
-  const [reinviteHearingDate, setReinviteHearingDate] = useState(
-    () => targetAfterEvent?.eventDate ?? todayStr,
-  );
-  const [reinviteHearingTime, setReinviteHearingTime] = useState(
-    () => priorInviteEvent?.hearingTime ?? '10:00',
-  );
-  const [reinviteHearingLocation, setReinviteHearingLocation] = useState(
-    () => priorInviteEvent?.hearingLocation ?? '',
-  );
-  const [reinviteDocumentNumber, setReinviteDocumentNumber] = useState('');
-
-  const [objector, setObjector] = useState<CaseObjectorParty>(
-    () => editingEvent?.objector ?? 'مودی',
-  );
-  const [residency, setResidency] = useState<DivanResidencyType>(
-    () => editingEvent?.residency ?? 'inside',
-  );
-  const [closingReason, setClosingReason] = useState<CaseClosingReason>(
-    () => editingEvent?.closingReason ?? 'قطعی شد',
-  );
-  const [closingReasonNote, setClosingReasonNote] = useState(
-    () => editingEvent?.closingReasonNote ?? '',
-  );
-  // Executive / Article 216 state
-  const [executionAmountInput, setExecutionAmountInput] = useState(() =>
-    editingEvent?.executionAmountRials !== undefined
-      ? String(editingEvent.executionAmountRials)
-      : '',
-  );
-  const [installmentAmountInput, setInstallmentAmountInput] = useState(() =>
-    editingEvent?.installmentAmountRials !== undefined
-      ? String(editingEvent.installmentAmountRials)
-      : '',
-  );
-  const [installmentCountInput, setInstallmentCountInput] = useState(() =>
-    editingEvent?.installmentCount !== undefined
-      ? String(editingEvent.installmentCount)
-      : '',
-  );
-  const [installmentStartDate, setInstallmentStartDate] = useState(
-    () => editingEvent?.installmentStartDate ?? todayStr,
-  );
-  const [forgivenPenaltyInput, setForgivenPenaltyInput] = useState(() =>
-    editingEvent?.forgivenPenaltyRials !== undefined
-      ? String(editingEvent.forgivenPenaltyRials)
-      : '',
-  );
-  const [executiveAdjustedAmountInput, setExecutiveAdjustedAmountInput] =
-    useState(() =>
-      editingEvent?.type === 'executive_verdict_216' &&
-      editingEvent?.finalAmountRials !== undefined
-        ? String(editingEvent.finalAmountRials)
-        : '',
-    );
-
-  // Progressive disclosure toggle for full formula deductions
-  const [showAllFinancialFields, setShowAllFinancialFields] = useState(false);
-
-  // Overflow menu, history, rollback drawers & save feedback
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [voidPanelOpen, setVoidPanelOpen] = useState(false);
-  const [voidReason, setVoidReason] = useState('');
-  const [voidError, setVoidError] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState('');
-  const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
-  const [pendingBranchVoidCount, setPendingBranchVoidCount] = useState(0);
-  const [confirmDeleteStep, setConfirmDeleteStep] = useState(false);
-  const [showErrors, setShowErrors] = useState(false);
-
   const editingDeleteImpact = useMemo(
     () =>
       isEditingPastEvent && editingEvent
@@ -697,138 +870,25 @@ export const EventsCaseWorkflowModal: React.FC<
     [isEditingPastEvent, editingEvent, taxCase, todayStr],
   );
 
-  // Versioned figures draft
-  const [figuresInputs, setFiguresInputs] = useState<FiguresInputMap>(() =>
-    snapshotToInputs(editingEvent?.figures ?? derived.effectiveFigures),
-  );
-
   const hydrateForStep = (
     targetEvt: TaxCaseEvent | null,
     targetDerived: DerivedTaxCaseState,
     preselect?: CaseEventType,
+    extra?: {nextStepCursor?: number; activeInsertBeforeId?: string},
   ) => {
-    const baseSpec = buildStageSpec(targetDerived, taxCase.notificationType);
-    const shortcutType = targetEvt ? targetEvt.type : preselect;
-    const shortcutOpt =
-      targetDerived.stageId === 'final_sheet_issued' &&
-      !targetDerived.hasFinalSheetAfterArt251Adjust &&
-      shortcutType
-        ? FINAL_SHEET_EXECUTIVE_SHORTCUT_OPTIONS[shortcutType]
-        : undefined;
-    const spec = shortcutOpt
-      ? {question: shortcutOpt.title, options: [shortcutOpt]}
-      : baseSpec;
-    setSelectedOptionId(findMatchingOptionId(spec.options, targetEvt, preselect));
-    setArt251VerdictOutcomeChoice('confirm_as_is');
-    setEventDate(targetEvt?.eventDate ?? todayStr);
-    setNotificationDate(
-      targetEvt?.notificationDate ?? targetEvt?.eventDate ?? todayStr,
-    );
-    setIssueDate(targetEvt?.issueDate ?? targetEvt?.eventDate ?? todayStr);
-    setDocumentNumber(targetEvt?.documentNumber ?? '');
-    setNewAssessmentNumber(targetEvt?.newAssessmentNumber ?? '');
-    setNewAssessmentIssueDate(
-      targetEvt?.newAssessmentIssueDate ?? targetEvt?.eventDate ?? todayStr,
-    );
-    setNewAssessmentNotificationDate(
-      targetEvt?.newAssessmentNotificationDate ??
-        targetEvt?.notificationDate ??
-        targetEvt?.eventDate ??
-        todayStr,
-    );
-    setDescription(targetEvt?.description ?? '');
-    setObjectionText(targetEvt?.objectionText ?? '');
-    setOutOfDeadlineNote(targetEvt?.outOfDeadlineNote ?? '');
-    setSelectedFile(null);
-    setExistingAttachment(targetEvt?.attachment ?? null);
-    setExpertName(targetEvt?.expertName ?? '');
-    setExpertExecutionDate(targetEvt?.expertExecutionDate ?? '');
-    setExpertResult(targetEvt?.expertResult ?? '');
-    setHearingDate(targetEvt?.hearingDate ?? defaultFutureHearing);
-    setHearingTime(targetEvt?.hearingTime ?? '10:00');
-    setHearingLocation(targetEvt?.hearingLocation ?? '');
-    setTaxAdministrationApproved(
-      Boolean(targetEvt?.taxAdministrationApproved),
-    );
-    setObjector(targetEvt?.objector ?? 'مودی');
-    setResidency(targetEvt?.residency ?? 'inside');
-    setClosingReason(targetEvt?.closingReason ?? 'قطعی شد');
-    setClosingReasonNote(targetEvt?.closingReasonNote ?? '');
-    setExecutionAmountInput(
-      targetEvt?.executionAmountRials !== undefined
-        ? String(targetEvt.executionAmountRials)
-        : '',
-    );
-    setInstallmentAmountInput(
-      targetEvt?.installmentAmountRials !== undefined
-        ? String(targetEvt.installmentAmountRials)
-        : '',
-    );
-    setInstallmentCountInput(
-      targetEvt?.installmentCount !== undefined
-        ? String(targetEvt.installmentCount)
-        : '',
-    );
-    setInstallmentStartDate(targetEvt?.installmentStartDate ?? todayStr);
-    setForgivenPenaltyInput(
-      targetEvt?.forgivenPenaltyRials !== undefined
-        ? String(targetEvt.forgivenPenaltyRials)
-        : '',
-    );
-    setExecutiveAdjustedAmountInput(
-      targetEvt?.type === 'executive_verdict_216' &&
-        targetEvt?.finalAmountRials !== undefined
-        ? String(targetEvt.finalAmountRials)
-        : '',
-    );
-    setFiguresInputs(
-      snapshotToInputs(targetEvt?.figures ?? targetDerived.effectiveFigures),
-    );
-    setWithholdingFinalInputs(
-      buildWithholdingFinalInputs(
-        targetEvt?.finalSheetWithholdingBreakdown,
-        targetEvt?.figures ?? targetDerived.effectiveFigures,
-      ),
-    );
-    setSalaryFinalInputs(
-      buildSalaryFinalInputs(
-        targetEvt?.finalSheetSalaryBreakdown,
-        targetEvt?.figures ?? targetDerived.effectiveFigures,
-        taxCase,
-      ),
-    );
-    setArticle169FinalInputs(
-      buildArticle169FinalInputs(
-        targetEvt?.finalSheetArticle169Breakdown,
-        taxCase,
-      ),
-    );
-    setPerformanceFinalInputs(
-      buildPerformanceFinalFormState(
-        targetEvt?.finalSheetPerformanceBreakdown,
-        targetEvt?.figures ?? targetDerived.effectiveFigures,
-        taxCase,
-      ),
-    );
-    setFinalSheetPenaltiesRials(
-      targetEvt?.finalSheetPenaltiesRials !== undefined
-        ? String(targetEvt.finalSheetPenaltiesRials)
-        : '',
-    );
-    setFinalSheetPenaltyWaiverRials(
-      targetEvt?.finalSheetPenaltyWaiverRials !== undefined
-        ? String(targetEvt.finalSheetPenaltyWaiverRials)
-        : '',
-    );
-    setSubmitError('');
-    setSaveSuccessMsg('');
-    setPendingBranchVoidCount(0);
-    setConfirmDeleteStep(false);
-    setShowErrors(false);
+    dispatch({
+      type: 'HYDRATE_STEP',
+      taxCase,
+      targetEvt,
+      targetDerived,
+      preselect,
+      todayStr,
+      defaultFutureHearing,
+      ...extra,
+    });
   };
 
   const goToCursor = (nextCursor: number) => {
-    setActiveInsertBeforeId(undefined);
     const clamped = Math.max(0, Math.min(nextCursor, tipActiveEvents.length));
     const isPast = clamped < tipActiveEvents.length;
     const prefixIds = new Set(
@@ -848,8 +908,8 @@ export const EventsCaseWorkflowModal: React.FC<
       nextTargetEvt,
       nextDerived,
       !isPast ? initialSelectedEventType : undefined,
+      {nextStepCursor: clamped, activeInsertBeforeId: undefined},
     );
-    setStepCursor(clamped);
   };
 
   // Keep cursor & form synchronized if activeEvents shrink externally (e.g. void last action)
@@ -860,8 +920,9 @@ export const EventsCaseWorkflowModal: React.FC<
       if (stepCursor > tipActiveEvents.length) {
         const nextClamped = tipActiveEvents.length;
         const nextDerived = deriveTaxCaseState(taxCase, todayStr);
-        hydrateForStep(null, nextDerived, initialSelectedEventType);
-        setStepCursor(nextClamped);
+        hydrateForStep(null, nextDerived, initialSelectedEventType, {
+          nextStepCursor: nextClamped,
+        });
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -878,27 +939,29 @@ export const EventsCaseWorkflowModal: React.FC<
   const selectedType: CaseEventType | null = activeOption?.eventType ?? null;
 
   const handleSelectOption = (opt: StageQuestionOption) => {
-    setSelectedOptionId(opt.id);
-    setShowErrors(false);
-    setSubmitError('');
-    setSaveSuccessMsg('');
-    setPendingBranchVoidCount(0);
-    if (
+    const nextFiguresInputs =
       editingEvent &&
       editingEvent.figures &&
       findMatchingOptionId([opt], editingEvent) === opt.id
-    ) {
-      setFiguresInputs(snapshotToInputs(editingEvent.figures));
-    } else if (!editingEvent) {
-      setFiguresInputs(snapshotToInputs(derived.effectiveFigures));
-    }
-    if (opt.reinviteReasonKind === 'taxpayer_request') {
-      setTaxAdministrationApproved(
-        Boolean(editingEvent?.taxAdministrationApproved),
-      );
-    } else {
-      setTaxAdministrationApproved(false);
-    }
+        ? snapshotToInputs(editingEvent.figures)
+        : !editingEvent
+          ? snapshotToInputs(derived.effectiveFigures)
+          : figuresInputs;
+    dispatch({
+      type: 'PATCH_STATE',
+      patch: {
+        selectedOptionId: opt.id,
+        showErrors: false,
+        submitError: '',
+        saveSuccessMsg: '',
+        pendingBranchVoidCount: 0,
+        figuresInputs: nextFiguresInputs,
+        taxAdministrationApproved:
+          opt.reinviteReasonKind === 'taxpayer_request'
+            ? Boolean(editingEvent?.taxAdministrationApproved)
+            : false,
+      },
+    });
   };
 
   const art238Outcome = activeOption?.art238Outcome ?? 'agreement';
@@ -1126,166 +1189,6 @@ export const EventsCaseWorkflowModal: React.FC<
     setWithholdingFinalInputs((prev) => ({...prev, [key]: val}));
   };
 
-  const finalInputClass =
-    'w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[34px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]';
-
-  const renderFinalInputField = (
-    key: string,
-    label: string,
-    value: string,
-    onChange: (val: string) => void,
-    ariaLabel?: string,
-  ) => (
-    <div key={key} className="min-w-0">
-      <label className="block text-[10px] font-bold text-[var(--p-text-muted)] mb-1 leading-tight">
-        {label}
-      </label>
-      <FormattedNumberInput
-        compact
-        unitLabel=""
-        value={value}
-        onChange={onChange}
-        ariaLabel={ariaLabel ?? label}
-        className={finalInputClass}
-      />
-    </div>
-  );
-
-  const renderFinalReadOnlyField = (
-    key: string,
-    label: string,
-    amountRials: number,
-    ariaLabel?: string,
-  ) => (
-    <div key={key} className="min-w-0">
-      <label className="block text-[10px] font-bold text-[var(--p-text-muted)] mb-1 leading-tight">
-        {label}{' '}
-        <span className="font-normal text-[var(--p-tertiary-text)]">
-          (خودکار از جدول پرداخت‌ها)
-        </span>
-      </label>
-      <div className="relative">
-        <input
-          type="text"
-          readOnly
-          dir="ltr"
-          value={formatGroupedDigits(amountRials)}
-          aria-label={ariaLabel ?? label}
-          className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)]/75 px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-tertiary-text)] min-h-[34px] cursor-not-allowed focus:outline-none"
-        />
-      </div>
-    </div>
-  );
-
-  const renderFinalAutoBox = (
-    key: string,
-    label: string,
-    value: string,
-    opts?: {highlight?: boolean; words?: boolean; className?: string},
-  ) => (
-    <div
-      key={key}
-      className={`min-w-0 rounded-lg border px-2.5 py-1.5 ${
-        opts?.highlight
-          ? 'border-[var(--p-primary)]/40 bg-[var(--p-surface-card)]'
-          : 'border-[var(--p-border)] bg-[var(--p-surface-low)]'
-      } ${opts?.className ?? ''}`}
-    >
-      <div className="text-[10px] font-bold text-[var(--p-text-muted)] leading-tight mb-0.5">
-        {label}
-      </div>
-      <div
-        className={`font-mono-num tabular-nums break-words ${
-          opts?.words
-            ? 'text-[11px] font-bold text-[var(--p-primary-text)] leading-relaxed'
-            : opts?.highlight
-              ? 'text-sm font-extrabold text-[var(--p-primary-text)]'
-              : 'text-xs font-extrabold text-[var(--p-text)]'
-        }`}
-      >
-        {value}
-      </div>
-    </div>
-  );
-
-  const renderFinalNotes = () => (
-    <div className="mt-3">
-      <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
-        توضیحات :
-      </label>
-      <textarea
-        rows={2}
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        aria-label="توضیحات"
-        className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)] px-2.5 py-1.5 text-xs text-[var(--p-text)] placeholder:text-[var(--p-text-muted)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 resize-none"
-      />
-    </div>
-  );
-
-  const renderWithholdingFinalSheetTable = () => {
-    const calc = computeWithholdingFinal(
-      withholdingFinalInputs,
-      autoFinalPayments,
-    );
-    const field = (key: WithholdingFinalFieldKey, label: string) =>
-      renderFinalInputField(
-        key,
-        label,
-        withholdingFinalInputs[key],
-        (val) => handleWithholdingFinalChange(key, val),
-        label,
-      );
-    return (
-      <div className="rounded-xl border border-[var(--p-border)] overflow-hidden">
-        <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
-          محاسبه مالیات تکلیفی
-        </div>
-        <div className="p-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
-            {field('payments', 'پرداختی مشمول مالیات تکلیفی')}
-            {field('tax', 'مالیات تکلیفی')}
-          </div>
-          <div className="mt-3 mb-2 text-[11px] font-bold text-[var(--p-text)] border-b border-[var(--p-border)]/60 pb-1">
-            اضافه می‌شود :
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
-            {field('p104', 'جمع جرایم موضوع ماده ۱۰۴ ق.م.م')}
-            {field('p53', 'جمع جرایم موضوع ماده ۵۳ ق.م.م')}
-            {field('p107', 'جمع جرایم موضوع ماده ۱۰۷ ق.م.م')}
-            {field('pOther', 'جمع جرایم سایر مواد قانونی و احکام بودجه')}
-            {field('p199', 'جریمه موضوع ماده ۱۹۹ - تأخیر در پرداخت')}
-            {field('courtCost', 'هزینه دادرسی')}
-            {renderFinalReadOnlyField(
-              'paidPrincipal',
-              'پرداختی بابت اصل مالیات',
-              calc.paidPrincipal,
-            )}
-            {renderFinalReadOnlyField(
-              'paidPenalty',
-              'پرداختی بابت جریمه',
-              calc.paidPenalty,
-            )}
-            {field('penaltyWaiver', 'کسـر می‌شود بخشودگی جرایم')}
-          </div>
-          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {renderFinalAutoBox(
-              'totalPaid',
-              'کسـر می‌شود جمع پرداختی',
-              formatRials(calc.totalPaid),
-            )}
-            {renderFinalAutoBox(
-              'debt',
-              'جمع بدهی مالیاتی',
-              formatRials(calc.debt),
-              {highlight: true},
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  };
-
   const handleSalaryFinalChange = (
     key: SalaryFinalFieldKey,
     val: string,
@@ -1293,147 +1196,11 @@ export const EventsCaseWorkflowModal: React.FC<
     setSalaryFinalInputs((prev) => ({...prev, [key]: val}));
   };
 
-  const renderSalaryFinalSheetTable = () => {
-    const calc = computeSalaryFinal(salaryFinalInputs, autoFinalPayments);
-    const field = (key: SalaryFinalFieldKey, label: string) =>
-      renderFinalInputField(
-        key,
-        label,
-        salaryFinalInputs[key],
-        (val) => handleSalaryFinalChange(key, val),
-        label,
-      );
-    return (
-      <div className="rounded-xl border border-[var(--p-border)] overflow-hidden">
-        <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
-          محاسبه مالیات حقوق
-        </div>
-        <div className="p-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
-            {field('taxBase', 'مأخذ محاسبه مالیات')}
-            {field('assessedTax', 'مالیات متعلق')}
-          </div>
-          <div className="mt-3 mb-2 text-[11px] font-bold text-[var(--p-text)] border-b border-[var(--p-border)]/60 pb-1">
-            اضافه می‌شود :
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
-            {field('p197', 'جریمه موضوع ماده ۱۹۷')}
-            {field('p199', 'جریمه موضوع ماده ۱۹۹')}
-            {field('p199Delay', 'جریمه موضوع ماده ۱۹۹ - تأخیر در پرداخت')}
-            {field('courtCost', 'هزینه دادرسی')}
-            {renderFinalReadOnlyField(
-              'paidPrincipal',
-              'پرداختی بابت اصل مالیات',
-              calc.paidPrincipal,
-            )}
-            {renderFinalReadOnlyField(
-              'paidPenalty',
-              'پرداختی بابت جریمه',
-              calc.paidPenalty,
-            )}
-            {field('paidTax', 'کسـر می‌شود مالیات پرداخت شده')}
-            {field('penaltyWaiver', 'کسـر می‌شود بخشودگی جرایم')}
-          </div>
-          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {renderFinalAutoBox(
-              'debt',
-              'جمع بدهی مالیاتی',
-              formatRials(calc.debt),
-              {highlight: true},
-            )}
-            {renderFinalAutoBox(
-              'words',
-              'جمع بدهی مالیاتی (بحروف)',
-              formatRialsInWords(calc.debt),
-              {words: true},
-            )}
-          </div>
-          {renderFinalNotes()}
-        </div>
-      </div>
-    );
-  };
-
   const handleArticle169FinalChange = (
     key: Article169FinalFieldKey,
     val: string,
   ) => {
     setArticle169FinalInputs((prev) => ({...prev, [key]: val}));
-  };
-
-  const renderArticle169FinalSheetTable = () => {
-    const calc = computeArticle169Final(
-      article169FinalInputs,
-      autoFinalPayments,
-    );
-    const field = (key: Article169FinalFieldKey, label: string, aria: string) =>
-      renderFinalInputField(
-        key,
-        label,
-        article169FinalInputs[key],
-        (val) => handleArticle169FinalChange(key, val),
-        aria,
-      );
-    return (
-      <div className="rounded-xl border border-[var(--p-border)] overflow-hidden">
-        <div className="bg-[var(--p-surface-low)] px-3 py-2 text-center text-xs font-extrabold text-[var(--p-text)] border-b border-[var(--p-border)]">
-          جرائم عدم رعایت ضوابط ماده ۱۶۹ مکرر
-        </div>
-        <div className="p-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
-            {ARTICLE169_FINAL_ROWS.map((row, idx) =>
-              field(
-                row.key,
-                `${toPersianDigits(idx + 1)}. ${row.label}`,
-                `مبلغ جریمه - ${row.label}`,
-              ),
-            )}
-          </div>
-          {renderFinalAutoBox(
-            'penaltiesTotal',
-            'جمع کل جرائم (بعدد)',
-            formatRials(calc.penaltiesTotal),
-            {className: 'mt-3'},
-          )}
-          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
-            {field('courtCost', 'اضافه می‌شود هزینه دادرسی', 'اضافه می‌شود هزینه دادرسی')}
-            {field('discount', 'کسـر می‌شود بخشودگی جرائم', 'کسـر می‌شود بخشودگی جرائم')}
-            {renderFinalReadOnlyField(
-              'paidPrincipal',
-              'پرداختی بابت اصل مالیات',
-              calc.paidPrincipal,
-              'پرداختی بابت اصل مالیات',
-            )}
-            {renderFinalReadOnlyField(
-              'paidPenalty',
-              'پرداختی بابت جریمه',
-              calc.paidPenalty,
-              'پرداختی بابت جریمه',
-            )}
-          </div>
-          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {renderFinalAutoBox(
-              'totalPaid',
-              'کسـر می‌شود جمع پرداختی',
-              formatRials(calc.totalPaid),
-            )}
-            {renderFinalAutoBox(
-              'debt',
-              'جمع بدهی مالیاتی (بعدد)',
-              formatRials(calc.debt),
-              {highlight: true},
-            )}
-            {renderFinalAutoBox(
-              'words',
-              'جمع (بحروف)',
-              formatRialsInWords(calc.debt),
-              {words: true, className: 'sm:col-span-2 lg:col-span-3'},
-            )}
-          </div>
-          {renderFinalNotes()}
-        </div>
-      </div>
-    );
   };
 
   // توافق ماده ۲۳۸ پیش از صدور برگ قطعی، برگ تشخیص جدید را در همان مراحل اعتراض ثبت می‌کند
@@ -1944,7 +1711,7 @@ export const EventsCaseWorkflowModal: React.FC<
       reinviteValidation.valid);
   useEffect(() => {
     if (formIsValid) setSubmitError('');
-  }, [formIsValid]);
+  }, [formIsValid, setSubmitError]);
 
   const saveCurrentStep = async (allowVoidIncompatibleDownstream = false) => {
     setShowErrors(true);
@@ -3105,13 +2872,33 @@ export const EventsCaseWorkflowModal: React.FC<
                         </div>
                       )}
 
-                      {isWithholdingFinalSheet &&
-                        renderWithholdingFinalSheetTable()}
+                      {isWithholdingFinalSheet && (
+                        <WithholdingFinalSheetTable
+                          inputs={withholdingFinalInputs}
+                          autoFinalPayments={autoFinalPayments}
+                          onChange={handleWithholdingFinalChange}
+                        />
+                      )}
 
-                      {isSalaryFinalSheet && renderSalaryFinalSheetTable()}
+                      {isSalaryFinalSheet && (
+                        <SalaryFinalSheetTable
+                          inputs={salaryFinalInputs}
+                          autoFinalPayments={autoFinalPayments}
+                          description={description}
+                          onChange={handleSalaryFinalChange}
+                          onChangeDescription={setDescription}
+                        />
+                      )}
 
-                      {isArticle169FinalSheet &&
-                        renderArticle169FinalSheetTable()}
+                      {isArticle169FinalSheet && (
+                        <Article169FinalSheetTable
+                          inputs={article169FinalInputs}
+                          autoFinalPayments={autoFinalPayments}
+                          description={description}
+                          onChange={handleArticle169FinalChange}
+                          onChangeDescription={setDescription}
+                        />
+                      )}
 
                       {!isWithholdingFinalSheet &&
                         !isSalaryFinalSheet &&
@@ -3150,22 +2937,19 @@ export const EventsCaseWorkflowModal: React.FC<
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                        {renderFinalReadOnlyField(
-                          'genericPaidPrincipal',
-                          'پرداختی بابت اصل مالیات',
-                          autoFinalPayments.paidPrincipalRials,
-                        )}
-                        {renderFinalReadOnlyField(
-                          'genericPaidPenalty',
-                          'پرداختی بابت جریمه',
-                          autoFinalPayments.paidPenaltyRials,
-                        )}
-                        {renderFinalAutoBox(
-                          'genericDebt',
-                          'مانده بدهی مالیاتی (پس از بخشودگی و پرداخت‌ها)',
-                          formatRials(effectiveEventFigures?.taxDebtRials ?? 0),
-                          {highlight: true},
-                        )}
+                        <FinalReadOnlyField
+                          label="پرداختی بابت اصل مالیات"
+                          amountRials={autoFinalPayments.paidPrincipalRials}
+                        />
+                        <FinalReadOnlyField
+                          label="پرداختی بابت جریمه"
+                          amountRials={autoFinalPayments.paidPenaltyRials}
+                        />
+                        <FinalAutoBox
+                          label="مانده بدهی مالیاتی (پس از بخشودگی و پرداخت‌ها)"
+                          value={formatRials(effectiveEventFigures?.taxDebtRials ?? 0)}
+                          highlight
+                        />
                       </div>
 
                       <div className="space-y-1.5">
@@ -3682,17 +3466,14 @@ export const EventsCaseWorkflowModal: React.FC<
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setIsObjectionEditorOpen(false)}
+                onClick={() => dispatch({type: 'CLOSE_OBJECTION_EDITOR'})}
                 className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-4 h-9 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
               >
                 انصراف
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setObjectionText(objectionEditorDraft);
-                  setIsObjectionEditorOpen(false);
-                }}
+                onClick={() => dispatch({type: 'SAVE_OBJECTION_EDITOR'})}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-4 h-9 text-xs font-bold transition-colors"
               >
                 <Check className="w-4 h-4" />
@@ -3721,17 +3502,14 @@ export const EventsCaseWorkflowModal: React.FC<
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setIsObjectionEditorOpen(false)}
+                onClick={() => dispatch({type: 'CLOSE_OBJECTION_EDITOR'})}
                 className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-4 h-9 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
               >
                 انصراف
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setObjectionText(objectionEditorDraft);
-                  setIsObjectionEditorOpen(false);
-                }}
+                onClick={() => dispatch({type: 'SAVE_OBJECTION_EDITOR'})}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-4 h-9 text-xs font-bold transition-colors"
               >
                 <Check className="w-4 h-4" />

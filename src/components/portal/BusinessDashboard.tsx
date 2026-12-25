@@ -3,7 +3,6 @@ import {
   ArrowLeftRight,
   Banknote,
   BarChart3,
-  BellRing,
   Building2,
   CalendarDays,
   FileText,
@@ -13,7 +12,6 @@ import {
   Plus,
   ReceiptText,
   Scale,
-  ShieldCheck,
   Store,
   UserCheck,
 } from 'lucide-react';
@@ -1568,33 +1566,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         className="w-full flex flex-col gap-3 px-3 sm:px-4 py-3"
       >
         {/* Main Content Viewport */}
-        <div className="flex-1 min-w-0 w-full flex flex-col gap-3">
-          {(activeTab === 'calendar' || activeTab === 'reports') && (
-            <section className="no-print flex items-center justify-end">
-              {activeTab === 'calendar' && (
-                <div className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3.5 py-2 shrink-0">
-                  <BellRing
-                    className="w-[18px] h-[18px] text-[var(--p-primary-text)] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span className="text-xs font-semibold text-[var(--p-text)] tabular-nums whitespace-nowrap">
-                    {alertSettings.leadDays === 0
-                      ? 'هشدار خودکار: روز سررسید'
-                      : `هشدار خودکار: ${toPersianDigits(alertSettings.leadDays)} روز قبل از سررسید`}
-                  </span>
-                </div>
-              )}
-              {activeTab === 'reports' && (
-                <span className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3.5 py-2 text-xs font-semibold text-[var(--p-text)] shrink-0 whitespace-nowrap">
-                  <ShieldCheck
-                    className="w-[18px] h-[18px] text-[var(--p-primary-text)] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>همگام با آخرین مرحله هر زنجیره</span>
-                </span>
-              )}
-            </section>
-          )}
+        <div className="flex-1 min-w-0 w-full flex flex-col gap-6">
 
           {/* VIEW 1: Executive Dashboard Overview (Separated from Data Table) */}
           {activeTab === 'dashboard' && (

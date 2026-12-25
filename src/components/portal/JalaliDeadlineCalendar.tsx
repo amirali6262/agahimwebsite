@@ -136,14 +136,14 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
     : [];
 
   return (
-    <div className="ag-calendar rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--p-border)]">
+    <div className="ag-calendar rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--p-border)]">
         <div>
-          <h3 className="text-lg leading-7 font-bold text-[var(--p-text)]">
+          <h2 className="text-lg leading-7 font-bold text-[var(--p-text)]">
             تقویم سررسیدهای شمسی
-          </h3>
+          </h2>
           <p className="text-xs leading-5 text-[var(--p-text-muted)] mt-0.5">
-            جابجایی بین ماه و سال (۱۳۸۰ تا ۱۵۰۰) و مشاهده پرونده‌های هر روز
+            جابجایی بین ماه و سال و مشاهده پرونده‌های هر روز
           </p>
         </div>
 
@@ -155,7 +155,7 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
               setViewMonth(today.jm);
               setSelectedDay(today.jd);
             }}
-            className="px-3.5 h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+            className="px-4 min-h-[40px] rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
           >
             امروز
           </button>
@@ -163,7 +163,7 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
           <button
             type="button"
             onClick={goPrevMonth}
-            className="w-9 h-9 inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+            className="w-10 h-10 inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
             aria-label="ماه قبل"
           >
             <ChevronRight className="w-[18px] h-[18px]" />
@@ -176,7 +176,7 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
               setViewMonth(Number(e.target.value));
               setSelectedDay(null);
             }}
-            className="h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 text-xs font-semibold text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
+            className="min-h-[40px] rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 text-xs font-semibold text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
           >
             {JALALI_MONTH_NAMES.map((name, idx) => (
               <option key={name} value={idx + 1}>
@@ -192,7 +192,7 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
               setViewYear(Number(e.target.value));
               setSelectedDay(null);
             }}
-            className="h-9 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 text-xs font-semibold text-[var(--p-text)] font-mono-num tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
+            className="min-h-[40px] rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 text-xs font-semibold text-[var(--p-text)] font-mono-num tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]"
           >
             {FISCAL_YEARS.map((y) => (
               <option key={y} value={y}>
@@ -204,7 +204,7 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
           <button
             type="button"
             onClick={goNextMonth}
-            className="w-9 h-9 inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+            className="w-10 h-10 inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
             aria-label="ماه بعد"
           >
             <ChevronLeft className="w-[18px] h-[18px]" />

@@ -119,13 +119,13 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {/* Executive Summary Strip */}
       <section
         aria-label="خلاصه مدیریتی گزارش‌ها"
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-stretch"
+        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch"
       >
-        <article className="min-w-0 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-3.5 flex flex-col justify-between gap-1.5">
+        <article className="min-w-0 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 flex flex-col justify-between gap-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[var(--p-text-muted)]">
               کل بدهی قطعی و مؤثر
@@ -137,7 +137,7 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
           </p>
         </article>
 
-        <article className="min-w-0 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-3.5 flex flex-col justify-between gap-1.5">
+        <article className="min-w-0 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 flex flex-col justify-between gap-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[var(--p-text-muted)]">
               پرونده‌های در جریان
@@ -155,7 +155,7 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
         </article>
 
         <article
-          className={`min-w-0 rounded-2xl bg-[var(--p-surface-card)] border p-3.5 flex flex-col justify-between gap-1.5 ${
+          className={`min-w-0 rounded-2xl bg-[var(--p-surface-card)] border p-4 flex flex-col justify-between gap-1.5 ${
             executiveSummary.dueThisMonthCount > 0
               ? 'border-[var(--p-warning)]'
               : 'border-[var(--p-border)]'
@@ -184,7 +184,7 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
           </div>
         </article>
 
-        <article className="min-w-0 rounded-2xl bg-[var(--p-tertiary-bg)]/55 border border-[var(--p-tertiary)]/30 p-3.5 flex flex-col justify-between gap-1.5">
+        <article className="min-w-0 rounded-2xl bg-[var(--p-tertiary-bg)]/55 border border-[var(--p-tertiary)]/30 p-4 flex flex-col justify-between gap-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[var(--p-tertiary-text)]">
               بخشودگی و صرفه‌جویی کسب‌شده
@@ -197,13 +197,13 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
         </article>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {/* Chart 1: Amount by Tax Type */}
-        <section className="min-w-0 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 flex flex-col gap-3">
+        <section className="min-w-0 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 flex flex-col gap-4">
         <div>
-          <h3 className="text-lg leading-7 font-bold text-[var(--p-text)]">
+          <h2 className="text-lg leading-7 font-bold text-[var(--p-text)]">
             توزیع تعهدات بر اساس نوع مالیات
-          </h3>
+          </h2>
           <p className="text-xs leading-5 text-[var(--p-text-muted)] mt-0.5">
             مقایسه مبالغ و تعداد پرونده‌ها در ۶ پایه مالیاتی
           </p>
@@ -246,18 +246,18 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
       </section>
 
       {/* Chart 2: Fiscal Year Trend + Document Breakdown */}
-      <div className="min-w-0 flex flex-col gap-4">
-        <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 flex flex-col gap-3">
+      <div className="min-w-0 flex flex-col gap-6">
+        <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 flex flex-col gap-4">
           <div>
-            <h3 className="text-lg leading-7 font-bold text-[var(--p-text)]">
+            <h2 className="text-lg leading-7 font-bold text-[var(--p-text)]">
               روند سالانه پرونده‌های مالیاتی
-            </h3>
+            </h2>
             <p className="text-xs leading-5 text-[var(--p-text-muted)] mt-0.5">
               جمع مبالغ ثبت‌شده به تفکیک سال مالی
             </p>
           </div>
 
-          <div className="flex items-end gap-4 h-40 pt-3 px-4 pb-2.5 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] overflow-x-auto">
+          <div className="flex items-end gap-4 h-48 pt-4 px-4 pb-3 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] overflow-x-auto">
             {byFiscalYear.sorted.map((item, idx) => {
               const heightPct = Math.max(
                 10,
@@ -298,15 +298,15 @@ export const TaxAnalyticsCharts: React.FC<TaxAnalyticsChartsProps> = ({
         </section>
 
         {/* Document Type Breakdown */}
-        <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 flex flex-col gap-2">
-          <h3 className="text-lg leading-7 font-bold text-[var(--p-text)]">
+        <section className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-6 flex flex-col gap-3">
+          <h2 className="text-lg leading-7 font-bold text-[var(--p-text)]">
             تفکیک بر اساس نوع اوراق مالیاتی
-          </h3>
+          </h2>
           <div className="divide-y divide-[var(--p-border)]">
             {byDocType.map((doc) => (
               <div
                 key={doc.label}
-                className="py-2.5 flex items-center justify-between gap-2 text-xs"
+                className="py-3 flex items-center justify-between gap-2 text-xs"
               >
                 <span className="text-[14px] text-[var(--p-text)]">
                   {doc.label}

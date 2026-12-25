@@ -1,5 +1,5 @@
 import React from 'react';
-import {FileSpreadsheet, FileText, Loader2} from 'lucide-react';
+import {FileSpreadsheet, FileText, Loader2, ShieldCheck} from 'lucide-react';
 import {
   Business,
   TAX_DOCUMENT_TYPES,
@@ -47,26 +47,33 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   filterDocType,
   setFilterDocType,
 }) => (
-  <div className="space-y-4">
-    {/* Report Toolbar */}
-    <div className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div>
-        <h2 className="text-base font-bold text-[var(--p-text)]">
-          گزارش‌ساز و خروجی‌های رسمی
-        </h2>
-        <p className="text-xs text-[var(--p-text-muted)] mt-0.5 tabular-nums">
-          فیلترهای زیر روی جدول گزارش، فایل اکسل و نسخه چاپی اعمال می‌شوند ({toPersianDigits(filteredCases.length)} رکورد).
+  <div className="space-y-6">
+    {/* Section Header Strip matching Stitch PortalAnalytics */}
+    <section className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-6 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-[22px] leading-8 font-extrabold text-[var(--p-text)]">
+          گزارش‌های تحلیلی و نمودارها
+        </h1>
+        <p className="text-xs leading-5 text-[var(--p-text-muted)] mt-0.5 tabular-nums">
+          تحلیل تعهدات بر اساس ۶ پایه مالیاتی، روند سالانه و تفکیک اوراق بدون شمارش تکراری زنجیره‌ها ({toPersianDigits(filteredCases.length)} رکورد)
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <span className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3.5 py-2 text-xs font-semibold text-[var(--p-text)] whitespace-nowrap min-h-[40px]">
+          <ShieldCheck
+            className="w-[18px] h-[18px] text-[var(--p-primary-text)] shrink-0"
+            aria-hidden="true"
+          />
+          <span>همگام با آخرین مرحله هر زنجیره</span>
+        </span>
         <button
           type="button"
           disabled={filteredCases.length === 0}
           onClick={() => exportCasesToExcelCsv(business, filteredCases)}
-          className="inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] disabled:opacity-50 px-4 py-2.5 text-xs font-bold transition-colors min-h-[40px]"
+          className="inline-flex items-center gap-2 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] disabled:opacity-50 px-4 py-2 text-xs font-bold transition-colors min-h-[40px]"
         >
-          <FileSpreadsheet className="w-4 h-4" />
+          <FileSpreadsheet className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>خروجی اکسل (.xlsx)</span>
         </button>
         <button
@@ -85,20 +92,20 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               setExportingReportPdf(false);
             }
           }}
-          className="inline-flex items-center gap-2 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] hover:bg-[var(--p-surface-low)] disabled:opacity-50 text-[var(--p-text)] px-4 py-2.5 text-xs font-semibold transition-colors min-h-[40px]"
+          className="inline-flex items-center gap-2 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] hover:bg-[var(--p-surface-low)] disabled:opacity-50 text-[var(--p-text)] px-4 py-2 text-xs font-semibold transition-colors min-h-[40px]"
         >
           {exportingReportPdf ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
+            <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
           ) : (
-            <FileText className="w-4 h-4" />
+            <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
           )}
           <span>دانلود PDF گزارش</span>
         </button>
       </div>
-    </div>
+    </section>
 
     {/* Filters inside Reports */}
-    <div className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div>
         <label className="block text-[11px] font-semibold text-[var(--p-text-muted)] mb-1">
           سال مالی گزارش
