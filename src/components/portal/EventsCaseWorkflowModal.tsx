@@ -1833,6 +1833,15 @@ export const EventsCaseWorkflowModal: React.FC<
     setVoidPanelOpen(false);
   };
 
+  const formIsValid =
+    validationResult.valid &&
+    (!requiresPairedBoardReinvite ||
+      !reinviteValidation ||
+      reinviteValidation.valid);
+  useEffect(() => {
+    if (formIsValid) setSubmitError('');
+  }, [formIsValid]);
+
   const saveCurrentStep = async (allowVoidIncompatibleDownstream = false) => {
     setShowErrors(true);
     setSubmitError('');
