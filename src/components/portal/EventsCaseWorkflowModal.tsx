@@ -7,22 +7,12 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Eye,
   FileText,
-  History,
   Info,
-  MoreHorizontal,
-  Paperclip,
-  RotateCcw,
-  Trash2,
-  Upload,
-  X,
 } from 'lucide-react';
 import {
-  BOARD_LEVEL_LABELS,
   CASE_CLOSING_REASONS,
   DEADLINE_CONFIG,
   EVENT_ACTION_CATALOG,
@@ -52,7 +42,6 @@ import {
   PerformanceFinalSheetForm,
 } from './PerformanceFinalSheetForm';
 import {computeAutoArticle190Penalty} from '../../utils/article190';
-import {formatDocumentTitle} from '../../utils/caseChains';
 import {
   recomputeOtherPenalties,
   sumPenaltyBreakdown,
@@ -82,7 +71,6 @@ import {
 import {saveAttachmentBlob, validateAttachmentFile} from '../../utils/storage';
 import {FormattedNumberInput} from '../common/FormattedNumberInput';
 import {JalaliDatePicker} from '../common/JalaliDatePicker';
-import {SpecialistReferralButton} from './SpecialistReferralModal';
 import {
   FiguresInputMap,
   snapshotToInputs,
@@ -108,6 +96,12 @@ import {
   FINAL_SHEET_EXECUTIVE_SHORTCUT_OPTIONS,
   findMatchingOptionId,
 } from './events-workflow/stageSpec';
+import {WorkflowHeader} from './events-workflow/WorkflowHeader';
+import {StepNavigationBar} from './events-workflow/StepNavigationBar';
+import {WorkflowDrawers} from './events-workflow/WorkflowDrawers';
+import {BoardReinviteSection} from './events-workflow/BoardReinviteSection';
+import {OptionalMetaFields} from './events-workflow/OptionalMetaFields';
+import {WorkflowFooter} from './events-workflow/WorkflowFooter';
 
 interface EventsCaseWorkflowModalProps {
   businessName: string;
@@ -2092,227 +2086,36 @@ export const EventsCaseWorkflowModal: React.FC<
       aria-label="روند پیگیری پرونده مالیاتی"
     >
       {/* Full-Width Compact Header */}
-      <header className="shrink-0 bg-[var(--p-surface-card)] border-b border-[var(--p-border)] px-4 sm:px-8 py-3">
-        <div className="w-full flex flex-wrap items-center justify-between gap-3">
-          {/* Right: Case Identity */}
-          <div className="min-w-0">
-            <p className="text-[11px] sm:text-xs text-[var(--p-text-muted)] truncate">
-              {businessName} · {taxCase.taxType}
-              {taxCase.season ? ` (${taxCase.season})` : ''} ·{' '}
-              <span className="font-mono-num">
-                {toPersianDigits(taxCase.fiscalYear)}
-              </span>
-            </p>
-            <h2 className="text-sm sm:text-base font-extrabold text-[var(--p-text)] truncate">
-              {formatDocumentTitle(taxCase)} شماره{' '}
-              <span className="font-mono-num">
-                {taxCase.documentNumber
-                  ? toPersianDigits(taxCase.documentNumber)
-                  : '—'}
-              </span>
-            </h2>
-          </div>
-
-          {/* Center/Left: 3 Status Chips + "..." Overflow Menu + Close */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <span className="inline-flex items-center rounded-lg bg-[var(--p-surface-container)] border border-[var(--p-primary)]/25 px-3 py-1 text-[11px] font-bold text-[var(--p-primary-text)]">
-              {stageChipText}
-            </span>
-            <span className="inline-flex items-center rounded-lg bg-[var(--p-surface-low)] border border-[var(--p-border)] px-3 py-1 text-[11px] font-mono-num text-[var(--p-text-muted)]">
-              {timingChipText}
-            </span>
-
-            {/* "..." Overflow Menu */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setMenuOpen((v) => !v)}
-                aria-label="گزینه‌های بیشتر پرونده"
-                className="w-9 h-8 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] flex items-center justify-center text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
-              >
-                <MoreHorizontal className="w-4 h-4" />
-              </button>
-
-              {menuOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-10"
-                    onClick={() => setMenuOpen(false)}
-                  />
-                  <div className="absolute left-0 mt-1.5 w-52 z-20 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] shadow-lg py-1.5 text-xs">
-                    {lastActiveEvent && onVoidLastEvent && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setVoidError('');
-                          setVoidPanelOpen((v) => !v);
-                        }}
-                        className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-[var(--p-warning-text)] hover:bg-[var(--p-warning-bg)]"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                        <span>برگشت آخرین اقدام</span>
-                      </button>
-                    )}
-                    {tipDerived.allEventsNewestFirst.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setHistoryOpen((v) => !v);
-                        }}
-                        className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)]"
-                      >
-                        <History className="w-3.5 h-3.5 shrink-0" />
-                        <span>
-                          {historyOpen
-                            ? 'بستن سوابق رویدادها'
-                            : `مشاهده رویدادها (${toPersianDigits(tipDerived.allEventsNewestFirst.length)})`}
-                        </span>
-                      </button>
-                    )}
-                    {onRequestDeleteCase && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onRequestDeleteCase(taxCase);
-                        }}
-                        className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)]"
-                      >
-                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>حذف پرونده</span>
-                      </button>
-                    )}
-                    <div className="my-1 border-t border-[var(--p-border)]" />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        onClose();
-                      }}
-                      className="w-full text-right px-3.5 py-2 flex items-center gap-2 font-semibold text-[var(--p-text-muted)] hover:bg-[var(--p-surface-low)]"
-                    >
-                      <X className="w-3.5 h-3.5 shrink-0" />
-                      <span>بستن پنجره</span>
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {onOpenSpecialistReferral && (
-              <SpecialistReferralButton
-                compact
-                count={taxCase.specialistReferrals?.length ?? 0}
-                onClick={() => onOpenSpecialistReferral(taxCase)}
-              />
-            )}
-
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="بستن"
-              className="h-8 px-2.5 rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] inline-flex items-center gap-1 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">بستن</span>
-            </button>
-          </div>
-        </div>
-      </header>
+      <WorkflowHeader
+        businessName={businessName}
+        taxCase={taxCase}
+        stageChipText={stageChipText}
+        timingChipText={timingChipText}
+        setMenuOpen={setMenuOpen}
+        menuOpen={menuOpen}
+        lastActiveEvent={lastActiveEvent}
+        onVoidLastEvent={onVoidLastEvent}
+        setVoidError={setVoidError}
+        setVoidPanelOpen={setVoidPanelOpen}
+        tipDerived={tipDerived}
+        setHistoryOpen={setHistoryOpen}
+        historyOpen={historyOpen}
+        onRequestDeleteCase={onRequestDeleteCase}
+        onClose={onClose}
+        onOpenSpecialistReferral={onOpenSpecialistReferral}
+      />
 
       {/* Step Navigation Bar: Previous / Current Step Indicator / Next */}
-      <div className="shrink-0 bg-[var(--p-surface-low)] border-b border-[var(--p-border)] px-4 sm:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() =>
-            goToCursor(
-              isInsertBeforeMode ? Math.max(0, clampedCursor - 1) : clampedCursor - 1,
-            )
-          }
-          disabled={clampedCursor <= 0}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs font-bold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-        >
-          <ChevronRight className="w-4 h-4 shrink-0" />
-          <span>مرحلهٔ قبلی</span>
-        </button>
-
-        <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-          {isInsertBeforeMode && targetAfterEvent ? (
-            <>
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--p-tertiary-bg)] border border-[var(--p-tertiary)]/35 px-3 py-1 font-bold text-[var(--p-tertiary-text)]">
-                <span>
-                  درج مرحلهٔ فراموش‌شده پیش از «
-                  {getCaseEventDisplayTitle(
-                    targetAfterEvent,
-                    tipActiveEvents.slice(0, clampedCursor),
-                  )}
-                  » ({toPersianDigits(targetAfterEvent.eventDate)})
-                </span>
-              </span>
-              <button
-                type="button"
-                onClick={() => goToCursor(clampedCursor)}
-                className="text-[11px] font-bold text-[var(--p-primary-text)] underline underline-offset-4 hover:opacity-80"
-              >
-                انصراف از درج و ویرایش همین مرحله
-              </button>
-            </>
-          ) : isEditingPastEvent && editingEvent ? (
-            <>
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--p-warning-bg)] border border-[var(--p-warning)]/35 px-3 py-1 font-bold text-[var(--p-warning-text)]">
-                <span>
-                  ویرایش:{' '}
-                  {getCaseEventDisplayTitle(
-                    editingEvent,
-                    tipActiveEvents.slice(0, clampedCursor),
-                  )}
-                </span>
-              </span>
-              {tipActiveEvents.length - clampedCursor > 1 && (
-                <button
-                  type="button"
-                  onClick={() => goToCursor(tipActiveEvents.length)}
-                  className="text-[11px] font-bold text-[var(--p-primary-text)] underline underline-offset-4 hover:opacity-80"
-                >
-                  رفتن به مرحلهٔ فعلی
-                </button>
-              )}
-            </>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--p-surface-card)] border border-[var(--p-border)] px-3 py-1 font-bold text-[var(--p-text)]">
-              {tipActiveEvents.length === 0
-                ? `ثبت رویداد · ${derived.statusLabel}`
-                : (derived.stageId === 'closed' ||
-                      derived.stageId === 'awaiting_amended_assessment') &&
-                    derived.allowedActions.length === 0
-                  ? derived.stageId === 'awaiting_amended_assessment'
-                    ? 'در انتظار صدور برگ تشخیص یا مطالبه اصلاحی'
-                    : 'وضعیت نهایی پرونده (مختومه)'
-                  : `ثبت رویداد جدید · ${derived.statusLabel}`}
-            </span>
-          )}
-        </div>
-
-        <button
-          type="button"
-          onClick={() =>
-            goToCursor(isInsertBeforeMode ? clampedCursor : clampedCursor + 1)
-          }
-          disabled={!isInsertBeforeMode && clampedCursor >= tipActiveEvents.length}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs font-bold text-[var(--p-text)] hover:bg-[var(--p-surface-container)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-        >
-          <span>
-            {isInsertBeforeMode
-              ? 'مشاهده و ویرایش همین مرحله'
-              : clampedCursor === tipActiveEvents.length - 1
-                ? 'مرحلهٔ فعلی (ثبت جدید)'
-                : 'مرحلهٔ بعدی'}
-          </span>
-          <ChevronLeft className="w-4 h-4 shrink-0" />
-        </button>
-      </div>
+      <StepNavigationBar
+        goToCursor={goToCursor}
+        isInsertBeforeMode={isInsertBeforeMode}
+        clampedCursor={clampedCursor}
+        targetAfterEvent={targetAfterEvent}
+        tipActiveEvents={tipActiveEvents}
+        isEditingPastEvent={isEditingPastEvent}
+        editingEvent={editingEvent}
+        derived={derived}
+      />
 
       {/* Main Content: Full Screen Width, Zero Vertical Scroll on Desktop */}
       <form
@@ -2323,122 +2126,23 @@ export const EventsCaseWorkflowModal: React.FC<
           <div className="min-h-full flex flex-col gap-2.5">
           {/* Optional Floating Drawers from "..." menu */}
           {(voidPanelOpen || historyOpen) && (
-            <div className="shrink-0 space-y-2">
-              {voidPanelOpen && lastActiveEvent && (
-                <div className="rounded-2xl border border-[var(--p-warning)]/40 bg-[var(--p-warning-bg)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs font-bold text-[var(--p-warning-text)]">
-                    برگشت آخرین اقدام:{' '}
-                    {EVENT_ACTION_CATALOG[lastActiveEvent.type]?.title} (بدون
-                    حذف فیزیکی)
-                  </p>
-                  <div className="flex flex-1 min-w-[260px] items-center gap-2">
-                    <input
-                      type="text"
-                      value={voidReason}
-                      onChange={(e) => {
-                        setVoidReason(e.target.value);
-                        setVoidError('');
-                      }}
-                      placeholder="دلیل برگشت آخرین اقدام..."
-                      className="flex-1 rounded-xl border border-[var(--p-warning)]/40 bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-warning)]/40"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleConfirmVoid}
-                      className="rounded-xl bg-[var(--p-warning)] hover:opacity-90 text-white px-3 py-1.5 text-xs font-bold shrink-0"
-                    >
-                      تأیید برگشت
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setVoidPanelOpen(false)}
-                      className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text)] px-3 py-1.5 text-xs shrink-0 hover:bg-[var(--p-surface-low)]"
-                    >
-                      انصراف
-                    </button>
-                  </div>
-                  {voidError && (
-                    <p className="w-full text-xs font-bold text-[var(--p-error-text)]">
-                      {voidError}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {historyOpen && tipDerived.allEventsNewestFirst.length > 0 && (
-                <div className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-4 py-2.5 max-h-32 overflow-y-auto space-y-1">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-[var(--p-text-muted)] pb-1">
-                    <span>سوابق رویدادهای پرونده (برای ویرایش روی مرحله کلیک کنید)</span>
-                    <button
-                      type="button"
-                      onClick={() => setHistoryOpen(false)}
-                      className="text-[var(--p-text-muted)] hover:text-[var(--p-text)]"
-                    >
-                      بستن
-                    </button>
-                  </div>
-                  {tipDerived.allEventsNewestFirst.map((evt, idx) => {
-                    const activeIdx = tipActiveEvents.findIndex(
-                      (a) => a.id === evt.id,
-                    );
-                    return (
-                      <div
-                        key={evt.id}
-                        className={`flex flex-wrap items-center justify-between gap-2 text-[11px] pb-1 last:pb-0 border-b last:border-b-0 border-[var(--p-border)]/60 ${
-                          evt.voided ? 'opacity-60 line-through' : ''
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-bold text-[var(--p-primary-text)] tabular-nums">
-                            {toPersianDigits(
-                              tipDerived.allEventsNewestFirst.length - idx,
-                            )}
-                            .
-                          </span>
-                          <span className="font-bold text-[var(--p-text)]">
-                            {EVENT_ACTION_CATALOG[evt.type]?.title ?? evt.type}
-                          </span>
-                          <span className="font-mono-num text-[var(--p-text-muted)]">
-                            · {toPersianDigits(evt.eventDate)}
-                          </span>
-                          {evt.voided && (
-                            <span className="text-[10px] font-bold text-[var(--p-warning-text)] no-underline">
-                              (برگشت‌خورده: {evt.voidReason})
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2.5">
-                          {activeIdx !== -1 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                goToCursor(activeIdx);
-                                setHistoryOpen(false);
-                              }}
-                              className="text-[10px] font-bold text-[var(--p-primary-text)] hover:underline"
-                            >
-                              {activeIdx === clampedCursor
-                                ? 'در حال ویرایش'
-                                : 'ویرایش این مرحله'}
-                            </button>
-                          )}
-                          {evt.attachment && onPreviewAttachment && (
-                            <button
-                              type="button"
-                              onClick={() => onPreviewAttachment(evt.attachment!)}
-                              className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--p-tertiary-text)] hover:underline"
-                            >
-                              <Eye className="w-3 h-3" />
-                              <span>مشاهده سند</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            <WorkflowDrawers
+              voidPanelOpen={voidPanelOpen}
+              lastActiveEvent={lastActiveEvent}
+              voidReason={voidReason}
+              setVoidReason={setVoidReason}
+              setVoidError={setVoidError}
+              handleConfirmVoid={handleConfirmVoid}
+              setVoidPanelOpen={setVoidPanelOpen}
+              voidError={voidError}
+              historyOpen={historyOpen}
+              tipDerived={tipDerived}
+              setHistoryOpen={setHistoryOpen}
+              tipActiveEvents={tipActiveEvents}
+              goToCursor={goToCursor}
+              clampedCursor={clampedCursor}
+              onPreviewAttachment={onPreviewAttachment}
+            />
           )}
 
           {/* Closed Stage or Active Two-Column / Full-Width Stage Body */}
@@ -3739,216 +3443,42 @@ export const EventsCaseWorkflowModal: React.FC<
 
                   {/* Auto-Paired Follow-up Board Re-Invite Section when inserting board_expert_order before board_verdict */}
                   {requiresPairedBoardReinvite && (
-                    <div className="rounded-2xl border border-[var(--p-tertiary)]/35 bg-[var(--p-tertiary-bg)] p-3.5 space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-extrabold text-[var(--p-tertiary-text)]">
-                          جلسه استماع {BOARD_LEVEL_LABELS[derived.boardLevel ?? 'primary']} پس از اجرای قرار کارشناسی (برای حفظ اعتبار رأی بعدی)
-                        </p>
-                        <span className="text-[11px] text-[var(--p-tertiary-text)]/85">
-                          با ثبت هم‌زمان، رأی هیأت و مراحل بعدی دست‌نخورده باقی می‌مانند
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-                        <div>
-                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
-                            تاریخ ابلاغ جلسه استماع *
-                          </label>
-                          <JalaliDatePicker
-                            compact
-                            value={reinviteNotificationDate}
-                            onChange={setReinviteNotificationDate}
-                            ariaLabel="تاریخ ابلاغ جلسه استماع"
-                          />
-                          {showErrors &&
-                            reinviteValidation?.fieldErrors.notificationDate && (
-                              <p className="mt-1 text-[10px] text-[var(--p-error-text)]">
-                                {reinviteValidation.fieldErrors.notificationDate}
-                              </p>
-                            )}
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
-                            تاریخ جلسه استماع *
-                          </label>
-                          <JalaliDatePicker
-                            compact
-                            value={reinviteHearingDate}
-                            onChange={setReinviteHearingDate}
-                            ariaLabel="تاریخ جلسه استماع"
-                          />
-                          {showErrors &&
-                            reinviteValidation?.fieldErrors.hearingDate && (
-                              <p className="mt-1 text-[10px] text-[var(--p-error-text)]">
-                                {reinviteValidation.fieldErrors.hearingDate}
-                              </p>
-                            )}
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
-                            ساعت جلسه استماع *
-                          </label>
-                          <input
-                            type="text"
-                            dir="ltr"
-                            value={reinviteHearingTime}
-                            onChange={(e) => setReinviteHearingTime(e.target.value)}
-                            placeholder="10:30"
-                            className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[36px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
-                          />
-                          {showErrors &&
-                            reinviteValidation?.fieldErrors.hearingTime && (
-                              <p className="mt-1 text-[10px] text-[var(--p-error-text)]">
-                                {reinviteValidation.fieldErrors.hearingTime}
-                              </p>
-                            )}
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
-                            مکان جلسه استماع *
-                          </label>
-                          <input
-                            type="text"
-                            value={reinviteHearingLocation}
-                            onChange={(e) => setReinviteHearingLocation(e.target.value)}
-                            placeholder="شعبه رسیدگی هیأت"
-                            className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text)] min-h-[36px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
-                          />
-                          {showErrors &&
-                            reinviteValidation?.fieldErrors.hearingLocation && (
-                              <p className="mt-1 text-[10px] text-[var(--p-error-text)]">
-                                {reinviteValidation.fieldErrors.hearingLocation}
-                              </p>
-                            )}
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
-                            شماره دعوت‌نامه (اختیاری)
-                          </label>
-                          <input
-                            type="text"
-                            dir="ltr"
-                            value={reinviteDocumentNumber}
-                            onChange={(e) => setReinviteDocumentNumber(e.target.value)}
-                            placeholder="شماره دعوت"
-                            className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[36px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
-                          />
-                        </div>
-                      </div>
-                    </div>
+                    <BoardReinviteSection
+                      derived={derived}
+                      reinviteNotificationDate={reinviteNotificationDate}
+                      setReinviteNotificationDate={setReinviteNotificationDate}
+                      showErrors={showErrors}
+                      reinviteValidation={reinviteValidation}
+                      reinviteHearingDate={reinviteHearingDate}
+                      setReinviteHearingDate={setReinviteHearingDate}
+                      reinviteHearingTime={reinviteHearingTime}
+                      setReinviteHearingTime={setReinviteHearingTime}
+                      reinviteHearingLocation={reinviteHearingLocation}
+                      setReinviteHearingLocation={setReinviteHearingLocation}
+                      reinviteDocumentNumber={reinviteDocumentNumber}
+                      setReinviteDocumentNumber={setReinviteDocumentNumber}
+                    />
                   )}
 
                   {/* Always-Visible Optional Meta: Letter Number, Description, Attachment */}
-                  <div className="space-y-1.5">
-                    <p className="text-[11px] font-bold text-[var(--p-text-muted)]">
-                      {isBoardVerdictAdjust
-                        ? 'ضمیمه رأی (اختیاری)'
-                        : 'شماره نامه، توضیح یا پیوست سند (اختیاری)'}
-                    </p>
-                    <div
-                      className={`grid grid-cols-1 ${
-                        isBoardVerdictAdjust ? '' : 'sm:grid-cols-3'
-                      } gap-2.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] p-2.5`}
-                    >
-                      {!requiresDocumentNumber && (
-                        <input
-                          type="text"
-                          dir="ltr"
-                          value={documentNumber}
-                          onChange={(e) => setDocumentNumber(e.target.value)}
-                          placeholder="شماره نامه / دادنامه"
-                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[36px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
-                        />
-                      )}
-                      {!isBoardVerdictAdjust && (
-                        <input
-                          type="text"
-                          value={description}
-                          onChange={(e) => setDescription(e.target.value)}
-                          placeholder="توضیح کوتاه (اختیاری)..."
-                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text)] min-h-[36px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
-                        />
-                      )}
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <label className="flex-1 min-w-0 flex items-center justify-between gap-2 rounded-xl border border-dashed border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs text-[var(--p-text-muted)] cursor-pointer hover:border-[var(--p-primary)] min-h-[36px] transition-colors">
-                          <span className="inline-flex items-center gap-1.5 truncate">
-                            {selectedFile ? (
-                              <>
-                                <Paperclip className="w-3.5 h-3.5 text-[var(--p-primary-text)] shrink-0" />
-                                <span className="truncate font-semibold text-[var(--p-text)]">
-                                  {selectedFile.name}
-                                </span>
-                              </>
-                            ) : existingAttachment ? (
-                              <>
-                                <Paperclip className="w-3.5 h-3.5 text-[var(--p-tertiary-text)] shrink-0" />
-                                <span className="truncate font-semibold text-[var(--p-text)]">
-                                  {existingAttachment.fileName}
-                                </span>
-                              </>
-                            ) : (
-                              <>
-                                <Upload className="w-3.5 h-3.5 shrink-0" />
-                                <span className="truncate">انتخاب فایل پیوست...</span>
-                              </>
-                            )}
-                          </span>
-                          <input
-                            type="file"
-                            accept=".pdf,image/*"
-                            onChange={handleFileChange}
-                            className="hidden"
-                          />
-                        </label>
-                        {!selectedFile && existingAttachment && onPreviewAttachment && (
-                          <button
-                            type="button"
-                            onClick={() => onPreviewAttachment(existingAttachment)}
-                            title="مشاهده پیوست فعلی"
-                            className="shrink-0 h-9 px-2 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-primary-text)] hover:bg-[var(--p-surface-container)]"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        {(selectedFile || existingAttachment) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedFile(null);
-                              setExistingAttachment(null);
-                            }}
-                            title="حذف پیوست"
-                            className="shrink-0 h-9 px-2 rounded-xl border border-[var(--p-error)]/30 bg-[var(--p-surface-card)] text-[var(--p-error-text)] hover:bg-[var(--p-error-bg)]"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setObjectionEditorDraft(objectionText);
-                        setObjectionEditorHadSavedText(
-                          objectionText.trim().length > 0,
-                        );
-                        setIsObjectionEditorOpen(true);
-                      }}
-                      className="w-full rounded-xl border border-[var(--p-primary)]/35 bg-[var(--p-surface-container)] hover:border-[var(--p-primary)] px-3 py-2 flex items-center justify-between gap-2 text-right transition-colors"
-                    >
-                      <span className="flex items-center gap-2 min-w-0">
-                        <FileText className="w-4 h-4 text-[var(--p-primary-text)] shrink-0" />
-                        <span className="text-xs font-bold text-[var(--p-primary-text)] leading-snug">
-                          متن اعتراض (میتوانید لایحه یا متن اعتراض را در اینجا
-                          ذخیره کنید)
-                        </span>
-                      </span>
-                      <span className="shrink-0 rounded-md bg-[var(--p-surface-card)] border border-[var(--p-border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--p-text-muted)]">
-                        {objectionText.trim().length > 0
-                          ? 'ویرایش متن'
-                          : 'ثبت متن'}
-                      </span>
-                    </button>
-                  </div>
+                  <OptionalMetaFields
+                    isBoardVerdictAdjust={isBoardVerdictAdjust}
+                    requiresDocumentNumber={requiresDocumentNumber}
+                    documentNumber={documentNumber}
+                    setDocumentNumber={setDocumentNumber}
+                    description={description}
+                    setDescription={setDescription}
+                    selectedFile={selectedFile}
+                    existingAttachment={existingAttachment}
+                    handleFileChange={handleFileChange}
+                    onPreviewAttachment={onPreviewAttachment}
+                    setSelectedFile={setSelectedFile}
+                    setExistingAttachment={setExistingAttachment}
+                    setObjectionEditorDraft={setObjectionEditorDraft}
+                    objectionText={objectionText}
+                    setObjectionEditorHadSavedText={setObjectionEditorHadSavedText}
+                    setIsObjectionEditorOpen={setIsObjectionEditorOpen}
+                  />
 
                   {/* Dynamic Outcome Prediction Banner */}
                   {activePreviewText && (
@@ -3988,133 +3518,24 @@ export const EventsCaseWorkflowModal: React.FC<
         </div>
 
         {/* Full-Width Compact Footer */}
-        <footer className="shrink-0 bg-[var(--p-surface-card)] border-t border-[var(--p-border)] px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
-          {(derived.stageId === 'closed' || derived.stageId === 'awaiting_amended_assessment') && derived.allowedActions.length === 0 ? (
-            <div className="w-full flex items-center justify-between gap-2">
-              {tipActiveEvents.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => goToCursor(tipActiveEvents.length - 1)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-5 py-2 text-xs sm:text-sm font-bold transition-colors"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                  <span>ویرایش مرحلهٔ قبلی</span>
-                </button>
-              ) : (
-                <span />
-              )}
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-6 py-2 text-xs sm:text-sm font-bold text-[var(--p-text)] hover:bg-[var(--p-surface-low)]"
-              >
-                بستن
-              </button>
-            </div>
-          ) : (
-            <div className="w-full space-y-2.5">
-              {confirmDeleteStep && editingEvent && editingDeleteImpact && onDeleteCaseEventWithHierarchy && (
-                <div className="rounded-xl border border-[var(--p-error)]/35 bg-[var(--p-error-bg)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="flex items-start gap-2 text-[var(--p-error-text)]">
-                    <AlertTriangle className="w-4 h-4 text-[var(--p-error)] shrink-0 mt-0.5" />
-                    <span>
-                      {editingDeleteImpact.dependentEventsCount > 0
-                        ? `حذف این مرحله، ${toPersianDigits(editingDeleteImpact.dependentEventsCount)} مرحلهٔ بعدی را نیز حذف می‌کند (${editingDeleteImpact.dependentEventTitles.join(' ← ')}). ادامه می‌دهید؟`
-                        : editingDeleteImpact.isLastActive
-                          ? 'آیا مطمئن هستید که آخرین مرحله حذف شود؟ با حذف آن، وضعیت پرونده به مرحلهٔ قبلی بازمی‌گردد.'
-                          : 'آیا مطمئن هستید که این مرحله حذف شود؟'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const res = onDeleteCaseEventWithHierarchy(
-                          taxCase.id,
-                          editingEvent.id,
-                          'حذف مرحله از فرم پیگیری',
-                          {
-                            cascadeDependent:
-                              editingDeleteImpact.dependentEventsCount > 0,
-                            hardDelete: true,
-                          },
-                        );
-                        if (!res.ok) {
-                          setSubmitError(res.error || 'خطا در حذف مرحله.');
-                          setConfirmDeleteStep(false);
-                          return;
-                        }
-                        setConfirmDeleteStep(false);
-                        onClose();
-                      }}
-                      className="rounded-lg bg-[var(--p-error)] hover:opacity-90 text-white px-3 py-1.5 text-xs font-bold"
-                    >
-                      {editingDeleteImpact.dependentEventsCount > 0
-                        ? `حذف با ${toPersianDigits(editingDeleteImpact.dependentEventsCount)} مرحلهٔ بعدی`
-                        : 'بله، حذف شود'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteStep(false)}
-                      className="rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs font-semibold text-[var(--p-text)] hover:bg-[var(--p-surface-low)]"
-                    >
-                      انصراف
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="submit"
-                    disabled={isSubmitting || !selectedType}
-                    className="rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-7 py-2 text-xs sm:text-sm font-extrabold transition-colors shadow-sm disabled:opacity-60 min-h-[40px]"
-                  >
-                    {isSubmitting
-                      ? 'در حال ذخیره...'
-                      : isInsertBeforeMode
-                        ? requiresPairedBoardReinvite
-                          ? 'ثبت قرار کارشناسی و جلسه استماع در سوابق'
-                          : 'درج این مرحله در سوابق'
-                        : isEditingPastEvent
-                          ? 'ذخیرهٔ تغییرات مرحله'
-                          : 'ثبت'}
-                  </button>
-                  {isEditingPastEvent &&
-                    editingEvent &&
-                    onDeleteCaseEventWithHierarchy && (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteStep((v) => !v)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-error)]/35 bg-[var(--p-error-bg)] px-4 py-2 text-xs sm:text-sm font-bold text-[var(--p-error-text)] hover:opacity-90 transition-colors min-h-[40px]"
-                      >
-                        <Trash2 className="w-4 h-4 shrink-0" />
-                        <span>حذف این مرحله</span>
-                      </button>
-                    )}
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors min-h-[40px]"
-                  >
-                    {isEditingPastEvent ? 'بستن' : 'انصراف'}
-                  </button>
-                </div>
-                {isInsertBeforeMode && (
-                  <span className="text-[11px] font-semibold text-[var(--p-tertiary-text)]">
-                    مرحلهٔ جدید دقیقاً پیش از مرحلهٔ انتخاب‌شده در خط زمانی ثبت می‌شود.
-                  </span>
-                )}
-                {isEditingPastEvent && (
-                  <span className="text-[11px] font-semibold text-[var(--p-warning-text)]">
-                    در حال ویرایش رویداد ثبت‌شده — پس از ذخیره می‌توانید با «مرحلهٔ قبلی / بعدی» مراحل دیگر را نیز ببینید.
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-        </footer>
+        <WorkflowFooter
+          derived={derived}
+          tipActiveEvents={tipActiveEvents}
+          goToCursor={goToCursor}
+          onClose={onClose}
+          confirmDeleteStep={confirmDeleteStep}
+          editingEvent={editingEvent}
+          editingDeleteImpact={editingDeleteImpact}
+          onDeleteCaseEventWithHierarchy={onDeleteCaseEventWithHierarchy}
+          taxCase={taxCase}
+          setSubmitError={setSubmitError}
+          setConfirmDeleteStep={setConfirmDeleteStep}
+          isSubmitting={isSubmitting}
+          selectedType={selectedType}
+          isInsertBeforeMode={isInsertBeforeMode}
+          requiresPairedBoardReinvite={requiresPairedBoardReinvite}
+          isEditingPastEvent={isEditingPastEvent}
+        />
       </form>
 
       {/* Full-Screen Objection Text Editor */}
