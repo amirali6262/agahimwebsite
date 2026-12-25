@@ -295,6 +295,9 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
   const isVatTax = taxType === 'مالیات بر ارزش افزوده';
   const isTerminalTax = taxType === 'قانون پایانه‌های فروشگاهی';
   const isFourSeasonTax = isVatTax || isTerminalTax;
+  const issuedRowsCount = rows.filter(
+    (r) => !(isFourSeasonTax && !initialCase && r.notIssued),
+  ).length;
   const isCompactDetailsTax =
     isSalaryTax ||
     isWithholdingTax ||
@@ -976,9 +979,6 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
       Partial<Record<FinancialFieldKey, number>>
     > = {};
 
-    const issuedRowsCount = rows.filter(
-      (r) => !(isFourSeasonTax && !initialCase && r.notIssued),
-    ).length;
     if (isFourSeasonTax && !initialCase && issuedRowsCount === 0) {
       errors.form =
         'حداقل یک فصل باید صادر شده باشد تا پرونده ثبت شود.';
@@ -2300,6 +2300,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
       label: string,
       required = false,
       errKey?: string,
+      placeholder?: string,
     ) => (
       <div className="min-w-0">
         <label className="block text-xs font-semibold text-[var(--p-text)] mb-1 leading-snug">
@@ -2313,6 +2314,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           disabled={!isEditing}
           onChange={(val) => setVatField(row.rowId, field, val)}
           ariaLabel={label}
+          placeholder={placeholder}
           className={errKey && fieldErrors[errKey] ? 'border-[var(--p-error)]' : ''}
         />
         {errKey && renderFieldError(errKey)}
@@ -2328,6 +2330,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
             'جمع مالیات و عوارض پرداختی قابل کسر خرید',
             true,
             purchaseErrKey,
+            'در صورت نداشتن، ۰ وارد کنید',
           )}
           <div className="min-w-0">
             <label className="block text-xs font-semibold text-[var(--p-text)] mb-1 leading-snug">
@@ -4143,7 +4146,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         onSave={onSave}
         saving={saving}
         formStep={formStep}
-        rows={rows}
+        saveRowsCount={issuedRowsCount}
       />
 
       {/* Zero-Scroll 12-Column RTL Workspace */}

@@ -3,7 +3,6 @@ import {AnimatePresence, motion} from 'motion/react';
 import {ArrowRight, CalendarClock, Check, Edit3} from 'lucide-react';
 import {TaxCase} from '../../../types/tax';
 import {toPersianDigits} from '../../../utils/jalali';
-import {CaseRowDraft} from './formDrafts';
 
 interface TaxCaseFormHeaderProps {
   onClose: () => void;
@@ -19,7 +18,7 @@ interface TaxCaseFormHeaderProps {
   onSave: (taxCaseOrList: TaxCase | TaxCase[]) => void;
   saving: boolean;
   formStep: 'basic' | 'details';
-  rows: CaseRowDraft[];
+  saveRowsCount: number;
 }
 
 export const TaxCaseFormHeader: React.FC<TaxCaseFormHeaderProps> = ({
@@ -36,7 +35,7 @@ export const TaxCaseFormHeader: React.FC<TaxCaseFormHeaderProps> = ({
   onSave,
   saving,
   formStep,
-  rows,
+  saveRowsCount,
 }) => (
   <header className="shrink-0 bg-[var(--p-surface-card)] border-b border-[var(--p-border)]">
     <div className="max-w-7xl mx-auto px-4 lg:px-6 h-14 flex items-center justify-between gap-3">
@@ -161,8 +160,8 @@ export const TaxCaseFormHeader: React.FC<TaxCaseFormHeaderProps> = ({
                       ? 'ذخیره تغییرات'
                       : formStep === 'basic'
                         ? 'ثبت'
-                        : rows.length > 1
-                          ? `ذخیره ${toPersianDigits(rows.length)} پرونده`
+                        : saveRowsCount > 1
+                          ? `ذخیره ${toPersianDigits(saveRowsCount)} پرونده`
                           : 'ذخیره پرونده'}
                 </span>
               </button>
