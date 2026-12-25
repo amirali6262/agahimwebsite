@@ -20,6 +20,7 @@ import {createId} from './ids';
 import {
   addDaysToJalali,
   compareJalaliDates,
+  diffJalaliDays,
   formatJalaliDate,
   getJalaliMonthDays,
   getTodayJalaliString,
@@ -293,6 +294,57 @@ export function getReadOnlyStatutoryDeadlinesForMonth(params: {
     const parsed = parseJalaliString(d.currentDueDate);
     return Boolean(parsed && parsed.jy === year && parsed.jm === month);
   });
+}
+
+export interface UpcomingStatutoryDeadlineItem {
+  deadline: GlobalStatutoryDeadline;
+  daysLeft: number;
+}
+
+const PRIORITY_RANK: Record<GlobalStatutoryDeadline['priority'], number> = {
+  critical: 0,
+  important: 1,
+  normal: 2,
+};
+
+/**
+ * Pure read-only selector returning upcoming active global statutory deadlines
+ * matching the business entity type, sorted nearest-to-latest date, capped at `limit` (default 5).
+ * Never mutates source deadlines or user tax cases.
+ */
+export function getUpcomingReadOnlyStatutoryDeadlines(params: {
+  deadlines: readonly GlobalStatutoryDeadline[];
+  entityType: EntityType;
+  todayStr?: string;
+  limit?: number;
+}): UpcomingStatutoryDeadlineItem[] {
+  const {
+    deadlines,
+    entityType,
+    todayStr = getTodayJalaliString(),
+    limit = 5,
+  } = params;
+
+  if (limit <= 0) return [];
+
+  const matched: UpcomingStatutoryDeadlineItem[] = [];
+  for (const deadline of deadlines) {
+    if (deadline.status !== 'active') continue;
+    if (!doesDeadlineApplyToEntityType(deadline.audience, entityType)) continue;
+    const daysLeft = diffJalaliDays(todayStr, deadline.currentDueDate);
+    if (daysLeft === null || daysLeft < 0) continue;
+    matched.push({deadline, daysLeft});
+  }
+
+  matched.sort((a, b) => {
+    if (a.daysLeft !== b.daysLeft) return a.daysLeft - b.daysLeft;
+    const pDiff =
+      PRIORITY_RANK[a.deadline.priority] - PRIORITY_RANK[b.deadline.priority];
+    if (pDiff !== 0) return pDiff;
+    return a.deadline.id.localeCompare(b.deadline.id);
+  });
+
+  return matched.slice(0, limit);
 }
 
 export interface ExtensionImpactPreview {

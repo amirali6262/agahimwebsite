@@ -14,6 +14,7 @@ import {
   extendStatutoryDeadline,
   generateRecurringDeadlines,
   getReadOnlyStatutoryDeadlinesForMonth,
+  getUpcomingReadOnlyStatutoryDeadlines,
   isInQuietHours,
   NotificationDispatchAdapter,
   runReminderDispatchCycle,
@@ -580,5 +581,77 @@ describe('statutoryEngine', () => {
     expect(smsStats.segments).toBe(1);
     const longSmsStats = estimatePersianSmsSegments('ا'.repeat(100));
     expect(longSmsStats.segments).toBe(2);
+  });
+
+  it('returns at most 5 upcoming active statutory deadlines sorted nearest-to-latest date', () => {
+    const deadlines: GlobalStatutoryDeadline[] = [
+      makeDeadline({
+        id: 'd_past',
+        currentDueDate: '1404/03/09',
+        audience: 'all',
+      }),
+      makeDeadline({
+        id: 'd_inactive',
+        currentDueDate: '1404/03/11',
+        audience: 'all',
+        status: 'inactive',
+      }),
+      makeDeadline({
+        id: 'd_wrong_entity',
+        currentDueDate: '1404/03/12',
+        audience: 'real',
+      }),
+      makeDeadline({
+        id: 'd_far_6',
+        currentDueDate: '1404/04/20',
+        audience: 'all',
+      }),
+      makeDeadline({
+        id: 'd_5',
+        currentDueDate: '1404/04/05',
+        audience: 'legal',
+      }),
+      makeDeadline({
+        id: 'd_today_normal',
+        currentDueDate: '1404/03/10',
+        audience: 'all',
+        priority: 'normal',
+      }),
+      makeDeadline({
+        id: 'd_today_critical',
+        currentDueDate: '1404/03/10',
+        audience: 'all',
+        priority: 'critical',
+      }),
+      makeDeadline({
+        id: 'd_3',
+        currentDueDate: '1404/03/15',
+        audience: 'all',
+      }),
+      makeDeadline({
+        id: 'd_4',
+        currentDueDate: '1404/03/25',
+        audience: 'legal',
+      }),
+    ];
+    const snapshot = JSON.stringify(deadlines);
+
+    const upcoming = getUpcomingReadOnlyStatutoryDeadlines({
+      deadlines,
+      entityType: 'حقوقی',
+      todayStr: '1404/03/10',
+      limit: 5,
+    });
+
+    expect(upcoming).toHaveLength(5);
+    expect(upcoming.map((item) => item.deadline.id)).toEqual([
+      'd_today_critical',
+      'd_today_normal',
+      'd_3',
+      'd_4',
+      'd_5',
+    ]);
+    expect(upcoming.map((item) => item.daysLeft)).toEqual([0, 0, 5, 15, 26]);
+    expect(JSON.stringify(deadlines)).toBe(snapshot);
   });
 });

@@ -329,6 +329,16 @@ export function daysUntilJalaliDate(dateStr: string): number | null {
   return targetJdn - todayJdn;
 }
 
+export function diffJalaliDays(
+  fromDateStr: string,
+  toDateStr: string,
+): number | null {
+  const from = parseJalaliString(fromDateStr);
+  const to = parseJalaliString(toDateStr);
+  if (!from || !to) return null;
+  return j2d(to.jy, to.jm, to.jd) - j2d(from.jy, from.jm, from.jd);
+}
+
 /**
  * Returns day-of-week in Persian week (0 = Saturday / شنبه, 6 = Friday / جمعه)
  */

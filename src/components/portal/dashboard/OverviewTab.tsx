@@ -1,17 +1,23 @@
-import React from 'react';
+import React, {useMemo} from 'react';
 import {
   BellRing,
-  Clock,
+  CheckCircle2,
   FilePenLine,
   FolderPlus,
   Gavel,
   History,
+  Landmark,
   ListTodo,
   MessageSquare,
   Plus,
   Wallet,
+  Clock,
 } from 'lucide-react';
 import {AlertSettings, Business, TaxCase, TaxType} from '../../../types/tax';
+import {
+  getStatutoryAudienceLabel,
+  GlobalStatutoryDeadline,
+} from '../../../types/statutory';
 import {
   canOpenWorkflow,
   formatDocumentTitle,
@@ -21,8 +27,13 @@ import {
   DerivedTaxCaseState,
   resolveCaseEngine,
 } from '../../../utils/caseLifecycle';
-import {formatRials, toPersianDigits} from '../../../utils/jalali';
-import {TodayUrgentInbox} from './TodayUrgentInbox';
+import {
+  formatRials,
+  JALALI_MONTH_NAMES,
+  parseJalaliString,
+  toPersianDigits,
+} from '../../../utils/jalali';
+import {getUpcomingReadOnlyStatutoryDeadlines} from '../../../utils/statutoryEngine';
 import {SpecialistReferralButton} from '../SpecialistReferralModal';
 import {
   DashboardKpis,
@@ -50,6 +61,22 @@ interface OverviewTabProps {
   taxTypeSummaries: TaxTypeSummary[];
   handleDrillDownTaxType: (taxType: TaxType, activeCount: number, archivedCount: number) => void;
   getTaxTypeIcon: (type: TaxType) => React.JSX.Element;
+  statutoryDeadlines?: GlobalStatutoryDeadline[];
+}
+
+const MAX_BUSINESS_ACTIONS = 5;
+const MAX_STATUTORY_ACTIONS = 5;
+
+function getCountdownText(daysLeft: number): string {
+  if (daysLeft < 0) return `${toPersianDigits(Math.abs(daysLeft))} روز تأخیر`;
+  if (daysLeft === 0) return 'امروز آخرین مهلت';
+  return `${toPersianDigits(daysLeft)} روز مانده`;
+}
+
+function getCountdownTextClass(daysLeft: number): string {
+  if (daysLeft <= 0) return 'text-[var(--p-error)]';
+  if (daysLeft <= 7) return 'text-[var(--p-warning)]';
+  return 'text-[var(--p-primary-text)]';
 }
 
 export const OverviewTab: React.FC<OverviewTabProps> = ({
@@ -71,7 +98,28 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   taxTypeSummaries,
   handleDrillDownTaxType,
   getTaxTypeIcon,
-}) => (
+  statutoryDeadlines = [],
+}) => {
+  const sortedBusinessActions = useMemo(
+    () => [...upcomingAlerts].sort((a, b) => a.daysLeft - b.daysLeft),
+    [upcomingAlerts],
+  );
+  const visibleBusinessActions = sortedBusinessActions.slice(
+    0,
+    MAX_BUSINESS_ACTIONS,
+  );
+
+  const upcomingStatutoryItems = useMemo(
+    () =>
+      getUpcomingReadOnlyStatutoryDeadlines({
+        deadlines: statutoryDeadlines,
+        entityType: business.entityType,
+        limit: MAX_STATUTORY_ACTIONS,
+      }),
+    [statutoryDeadlines, business.entityType],
+  );
+
+  return (
   <div className="flex flex-col gap-4">
     {/* 4 Executive KPI Cards */}
     <section
@@ -193,49 +241,86 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       </article>
     </section>
 
-    {/* Today Urgent Inbox - NEW */}
-    <TodayUrgentInbox
-      items={upcomingAlerts.map(({chain, taxCase, daysLeft}) => ({
-        chain,
-        taxCase,
-        daysLeft,
-      }))}
-      onOpenWorkflow={(caseId) => setWorkflowCaseId(caseId)}
-      onOpenTimeline={(chainId) => setTimelineChainId(chainId)}
-      onShowAll={() => onChangeTab('cases')}
-    />
-
-    {/* Action-First Urgent Queue (Clean 2-Line Scannable Rows) */}
-    {upcomingAlerts.length > 0 && (
-      <section
-        aria-label="کارتابل اقدام فوری"
-        className="no-print rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-4 sm:p-5 flex flex-col gap-3"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+    {/* Side-by-Side Split: Business Upcoming Actions (Right / 7 cols) + Global Statutory Deadlines (Left / 5 cols) */}
+    <section
+      aria-label="اقدامات پیش روی کسب‌وکار و سررسیدهای عمومی قانونی"
+      className="no-print grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
+    >
+      {/* RIGHT BOX (first in RTL): Business Upcoming Actions */}
+      <article className="lg:col-span-7 min-w-0 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] flex flex-col overflow-hidden">
+        <div className="px-5 py-4 border-b border-[var(--p-border)] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
             <BellRing
-              className="w-5 h-5 text-[var(--p-warning)] shrink-0"
+              className="w-[18px] h-[18px] text-[var(--p-warning)] shrink-0"
               aria-hidden="true"
             />
-            <h2 className="text-[15px] font-bold text-[var(--p-text)]">
-              کارتابل اقدام فوری (
-              {toPersianDigits(upcomingAlerts.length)} پرونده)
-            </h2>
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-bold text-[var(--p-text)] truncate">
+                اقدامات پیش روی کسب‌وکار
+                {sortedBusinessActions.length > 0 && (
+                  <span className="font-semibold text-[var(--p-text-muted)] text-xs mr-1.5 tabular-nums">
+                    · {toPersianDigits(sortedBusinessActions.length)} مورد
+                  </span>
+                )}
+              </h2>
+              <p className="text-xs text-[var(--p-text-muted)] truncate">
+                اولویت‌بندی‌شده از نزدیک‌ترین مهلت و تأخیرها
+              </p>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onChangeTab('calendar')}
-            className="text-xs font-semibold text-[var(--p-primary-text)] hover:underline whitespace-nowrap"
-          >
-            مشاهده تقویم و همه هشدارها ←
-          </button>
+          <div className="flex items-center gap-3 shrink-0">
+            {sortedBusinessActions.length > MAX_BUSINESS_ACTIONS && (
+              <button
+                type="button"
+                onClick={() => onChangeTab('cases')}
+                className="text-xs font-semibold text-[var(--p-text-muted)] hover:text-[var(--p-text)] hover:underline whitespace-nowrap shrink-0 transition-colors"
+              >
+                همه پرونده‌ها
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onChangeTab('calendar')}
+              className="text-xs font-semibold text-[var(--p-primary-text)] hover:underline whitespace-nowrap shrink-0 transition-colors"
+            >
+              تقویم ←
+            </button>
+          </div>
         </div>
 
-        <div className="divide-y divide-[var(--p-border)] border border-[var(--p-border)] rounded-xl overflow-hidden">
-          {upcomingAlerts
-            .slice(0, 4)
-            .map(({chain, taxCase, daysLeft}) => {
+        {visibleBusinessActions.length === 0 ? (
+          <div className="flex-1 px-6 py-10 flex flex-col items-center justify-center text-center gap-2">
+            <CheckCircle2
+              className="w-9 h-9 text-[var(--p-tertiary)] opacity-80"
+              aria-hidden="true"
+            />
+            <p className="text-sm font-bold text-[var(--p-text)]">
+              اقدام فوری برای این کسب‌وکار در صف نیست
+            </p>
+            <p className="text-xs text-[var(--p-text-muted)] max-w-sm leading-5">
+              تمام پرونده‌های فعال در وضعیت عادی هستند یا هنوز پرونده‌ای نزدیک موعد ثبت نشده است.
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                cases.length === 0 ? handleOpenNewCase() : onChangeTab('cases')
+              }
+              className="mt-2 inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:border-[var(--p-primary)] px-4 py-2 text-xs font-semibold text-[var(--p-primary-text)] transition-colors whitespace-nowrap"
+            >
+              {cases.length === 0 ? (
+                <>
+                  <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>ثبت اولین پرونده</span>
+                </>
+              ) : (
+                <span>مشاهده فهرست پرونده‌ها</span>
+              )}
+            </button>
+          </div>
+        ) : (
+          <div className="flex-1 divide-y divide-[var(--p-border)]">
+            {visibleBusinessActions.map(({chain, taxCase, daysLeft}) => {
               const isEvents = resolveCaseEngine(taxCase) === 'events';
               const alertEval = isEvents
                 ? getCaseAlertEvaluation(taxCase, alertSettings.leadDays)
@@ -247,7 +332,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 getNextCaseActionLabel(
                   taxCase,
                   chain.derivedState ?? null,
-                ) ?? 'تعیین وضعیت';
+                ) ?? 'اقدام / ثبت رویداد';
               const isExpanded = Boolean(expandedBreakdowns[taxCase.id]);
               const netPrincipalDebt = Math.max(
                 0,
@@ -264,129 +349,267 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               return (
                 <div
                   key={taxCase.id}
-                  className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[var(--p-surface-card)]"
+                  className="px-5 py-3.5 hover:bg-[var(--p-surface-low)]/50 transition-colors flex flex-col gap-2"
                 >
-                  <div className="flex flex-col gap-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[13px] font-bold text-[var(--p-text)]">
-                        {formatDocumentTitle(taxCase)} ·{' '}
-                        {taxCase.taxType}
-                        {taxCase.season ? ` (${taxCase.season})` : ''} ·
-                        سال{' '}
-                        <span className="font-mono-num">
-                          {toPersianDigits(taxCase.fiscalYear)}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0 flex flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="text-[13px] font-bold text-[var(--p-text)] leading-5">
+                          {formatDocumentTitle(taxCase)} · {taxCase.taxType}
+                          {taxCase.season ? ` (${taxCase.season})` : ''} · سال{' '}
+                          <span className="font-mono-num">
+                            {toPersianDigits(taxCase.fiscalYear)}
+                          </span>
                         </span>
-                      </span>
-                      <span
-                        role="status"
-                        className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-semibold tabular-nums ${
-                          daysLeft <= 0
-                            ? 'bg-[var(--p-error-bg)] text-[var(--p-error-text)]'
-                            : 'bg-[var(--p-warning-bg)] text-[var(--p-warning-text)]'
-                        }`}
-                      >
-                        {daysLeft < 0
-                          ? `${toPersianDigits(Math.abs(daysLeft))} روز تاخیر`
-                          : daysLeft === 0
-                            ? 'امروز آخرین مهلت'
-                            : `${toPersianDigits(daysLeft)} روز مانده`}
-                      </span>
+                        <span
+                          role="status"
+                          className={`text-xs font-bold tabular-nums whitespace-nowrap ${getCountdownTextClass(daysLeft)}`}
+                        >
+                          · {getCountdownText(daysLeft)}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--p-text-muted)] tabular-nums">
+                        <span>
+                          سررسید:{' '}
+                          {displayDue ? toPersianDigits(displayDue) : '—'}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          بدهی:{' '}
+                          <strong className="text-[var(--p-text)] font-bold">
+                            {formatRials(chain.currentDebtRials)}
+                          </strong>
+                        </span>
+                        {hasBreakdown && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              onClick={() => toggleBreakdown(taxCase.id)}
+                              className="text-[var(--p-primary-text)] font-semibold hover:underline whitespace-nowrap"
+                            >
+                              {isExpanded
+                                ? 'بستن جزئیات'
+                                : 'جزئیات اصل و جرایم'}
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--p-text-muted)] tabular-nums">
-                      <span>
-                        سررسید:{' '}
-                        {displayDue ? toPersianDigits(displayDue) : '—'}
-                      </span>
-                      <span>
-                        بدهی قابل پرداخت:{' '}
-                        <strong className="text-[var(--p-text)] font-bold">
-                          {formatRials(chain.currentDebtRials)}
-                        </strong>
-                      </span>
-                      {hasBreakdown && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {canOpenWorkflow(taxCase) && (
                         <button
                           type="button"
-                          aria-expanded={isExpanded}
-                          onClick={() => toggleBreakdown(taxCase.id)}
-                          className="text-[var(--p-primary-text)] font-semibold hover:underline"
+                          onClick={() => setWorkflowCaseId(taxCase.id)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-3.5 py-2 min-h-[36px] text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                         >
-                          {isExpanded
-                            ? 'بستن جزئیات'
-                            : 'جزئیات اصل و جرایم'}
+                          <FilePenLine
+                            className="w-3.5 h-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>{stageLabel}</span>
                         </button>
+                      )}
+                      <SpecialistReferralButton
+                        compact
+                        count={taxCase.specialistReferrals?.length ?? 0}
+                        onClick={() => setReferralCaseId(taxCase.id)}
+                      />
+                      <button
+                        type="button"
+                        aria-label="مشاهده خط زمانی"
+                        title="مشاهده خط زمانی"
+                        onClick={() => setTimelineChainId(chain.id)}
+                        className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text-muted)] w-9 h-9 hover:bg-[var(--p-surface-low)] hover:text-[var(--p-text)] transition-colors shrink-0"
+                      >
+                        <History
+                          className="w-[17px] h-[17px]"
+                          aria-hidden="true"
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="ارسال پیامک یادآور"
+                        title="ارسال پیامک یادآور"
+                        onClick={() => onSendDeadlineSms(taxCase, daysLeft)}
+                        className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text-muted)] w-9 h-9 hover:bg-[var(--p-surface-low)] hover:text-[var(--p-text)] transition-colors shrink-0"
+                      >
+                        <MessageSquare
+                          className="w-[17px] h-[17px]"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="rounded-lg bg-[var(--p-surface-low)] px-3 py-2 text-xs text-[var(--p-text-muted)] tabular-nums space-y-0.5">
+                      <p>
+                        اصل مالیات: {formatRials(taxCase.assessedTaxRials ?? 0)}{' '}
+                        · اصل بدهی: {formatRials(netPrincipalDebt)} · جرایم:{' '}
+                        {formatRials(penaltiesTotal)} · جمع کل:{' '}
+                        <strong className="text-[var(--p-text)] font-bold">
+                          {formatRials(netPrincipalDebt + penaltiesTotal)}
+                        </strong>
+                      </p>
+                      {isEvents && alertEval?.deadlineNote && (
+                        <p className="text-[var(--p-warning)] font-medium">
+                          {alertEval.deadlineNote}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {sortedBusinessActions.length > 0 && (
+          <div className="mt-auto px-5 py-2.5 border-t border-[var(--p-border)] bg-[var(--p-surface-low)]/30 flex items-center justify-between text-[11px] text-[var(--p-text-muted)] tabular-nums">
+            <span>
+              نمایش {toPersianDigits(visibleBusinessActions.length)} از{' '}
+              {toPersianDigits(sortedBusinessActions.length)} مورد نیازمند اقدام
+            </span>
+            <span>همگام با آخرین مرحله هر پرونده</span>
+          </div>
+        )}
+      </article>
+
+      {/* LEFT BOX (second in RTL): Top 5 Read-Only Global Statutory Deadlines */}
+      <article className="lg:col-span-5 min-w-0 rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] flex flex-col overflow-hidden">
+        <div className="px-5 py-4 border-b border-dashed border-[var(--p-border)] bg-[var(--p-surface-low)]/45 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Landmark
+              className="w-[18px] h-[18px] text-[var(--p-primary-text)] shrink-0"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-bold text-[var(--p-text)] truncate">
+                اقدامات عمومی قانونی
+              </h2>
+              <p className="text-xs text-[var(--p-text-muted)] truncate">
+                نزدیک‌ترین ۵ سررسید پیش رو · مرجع خواندنی
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onChangeTab('calendar')}
+            className="text-xs font-semibold text-[var(--p-primary-text)] hover:underline whitespace-nowrap shrink-0 transition-colors"
+          >
+            تقویم قانونی ←
+          </button>
+        </div>
+
+        {upcomingStatutoryItems.length === 0 ? (
+          <div className="flex-1 px-6 py-10 flex flex-col items-center justify-center text-center gap-2">
+            <Landmark
+              className="w-9 h-9 text-[var(--p-text-muted)] opacity-50"
+              aria-hidden="true"
+            />
+            <p className="text-sm font-bold text-[var(--p-text)]">
+              سررسید عمومی پیش رویی ثبت نشده است
+            </p>
+            <p className="text-xs text-[var(--p-text-muted)] max-w-xs leading-5">
+              تکالیف عمومی منطبق با اشخاص {business.entityType} پس از ثبت در بخش ادمین سررسیدها به‌صورت خودکار اینجا نمایش داده می‌شوند.
+            </p>
+          </div>
+        ) : (
+          <div className="flex-1 divide-y divide-[var(--p-border)]">
+            {upcomingStatutoryItems.map(({deadline, daysLeft}) => {
+              const parsed = parseJalaliString(deadline.currentDueDate);
+              const monthName = parsed
+                ? JALALI_MONTH_NAMES[parsed.jm - 1]
+                : '';
+
+              return (
+                <div
+                  key={deadline.id}
+                  className="px-5 py-3.5 flex items-start gap-3.5 hover:bg-[var(--p-surface-low)]/40 transition-colors"
+                >
+                  <div
+                    className="w-14 shrink-0 rounded-xl bg-[var(--p-surface-low)] py-2 px-1 text-center"
+                    aria-label={`تاریخ سررسید ${toPersianDigits(deadline.currentDueDate)}`}
+                  >
+                    <span className="block text-base font-extrabold leading-5 text-[var(--p-text)] font-mono-num tabular-nums">
+                      {parsed ? toPersianDigits(parsed.jd) : '—'}
+                    </span>
+                    <span className="block text-[11px] font-semibold text-[var(--p-text-muted)] leading-4 mt-0.5 truncate">
+                      {monthName || '—'}
+                    </span>
+                  </div>
+
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="text-[13px] font-bold text-[var(--p-text)] leading-5 line-clamp-2">
+                      {deadline.title}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--p-text-muted)] tabular-nums">
+                      <span>{deadline.category}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{getStatutoryAudienceLabel(deadline.audience)}</span>
+                      {deadline.circularRef && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="truncate max-w-[180px]">
+                            {deadline.circularRef}
+                          </span>
+                        </>
                       )}
                     </div>
 
-                    {isExpanded && (
-                      <div className="pt-1 text-xs text-[var(--p-text-muted)] tabular-nums space-y-0.5">
-                        <p>
-                          اصل مالیات:{' '}
-                          {formatRials(taxCase.assessedTaxRials ?? 0)} ·
-                          اصل بدهی مالیاتی:{' '}
-                          {formatRials(netPrincipalDebt)} · جمع کل
-                          جرایم: {formatRials(penaltiesTotal)} · جمع کل
-                          بدهی اصل و جرایم:{' '}
-                          {formatRials(netPrincipalDebt + penaltiesTotal)}
-                        </p>
-                        {isEvents && alertEval?.deadlineNote && (
-                          <p className="text-[var(--p-warning)] font-medium">
-                            {alertEval.deadlineNote}
-                          </p>
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-semibold tabular-nums">
+                      <span className={getCountdownTextClass(daysLeft)}>
+                        {getCountdownText(daysLeft)}
+                      </span>
+                      <span className="text-[var(--p-text-muted)]" aria-hidden="true">
+                        ·
+                      </span>
+                      <span className="text-[var(--p-text-muted)] font-mono-num">
+                        {toPersianDigits(deadline.currentDueDate)}
+                      </span>
+                      {deadline.priority === 'critical' && (
+                        <>
+                          <span className="text-[var(--p-text-muted)]" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="text-[var(--p-error)]">
+                            اولویت بحرانی
+                          </span>
+                        </>
+                      )}
+                      {deadline.revisionNumber > 1 &&
+                        deadline.originalDueDate !== deadline.currentDueDate && (
+                          <>
+                            <span className="text-[var(--p-text-muted)]" aria-hidden="true">
+                              ·
+                            </span>
+                            <span className="text-[var(--p-warning-text)]">
+                              تمدیدشده از {toPersianDigits(deadline.originalDueDate)}
+                            </span>
+                          </>
                         )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {canOpenWorkflow(taxCase) && (
-                      <button
-                        type="button"
-                        onClick={() => setWorkflowCaseId(taxCase.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-3.5 py-2 min-h-[36px] text-xs font-semibold transition-colors whitespace-nowrap"
-                      >
-                        <FilePenLine
-                          className="w-4 h-4 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span>{stageLabel}</span>
-                      </button>
-                    )}
-                    <SpecialistReferralButton
-                      compact
-                      count={taxCase.specialistReferrals?.length ?? 0}
-                      onClick={() => setReferralCaseId(taxCase.id)}
-                    />
-                    <button
-                      type="button"
-                      aria-label="مشاهده خط زمانی"
-                      title="مشاهده خط زمانی"
-                      onClick={() => setTimelineChainId(chain.id)}
-                      className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text-muted)] w-9 h-9 hover:bg-[var(--p-surface-low)] hover:text-[var(--p-text)] transition-colors"
-                    >
-                      <History className="w-[18px] h-[18px]" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="ارسال پیامک یادآور"
-                      title="ارسال پیامک یادآور"
-                      onClick={() =>
-                        onSendDeadlineSms(taxCase, daysLeft)
-                      }
-                      className="inline-flex items-center justify-center rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text-muted)] w-9 h-9 hover:bg-[var(--p-surface-low)] hover:text-[var(--p-text)] transition-colors"
-                    >
-                      <MessageSquare
-                        className="w-[18px] h-[18px]"
-                        aria-hidden="true"
-                      />
-                    </button>
+                    </div>
                   </div>
                 </div>
               );
             })}
+          </div>
+        )}
+
+        <div className="mt-auto px-5 py-2.5 border-t border-dashed border-[var(--p-border)] bg-[var(--p-surface-low)]/30 flex items-center justify-between text-[11px] text-[var(--p-text-muted)] tabular-nums">
+          <span>منبع: ادمین سررسیدهای قانونی</span>
+          <span>
+            {toPersianDigits(upcomingStatutoryItems.length)} از حداکثر ۵ مورد
+          </span>
         </div>
-      </section>
-    )}
+      </article>
+    </section>
 
     {/* Tax Types Summary Section OR Empty State */}
     {cases.length === 0 ? (
@@ -541,4 +764,5 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       </section>
     )}
   </div>
-);
+  );
+};

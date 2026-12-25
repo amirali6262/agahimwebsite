@@ -1617,6 +1617,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
               taxTypeSummaries={taxTypeSummaries}
               handleDrillDownTaxType={handleDrillDownTaxType}
               getTaxTypeIcon={getTaxTypeIcon}
+              statutoryDeadlines={statutoryDeadlines}
             />
           )}
 
