@@ -1725,6 +1725,7 @@ export interface CaseEventValidationInput {
   newAssessmentDueDate?: string;
   finalAmountRials?: number;
   finalSheetPenaltiesRials?: number;
+  finalSheetPenaltyWaiverRials?: number;
   finalSheetPenaltyBreakdown?: PerformancePenaltyBreakdown;
   finalSheetWithholdingBreakdown?: WithholdingFinalSheetBreakdown;
   finalSheetSalaryBreakdown?: SalaryFinalSheetBreakdown;

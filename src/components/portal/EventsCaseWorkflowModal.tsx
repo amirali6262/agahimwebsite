@@ -56,10 +56,12 @@ import {
   inspectEventDeletionImpact,
   validateCaseEventInput,
 } from '../../utils/caseLifecycle';
+import {getFinalSheetAutoPayments} from '../../utils/casePayments';
 import {
   addDaysToJalali,
   addDeadlineDays,
   addMonthsToJalaliString,
+  formatGroupedDigits,
   formatRials,
   formatRialsInWords,
   getTodayJalali,
@@ -494,6 +496,12 @@ export const EventsCaseWorkflowModal: React.FC<
         ? String(editingEvent.finalSheetPenaltiesRials)
         : '',
   );
+  const [finalSheetPenaltyWaiverRials, setFinalSheetPenaltyWaiverRials] =
+    useState(() =>
+      editingEvent?.finalSheetPenaltyWaiverRials !== undefined
+        ? String(editingEvent.finalSheetPenaltyWaiverRials)
+        : '',
+    );
   const [fsArt190, setFsArt190] = useState(() =>
     editingEvent?.finalSheetPenaltyBreakdown?.article190Rials !== undefined
       ? String(editingEvent.finalSheetPenaltyBreakdown.article190Rials)
@@ -803,6 +811,16 @@ export const EventsCaseWorkflowModal: React.FC<
         taxCase,
       ),
     );
+    setFinalSheetPenaltiesRials(
+      targetEvt?.finalSheetPenaltiesRials !== undefined
+        ? String(targetEvt.finalSheetPenaltiesRials)
+        : '',
+    );
+    setFinalSheetPenaltyWaiverRials(
+      targetEvt?.finalSheetPenaltyWaiverRials !== undefined
+        ? String(targetEvt.finalSheetPenaltyWaiverRials)
+        : '',
+    );
     setSubmitError('');
     setSaveSuccessMsg('');
     setPendingBranchVoidCount(0);
@@ -922,6 +940,11 @@ export const EventsCaseWorkflowModal: React.FC<
     selectedType === 'final_sheet_issued' &&
     taxCase.taxType === 'مالیات بر عملکرد';
 
+  const autoFinalPayments = useMemo(
+    () => getFinalSheetAutoPayments(taxCase),
+    [taxCase],
+  );
+
   const effectiveEventFigures = useMemo<TaxCaseNumbersSnapshot | undefined>(() => {
     if (!selectedType) return undefined;
     if (selectedType === 'board_verdict' && verdictOutcome === 'confirm_as_is') {
@@ -929,31 +952,37 @@ export const EventsCaseWorkflowModal: React.FC<
     }
     if (!usesFiguresEditor) return undefined;
     if (isSalaryFinalSheet) {
-      const calc = computeSalaryFinal(salaryFinalInputs);
+      const calc = computeSalaryFinal(salaryFinalInputs, autoFinalPayments);
       return calculateFiguresWithFormula(taxCase, {
         taxableIncomeRials: calc.taxBase,
         assessedTaxRials: calc.assessedTax,
         taxPenaltiesRials: calc.totalAdditions,
         paidTaxRials: calc.totalPaid,
         article105IncentiveRials: 0,
-        taxExemptionRials: 0,
+        taxExemptionRials: calc.penaltyWaiver,
         goodComplianceRewardRials: 0,
       });
     }
     if (isWithholdingFinalSheet) {
-      const calc = computeWithholdingFinal(withholdingFinalInputs);
+      const calc = computeWithholdingFinal(
+        withholdingFinalInputs,
+        autoFinalPayments,
+      );
       return calculateFiguresWithFormula(taxCase, {
         taxableIncomeRials: calc.payments,
         assessedTaxRials: calc.tax,
         taxPenaltiesRials: calc.totalAdditions,
         paidTaxRials: calc.totalPaid,
         article105IncentiveRials: 0,
-        taxExemptionRials: 0,
+        taxExemptionRials: calc.penaltyWaiver,
         goodComplianceRewardRials: 0,
       });
     }
     if (isArticle169FinalSheet) {
-      const calc = computeArticle169Final(article169FinalInputs);
+      const calc = computeArticle169Final(
+        article169FinalInputs,
+        autoFinalPayments,
+      );
       return calculateFiguresWithFormula(taxCase, {
         taxableIncomeRials: 0,
         assessedTaxRials: 0,
@@ -965,16 +994,36 @@ export const EventsCaseWorkflowModal: React.FC<
       });
     }
     if (isPerformanceFinalSheet) {
-      const calc = computePerformanceFinalForm(performanceFinalInputs);
+      const calc = computePerformanceFinalForm(
+        performanceFinalInputs,
+        autoFinalPayments,
+      );
       return calculateFiguresWithFormula(taxCase, {
         taxableIncomeRials: calc.netTaxable,
         assessedTaxRials: calc.taxGross,
         taxPenaltiesRials: calc.penaltiesTotal,
         article105IncentiveRials: 0,
-        taxExemptionRials: calc.taxDiscount,
-        paidTaxRials: calc.taxPaid,
+        taxExemptionRials: calc.taxDiscount + calc.penaltyWaiver,
+        paidTaxRials: calc.taxPaid + calc.autoPaidTotal,
         goodComplianceRewardRials: calc.rewardSum,
       });
+    }
+    if (selectedType === 'final_sheet_issued') {
+      const genericWaiver = Math.max(
+        0,
+        parseGroupedNumber(finalSheetPenaltyWaiverRials) ?? 0,
+      );
+      const baseSnap = computedFiguresSnapshot;
+      const adjustedDebt = Math.max(
+        0,
+        (baseSnap.taxDebtRials ?? 0) -
+          genericWaiver -
+          autoFinalPayments.totalPaidRials,
+      );
+      return {
+        ...baseSnap,
+        taxDebtRials: adjustedDebt,
+      };
     }
     return computedFiguresSnapshot;
   }, [
@@ -989,6 +1038,8 @@ export const EventsCaseWorkflowModal: React.FC<
     withholdingFinalInputs,
     salaryFinalInputs,
     article169FinalInputs,
+    autoFinalPayments,
+    finalSheetPenaltyWaiverRials,
     taxCase,
     derived.effectiveFigures,
     computedFiguresSnapshot,
@@ -1101,6 +1152,32 @@ export const EventsCaseWorkflowModal: React.FC<
     </div>
   );
 
+  const renderFinalReadOnlyField = (
+    key: string,
+    label: string,
+    amountRials: number,
+    ariaLabel?: string,
+  ) => (
+    <div key={key} className="min-w-0">
+      <label className="block text-[10px] font-bold text-[var(--p-text-muted)] mb-1 leading-tight">
+        {label}{' '}
+        <span className="font-normal text-[var(--p-tertiary-text)]">
+          (خودکار از جدول پرداخت‌ها)
+        </span>
+      </label>
+      <div className="relative">
+        <input
+          type="text"
+          readOnly
+          dir="ltr"
+          value={formatGroupedDigits(amountRials)}
+          aria-label={ariaLabel ?? label}
+          className="w-full rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)]/75 px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-tertiary-text)] min-h-[34px] cursor-not-allowed focus:outline-none"
+        />
+      </div>
+    </div>
+  );
+
   const renderFinalAutoBox = (
     key: string,
     label: string,
@@ -1148,7 +1225,10 @@ export const EventsCaseWorkflowModal: React.FC<
   );
 
   const renderWithholdingFinalSheetTable = () => {
-    const calc = computeWithholdingFinal(withholdingFinalInputs);
+    const calc = computeWithholdingFinal(
+      withholdingFinalInputs,
+      autoFinalPayments,
+    );
     const field = (key: WithholdingFinalFieldKey, label: string) =>
       renderFinalInputField(
         key,
@@ -1177,8 +1257,17 @@ export const EventsCaseWorkflowModal: React.FC<
             {field('pOther', 'جمع جرایم سایر مواد قانونی و احکام بودجه')}
             {field('p199', 'جریمه موضوع ماده ۱۹۹ - تأخیر در پرداخت')}
             {field('courtCost', 'هزینه دادرسی')}
-            {field('paidPrincipal', 'پرداختی بابت اصل مالیات')}
-            {field('paidPenalty', 'پرداختی بابت جریمه')}
+            {renderFinalReadOnlyField(
+              'paidPrincipal',
+              'پرداختی بابت اصل مالیات',
+              calc.paidPrincipal,
+            )}
+            {renderFinalReadOnlyField(
+              'paidPenalty',
+              'پرداختی بابت جریمه',
+              calc.paidPenalty,
+            )}
+            {field('penaltyWaiver', 'کسـر می‌شود بخشودگی جرایم')}
           </div>
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {renderFinalAutoBox(
@@ -1206,7 +1295,7 @@ export const EventsCaseWorkflowModal: React.FC<
   };
 
   const renderSalaryFinalSheetTable = () => {
-    const calc = computeSalaryFinal(salaryFinalInputs);
+    const calc = computeSalaryFinal(salaryFinalInputs, autoFinalPayments);
     const field = (key: SalaryFinalFieldKey, label: string) =>
       renderFinalInputField(
         key,
@@ -1233,9 +1322,18 @@ export const EventsCaseWorkflowModal: React.FC<
             {field('p199', 'جریمه موضوع ماده ۱۹۹')}
             {field('p199Delay', 'جریمه موضوع ماده ۱۹۹ - تأخیر در پرداخت')}
             {field('courtCost', 'هزینه دادرسی')}
-            {field('paidPrincipal', 'پرداختی بابت اصل مالیات')}
-            {field('paidPenalty', 'پرداختی بابت جریمه')}
+            {renderFinalReadOnlyField(
+              'paidPrincipal',
+              'پرداختی بابت اصل مالیات',
+              calc.paidPrincipal,
+            )}
+            {renderFinalReadOnlyField(
+              'paidPenalty',
+              'پرداختی بابت جریمه',
+              calc.paidPenalty,
+            )}
             {field('paidTax', 'کسـر می‌شود مالیات پرداخت شده')}
+            {field('penaltyWaiver', 'کسـر می‌شود بخشودگی جرایم')}
           </div>
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {renderFinalAutoBox(
@@ -1265,7 +1363,10 @@ export const EventsCaseWorkflowModal: React.FC<
   };
 
   const renderArticle169FinalSheetTable = () => {
-    const calc = computeArticle169Final(article169FinalInputs);
+    const calc = computeArticle169Final(
+      article169FinalInputs,
+      autoFinalPayments,
+    );
     const field = (key: Article169FinalFieldKey, label: string, aria: string) =>
       renderFinalInputField(
         key,
@@ -1298,8 +1399,18 @@ export const EventsCaseWorkflowModal: React.FC<
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2.5">
             {field('courtCost', 'اضافه می‌شود هزینه دادرسی', 'اضافه می‌شود هزینه دادرسی')}
             {field('discount', 'کسـر می‌شود بخشودگی جرائم', 'کسـر می‌شود بخشودگی جرائم')}
-            {field('paidPrincipal', 'پرداختی بابت اصل مالیات', 'پرداختی بابت اصل مالیات')}
-            {field('paidPenalty', 'پرداختی بابت جریمه', 'پرداختی بابت جریمه')}
+            {renderFinalReadOnlyField(
+              'paidPrincipal',
+              'پرداختی بابت اصل مالیات',
+              calc.paidPrincipal,
+              'پرداختی بابت اصل مالیات',
+            )}
+            {renderFinalReadOnlyField(
+              'paidPenalty',
+              'پرداختی بابت جریمه',
+              calc.paidPenalty,
+              'پرداختی بابت جریمه',
+            )}
           </div>
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {renderFinalAutoBox(
@@ -1444,6 +1555,15 @@ export const EventsCaseWorkflowModal: React.FC<
           notificationDate,
           figures: effectiveEventFigures,
           finalAmountRials: effectiveEventFigures?.taxDebtRials,
+          finalSheetPenaltyWaiverRials: isPerformanceFinalSheet
+            ? parseGroupedNumber(performanceFinalInputs.penaltyWaiver) ?? 0
+            : isSalaryFinalSheet
+              ? parseGroupedNumber(salaryFinalInputs.penaltyWaiver) ?? 0
+              : isWithholdingFinalSheet
+                ? parseGroupedNumber(withholdingFinalInputs.penaltyWaiver) ?? 0
+                : isArticle169FinalSheet
+                  ? parseGroupedNumber(article169FinalInputs.discount) ?? 0
+                  : parseGroupedNumber(finalSheetPenaltyWaiverRials) ?? 0,
           finalSheetPenaltiesRials: (() => {
             const bd = {
               article190Rials: parseGroupedNumber(fsArt190),
@@ -1496,10 +1616,10 @@ export const EventsCaseWorkflowModal: React.FC<
                   parseGroupedNumber(withholdingFinalInputs.p199) ?? 0,
                 courtCostRials:
                   parseGroupedNumber(withholdingFinalInputs.courtCost) ?? 0,
-                paidPrincipalRials:
-                  parseGroupedNumber(withholdingFinalInputs.paidPrincipal) ?? 0,
-                paidPenaltyRials:
-                  parseGroupedNumber(withholdingFinalInputs.paidPenalty) ?? 0,
+                penaltyWaiverRials:
+                  parseGroupedNumber(withholdingFinalInputs.penaltyWaiver) ?? 0,
+                paidPrincipalRials: autoFinalPayments.paidPrincipalRials,
+                paidPenaltyRials: autoFinalPayments.paidPenaltyRials,
               }
             : undefined,
           finalSheetSalaryBreakdown: isSalaryFinalSheet
@@ -1516,10 +1636,10 @@ export const EventsCaseWorkflowModal: React.FC<
                   parseGroupedNumber(salaryFinalInputs.p199Delay) ?? 0,
                 courtCostRials:
                   parseGroupedNumber(salaryFinalInputs.courtCost) ?? 0,
-                paidPrincipalRials:
-                  parseGroupedNumber(salaryFinalInputs.paidPrincipal) ?? 0,
-                paidPenaltyRials:
-                  parseGroupedNumber(salaryFinalInputs.paidPenalty) ?? 0,
+                penaltyWaiverRials:
+                  parseGroupedNumber(salaryFinalInputs.penaltyWaiver) ?? 0,
+                paidPrincipalRials: autoFinalPayments.paidPrincipalRials,
+                paidPenaltyRials: autoFinalPayments.paidPenaltyRials,
                 paidTaxRials:
                   parseGroupedNumber(salaryFinalInputs.paidTax) ?? 0,
               }
@@ -1558,10 +1678,8 @@ export const EventsCaseWorkflowModal: React.FC<
                   parseGroupedNumber(article169FinalInputs.courtCost) ?? 0,
                 discountRials:
                   parseGroupedNumber(article169FinalInputs.discount) ?? 0,
-                paidPrincipalRials:
-                  parseGroupedNumber(article169FinalInputs.paidPrincipal) ?? 0,
-                paidPenaltyRials:
-                  parseGroupedNumber(article169FinalInputs.paidPenalty) ?? 0,
+                paidPrincipalRials: autoFinalPayments.paidPrincipalRials,
+                paidPenaltyRials: autoFinalPayments.paidPenaltyRials,
               }
             : undefined,
           finalSheetPerformanceBreakdown: isPerformanceFinalSheet
@@ -1703,6 +1821,8 @@ export const EventsCaseWorkflowModal: React.FC<
     closingReason,
     closingReasonNote,
     finalSheetPenaltiesRials,
+    finalSheetPenaltyWaiverRials,
+    autoFinalPayments,
     fsArt190,
     fsArt192,
     fsArt193Bal,
@@ -1927,6 +2047,8 @@ export const EventsCaseWorkflowModal: React.FC<
         newAssessmentDueDate: validationInput.newAssessmentDueDate,
         finalAmountRials: validationInput.finalAmountRials,
         finalSheetPenaltiesRials: validationInput.finalSheetPenaltiesRials,
+        finalSheetPenaltyWaiverRials:
+          validationInput.finalSheetPenaltyWaiverRials,
         finalSheetPenaltyBreakdown: validationInput.finalSheetPenaltyBreakdown,
         finalSheetWithholdingBreakdown:
           validationInput.finalSheetWithholdingBreakdown,
@@ -2866,6 +2988,13 @@ export const EventsCaseWorkflowModal: React.FC<
                         <PerformanceFinalSheetForm
                           value={performanceFinalInputs}
                           onChange={setPerformanceFinalInputs}
+                          autoPaidPrincipalRials={
+                            autoFinalPayments.paidPrincipalRials
+                          }
+                          autoPaidPenaltyRials={
+                            autoFinalPayments.paidPenaltyRials
+                          }
+                          showAutoPayments
                           topFields={
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-start">
                               <div>
@@ -3008,19 +3137,54 @@ export const EventsCaseWorkflowModal: React.FC<
                         !isArticle169FinalSheet &&
                         !isPerformanceFinalSheet && (
                         <>
-                      <div>
-                        <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
-                          جرایم مندرج در برگ قطعی (ریال)
-                        </label>
-                        <FormattedNumberInput
-                          value={finalSheetPenaltiesRials}
-                          onChange={setFinalSheetPenaltiesRials}
-                          placeholder="0"
-                          className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
-                        />
-                        <p className="mt-1 text-[10px] text-[var(--p-text-muted)]">
-                          جرایمی که سازمان امور مالیاتی در برگ قطعی درج کرده است (برای مقایسه با محاسبات).
-                        </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                            جرایم مندرج در برگ قطعی (ریال)
+                          </label>
+                          <FormattedNumberInput
+                            value={finalSheetPenaltiesRials}
+                            onChange={setFinalSheetPenaltiesRials}
+                            placeholder="0"
+                            className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+                          />
+                          <p className="mt-1 text-[10px] text-[var(--p-text-muted)]">
+                            جرایمی که سازمان امور مالیاتی در برگ قطعی درج کرده است (برای مقایسه با محاسبات).
+                          </p>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-[var(--p-tertiary-text)] mb-1">
+                            بخشودگی جرایم (ریال)
+                          </label>
+                          <FormattedNumberInput
+                            value={finalSheetPenaltyWaiverRials}
+                            onChange={setFinalSheetPenaltyWaiverRials}
+                            placeholder="0"
+                            className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-tertiary-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+                          />
+                          <p className="mt-1 text-[10px] text-[var(--p-text-muted)]">
+                            این مبلغ از مانده بدهی مالیاتی برگ قطعی کسر می‌شود.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        {renderFinalReadOnlyField(
+                          'genericPaidPrincipal',
+                          'پرداختی بابت اصل مالیات',
+                          autoFinalPayments.paidPrincipalRials,
+                        )}
+                        {renderFinalReadOnlyField(
+                          'genericPaidPenalty',
+                          'پرداختی بابت جریمه',
+                          autoFinalPayments.paidPenaltyRials,
+                        )}
+                        {renderFinalAutoBox(
+                          'genericDebt',
+                          'مانده بدهی مالیاتی (پس از بخشودگی و پرداخت‌ها)',
+                          formatRials(effectiveEventFigures?.taxDebtRials ?? 0),
+                          {highlight: true},
+                        )}
                       </div>
 
                       <div className="space-y-1.5">

@@ -51,6 +51,7 @@ import {
   performanceFinalFormToBreakdown,
   PerformanceFinalSheetForm,
 } from './PerformanceFinalSheetForm';
+import {getFinalSheetAutoPayments} from '../../utils/casePayments';
 import {
   computeFlatPercentOfTax,
   getArticle193BooksRate,
@@ -371,11 +372,24 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
       ),
     );
 
+  const autoFinalPayments = useMemo(
+    () =>
+      initialCase
+        ? getFinalSheetAutoPayments(initialCase)
+        : {
+            paidPrincipalRials: 0,
+            paidPenaltyRials: 0,
+            totalPaidRials: 0,
+            paidCount: 0,
+          },
+    [initialCase],
+  );
+
   const handlePerformanceFinalStateChange = (
     next: PerformanceFinalFormState,
   ) => {
     setPerformanceFinalState(next);
-    const calc = computePerformanceFinalForm(next);
+    const calc = computePerformanceFinalForm(next, autoFinalPayments);
     const first = rows[0];
     if (!first) return;
     updateRow(first.rowId, (r) => ({
@@ -386,7 +400,9 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         assessedTaxRials: String(Math.max(0, calc.taxGross)),
         taxPenaltiesRials: String(Math.max(0, calc.penaltiesTotal)),
         article105IncentiveRials: '0',
-        taxExemptionRials: String(Math.max(0, calc.taxDiscount)),
+        taxExemptionRials: String(
+          Math.max(0, calc.taxDiscount + calc.penaltyWaiver),
+        ),
         paidTaxRials:
           parseGroupedNumber(next.taxPaid) === undefined
             ? ''
@@ -1242,7 +1258,12 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
         const parsedFinancialValues = rowFinancialMaps[row.rowId] ?? {};
         const finalDebt = isLegacySimpleDoc
           ? (parseGroupedNumber(row.legacyAmountInput) ?? 0)
-          : activeConfig!.calculateDebt(parsedFinancialValues).finalDebt;
+          : isPerformanceFinalDoc
+            ? computePerformanceFinalForm(
+                performanceFinalState,
+                autoFinalPayments,
+              ).totalDebt
+            : activeConfig!.calculateDebt(parsedFinancialValues).finalDebt;
 
         const matchingPrimaryForRow = row.isSupplementary
           ? (getRowPrimaryCases(row)[0] ??
@@ -3082,6 +3103,9 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
           showKpiBanner
           taxPaidRequired
           taxPaidError={fieldErrors[rowErrKey(row.rowId, 'paidTaxRials')]}
+          autoPaidPrincipalRials={autoFinalPayments.paidPrincipalRials}
+          autoPaidPenaltyRials={autoFinalPayments.paidPenaltyRials}
+          showAutoPayments={Boolean(initialCase)}
         />
       );
     }

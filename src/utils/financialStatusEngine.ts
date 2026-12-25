@@ -745,15 +745,37 @@ function extractSheetsFromCases(cases: TaxCase[]): {
                 ),
               );
 
+        const sheetPenaltyWaiver = Math.max(
+          0,
+          Math.round(
+            evt.finalSheetPerformanceBreakdown?.penaltyWaiverRials ??
+              evt.finalSheetSalaryBreakdown?.penaltyWaiverRials ??
+              evt.finalSheetWithholdingBreakdown?.penaltyWaiverRials ??
+              evt.finalSheetArticle169Breakdown?.discountRials ??
+              evt.finalSheetPenaltyWaiverRials ??
+              0,
+          ),
+        );
+        if (sheetPenaltyWaiver > 0) {
+          forgivenPenaltyRials += sheetPenaltyWaiver;
+        }
+
         const perfTax = evt.finalSheetPerformanceBreakdown?.assessedTaxRials;
         const salaryTax = evt.finalSheetSalaryBreakdown?.assessedTaxRials;
         const withTax = evt.finalSheetWithholdingBreakdown?.taxRials;
         const explicitPrincipal = perfTax ?? salaryTax ?? withTax;
         const finalPaidOnSheet = getFinalSheetPaidTaxRials(tc, evt, fig);
+        const rawFigExemption = Math.max(
+          0,
+          Math.round(fig.taxExemptionRials ?? 0),
+        );
+        const principalExemption =
+          evt.finalSheetPerformanceBreakdown?.exemptionsRials ??
+          (evt.finalSheetSalaryBreakdown || evt.finalSheetWithholdingBreakdown
+            ? 0
+            : Math.max(0, rawFigExemption - sheetPenaltyWaiver));
         const finalExemptions =
-          (evt.finalSheetPerformanceBreakdown?.exemptionsRials ??
-            fig.taxExemptionRials ??
-            0) +
+          principalExemption +
           (evt.finalSheetPerformanceBreakdown?.goodComplianceRewardRials ??
             fig.goodComplianceRewardRials ??
             0) +

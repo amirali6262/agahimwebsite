@@ -48,10 +48,16 @@ export type WithholdingFinalFieldKey =
   | 'pOther'
   | 'p199'
   | 'courtCost'
+  | 'penaltyWaiver'
   | 'paidPrincipal'
   | 'paidPenalty';
 
 export type WithholdingFinalInputs = Record<WithholdingFinalFieldKey, string>;
+
+export interface FinalSheetAutoPaymentOverride {
+  paidPrincipalRials: number;
+  paidPenaltyRials: number;
+}
 
 export function buildWithholdingFinalInputs(
   breakdown?: WithholdingFinalSheetBreakdown,
@@ -69,6 +75,7 @@ export function buildWithholdingFinalInputs(
       pOther: str(breakdown.otherPenaltiesRials),
       p199: str(breakdown.article199PenaltyRials),
       courtCost: str(breakdown.courtCostRials),
+      penaltyWaiver: str(breakdown.penaltyWaiverRials),
       paidPrincipal: str(breakdown.paidPrincipalRials),
       paidPenalty: str(breakdown.paidPenaltyRials),
     };
@@ -88,6 +95,7 @@ export function buildWithholdingFinalInputs(
       : '',
     p199: '',
     courtCost: '',
+    penaltyWaiver: '',
     paidPrincipal: fallbackFigures?.paidTaxRials
       ? String(fallbackFigures.paidTaxRials)
       : '',
@@ -95,7 +103,10 @@ export function buildWithholdingFinalInputs(
   };
 }
 
-export function computeWithholdingFinal(inputs: WithholdingFinalInputs) {
+export function computeWithholdingFinal(
+  inputs: WithholdingFinalInputs,
+  autoPayments?: FinalSheetAutoPaymentOverride,
+) {
   const num = (v: string) => parseGroupedNumber(v) ?? 0;
   const payments = num(inputs.payments);
   const tax = num(inputs.tax);
@@ -105,11 +116,16 @@ export function computeWithholdingFinal(inputs: WithholdingFinalInputs) {
   const pOther = num(inputs.pOther);
   const p199 = num(inputs.p199);
   const courtCost = num(inputs.courtCost);
-  const paidPrincipal = num(inputs.paidPrincipal);
-  const paidPenalty = num(inputs.paidPenalty);
+  const penaltyWaiver = num(inputs.penaltyWaiver);
+  const paidPrincipal = autoPayments
+    ? Math.max(0, Math.round(autoPayments.paidPrincipalRials))
+    : num(inputs.paidPrincipal);
+  const paidPenalty = autoPayments
+    ? Math.max(0, Math.round(autoPayments.paidPenaltyRials))
+    : num(inputs.paidPenalty);
   const totalAdditions = p104 + p53 + p107 + pOther + p199 + courtCost;
   const totalPaid = paidPrincipal + paidPenalty;
-  const debt = Math.max(0, tax + totalAdditions - totalPaid);
+  const debt = Math.max(0, tax + totalAdditions - penaltyWaiver - totalPaid);
   return {
     payments,
     tax,
@@ -119,6 +135,7 @@ export function computeWithholdingFinal(inputs: WithholdingFinalInputs) {
     pOther,
     p199,
     courtCost,
+    penaltyWaiver,
     paidPrincipal,
     paidPenalty,
     totalAdditions,
@@ -134,6 +151,7 @@ export type SalaryFinalFieldKey =
   | 'p199'
   | 'p199Delay'
   | 'courtCost'
+  | 'penaltyWaiver'
   | 'paidPrincipal'
   | 'paidPenalty'
   | 'paidTax';
@@ -155,6 +173,7 @@ export function buildSalaryFinalInputs(
       p199: str(breakdown.article199PenaltyRials),
       p199Delay: str(breakdown.article199DelayPenaltyRials),
       courtCost: str(breakdown.courtCostRials),
+      penaltyWaiver: str(breakdown.penaltyWaiverRials),
       paidPrincipal: str(breakdown.paidPrincipalRials),
       paidPenalty: str(breakdown.paidPenaltyRials),
       paidTax: str(breakdown.paidTaxRials),
@@ -175,6 +194,7 @@ export function buildSalaryFinalInputs(
       : '',
     p199Delay: '',
     courtCost: '',
+    penaltyWaiver: '',
     paidPrincipal: '',
     paidPenalty: '',
     paidTax: fallbackFigures?.paidTaxRials
@@ -183,7 +203,10 @@ export function buildSalaryFinalInputs(
   };
 }
 
-export function computeSalaryFinal(inputs: SalaryFinalInputs) {
+export function computeSalaryFinal(
+  inputs: SalaryFinalInputs,
+  autoPayments?: FinalSheetAutoPaymentOverride,
+) {
   const num = (v: string) => parseGroupedNumber(v) ?? 0;
   const taxBase = num(inputs.taxBase);
   const assessedTax = num(inputs.assessedTax);
@@ -191,12 +214,20 @@ export function computeSalaryFinal(inputs: SalaryFinalInputs) {
   const p199 = num(inputs.p199);
   const p199Delay = num(inputs.p199Delay);
   const courtCost = num(inputs.courtCost);
-  const paidPrincipal = num(inputs.paidPrincipal);
-  const paidPenalty = num(inputs.paidPenalty);
+  const penaltyWaiver = num(inputs.penaltyWaiver);
+  const paidPrincipal = autoPayments
+    ? Math.max(0, Math.round(autoPayments.paidPrincipalRials))
+    : num(inputs.paidPrincipal);
+  const paidPenalty = autoPayments
+    ? Math.max(0, Math.round(autoPayments.paidPenaltyRials))
+    : num(inputs.paidPenalty);
   const paidTax = num(inputs.paidTax);
   const totalAdditions = p197 + p199 + p199Delay + courtCost;
   const totalPaid = paidPrincipal + paidPenalty + paidTax;
-  const debt = Math.max(0, assessedTax + totalAdditions - totalPaid);
+  const debt = Math.max(
+    0,
+    assessedTax + totalAdditions - penaltyWaiver - totalPaid,
+  );
   return {
     taxBase,
     assessedTax,
@@ -204,6 +235,7 @@ export function computeSalaryFinal(inputs: SalaryFinalInputs) {
     p199,
     p199Delay,
     courtCost,
+    penaltyWaiver,
     paidPrincipal,
     paidPenalty,
     paidTax,
@@ -321,7 +353,10 @@ export function buildArticle169FinalInputs(
   return empty;
 }
 
-export function computeArticle169Final(inputs: Article169FinalInputs) {
+export function computeArticle169Final(
+  inputs: Article169FinalInputs,
+  autoPayments?: FinalSheetAutoPaymentOverride,
+) {
   const num = (v: string) => parseGroupedNumber(v) ?? 0;
   let penaltiesTotal = 0;
   const rowPenalties = {} as Record<Article169FinalRowKey, number>;
@@ -332,8 +367,12 @@ export function computeArticle169Final(inputs: Article169FinalInputs) {
   }
   const courtCost = num(inputs.courtCost);
   const discount = num(inputs.discount);
-  const paidPrincipal = num(inputs.paidPrincipal);
-  const paidPenalty = num(inputs.paidPenalty);
+  const paidPrincipal = autoPayments
+    ? Math.max(0, Math.round(autoPayments.paidPrincipalRials))
+    : num(inputs.paidPrincipal);
+  const paidPenalty = autoPayments
+    ? Math.max(0, Math.round(autoPayments.paidPenaltyRials))
+    : num(inputs.paidPenalty);
   const totalPaid = paidPrincipal + paidPenalty;
   const debt = Math.max(
     0,

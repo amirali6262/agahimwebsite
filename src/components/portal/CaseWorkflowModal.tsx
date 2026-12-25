@@ -37,6 +37,7 @@ import {
   PerformanceFinalFormState,
   PerformanceFinalSheetForm,
 } from './PerformanceFinalSheetForm';
+import {getFinalSheetAutoPayments} from '../../utils/casePayments';
 import {
   formatDocumentTitle,
   getEffectiveWorkflowStage,
@@ -834,12 +835,19 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
       ),
     );
 
+  const autoFinalPayments = useMemo(
+    () => getFinalSheetAutoPayments(taxCase),
+    [taxCase],
+  );
+
   const handlePerformanceFinalChange = (next: PerformanceFinalFormState) => {
     setPerformanceFinalState(next);
-    const calc = computePerformanceFinalForm(next);
+    const calc = computePerformanceFinalForm(next, autoFinalPayments);
     setTaxableIncomeInput(String(Math.max(0, calc.netTaxable)));
     setAssessedTaxInput(String(Math.max(0, calc.taxGross)));
-    setTaxExemptionInput(String(Math.max(0, calc.taxDiscount)));
+    setTaxExemptionInput(
+      String(Math.max(0, calc.taxDiscount + calc.penaltyWaiver)),
+    );
     setPaidTaxInput(String(Math.max(0, calc.taxPaid)));
     setTaxPenaltiesInput(String(Math.max(0, calc.penaltiesTotal)));
     setGoodComplianceRewardInput(String(Math.max(0, calc.rewardSum)));
@@ -2427,6 +2435,11 @@ const LegacyCaseWorkflowModal: React.FC<CaseWorkflowModalProps> = ({
                     value={performanceFinalState}
                     onChange={handlePerformanceFinalChange}
                     showKpiBanner
+                    autoPaidPrincipalRials={
+                      autoFinalPayments.paidPrincipalRials
+                    }
+                    autoPaidPenaltyRials={autoFinalPayments.paidPenaltyRials}
+                    showAutoPayments
                   />
                 ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

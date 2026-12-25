@@ -6,7 +6,12 @@ import {
   TaxCaseNumbersSnapshot,
 } from '../../types/tax';
 import {FormattedNumberInput} from '../common/FormattedNumberInput';
-import {formatRials, toEnglishDigits, toPersianDigits} from '../../utils/jalali';
+import {
+  formatGroupedDigits,
+  formatRials,
+  toEnglishDigits,
+  toPersianDigits,
+} from '../../utils/jalali';
 
 export interface PerformanceFinalRewardRowDraft {
   id: string;
@@ -33,6 +38,7 @@ export interface PerformanceFinalFormState {
   taxDiscount: string;
   taxPaid: string;
   penaltiesTotal: string;
+  penaltyWaiver: string;
 
   // جدول ۳: محاسبه جوایز خوش‌حسابی
   rewardRows: PerformanceFinalRewardRowDraft[];
@@ -48,6 +54,10 @@ export interface PerformanceFinalComputed {
   taxPaid: number;
   taxBalance: number;
   penaltiesTotal: number;
+  penaltyWaiver: number;
+  autoPaidPrincipal: number;
+  autoPaidPenalty: number;
+  autoPaidTotal: number;
   rewardSum: number;
   totalDebt: number;
 }
@@ -121,6 +131,7 @@ export function buildPerformanceFinalFormState(
       taxDiscount: numToInput(breakdown.exemptionsRials),
       taxPaid: numToInput(breakdown.returnPaymentsRials),
       penaltiesTotal: numToInput(penaltiesVal),
+      penaltyWaiver: numToInput(breakdown.penaltyWaiverRials),
       rewardRows,
     };
   }
@@ -149,6 +160,7 @@ export function buildPerformanceFinalFormState(
     ),
     taxPaid: numToInput(fallbackFigures?.paidTaxRials),
     penaltiesTotal: numToInput(fallbackPenalties),
+    penaltyWaiver: '',
     rewardRows: [
       {
         id: 'rw_1',
@@ -161,6 +173,7 @@ export function buildPerformanceFinalFormState(
 
 export function computePerformanceFinalForm(
   state: PerformanceFinalFormState,
+  autoPayments?: {paidPrincipalRials?: number; paidPenaltyRials?: number},
 ): PerformanceFinalComputed {
   const profit = parseSignedRial(state.profit);
   const adjPrior = parseSignedRial(state.adjPrior);
@@ -184,12 +197,25 @@ export function computePerformanceFinalForm(
   const taxPaid = parseSignedRial(state.taxPaid);
   const taxBalance = taxGross - taxDiscount - taxPaid;
   const penaltiesTotal = parseSignedRial(state.penaltiesTotal);
+  const penaltyWaiver = parseSignedRial(state.penaltyWaiver);
+  const autoPaidPrincipal = Math.max(
+    0,
+    Math.round(autoPayments?.paidPrincipalRials ?? 0),
+  );
+  const autoPaidPenalty = Math.max(
+    0,
+    Math.round(autoPayments?.paidPenaltyRials ?? 0),
+  );
+  const autoPaidTotal = autoPaidPrincipal + autoPaidPenalty;
 
   const rewardSum = state.rewardRows.reduce(
     (acc, row) => acc + parseSignedRial(row.amount),
     0,
   );
-  const totalDebt = taxBalance + penaltiesTotal - rewardSum;
+  const totalDebt = Math.max(
+    0,
+    taxBalance + penaltiesTotal - penaltyWaiver - rewardSum - autoPaidTotal,
+  );
 
   return {
     adjTotal,
@@ -201,6 +227,10 @@ export function computePerformanceFinalForm(
     taxPaid,
     taxBalance,
     penaltiesTotal,
+    penaltyWaiver,
+    autoPaidPrincipal,
+    autoPaidPenalty,
+    autoPaidTotal,
     rewardSum,
     totalDebt,
   };
@@ -236,6 +266,7 @@ export function performanceFinalFormToBreakdown(
     // Table 2
     assessedTaxRials: calc.taxGross,
     penaltiesUntilIssueRials: calc.penaltiesTotal,
+    penaltyWaiverRials: calc.penaltyWaiver,
 
     // Table 3
     rewardRows: state.rewardRows.map((r) => ({
@@ -258,6 +289,12 @@ interface PerformanceFinalSheetFormProps {
   taxPaidRequired?: boolean;
   /** Inline validation error for taxPaid. */
   taxPaidError?: string;
+  /** Auto-pulled paid principal from the case payments table (read-only). */
+  autoPaidPrincipalRials?: number;
+  /** Auto-pulled paid penalties from the case payments table (read-only). */
+  autoPaidPenaltyRials?: number;
+  /** Explicitly show read-only auto-pulled payment boxes even when 0. */
+  showAutoPayments?: boolean;
 }
 
 export const PerformanceFinalSheetForm: React.FC<
@@ -270,8 +307,18 @@ export const PerformanceFinalSheetForm: React.FC<
   showKpiBanner = true,
   taxPaidRequired = false,
   taxPaidError,
+  autoPaidPrincipalRials = 0,
+  autoPaidPenaltyRials = 0,
+  showAutoPayments = false,
 }) => {
-  const calc = computePerformanceFinalForm(value);
+  const calc = computePerformanceFinalForm(value, {
+    paidPrincipalRials: autoPaidPrincipalRials,
+    paidPenaltyRials: autoPaidPenaltyRials,
+  });
+  const shouldShowAutoPayments =
+    showAutoPayments ||
+    calc.autoPaidPrincipal > 0 ||
+    calc.autoPaidPenalty > 0;
 
   const setField = (
     key: Exclude<keyof PerformanceFinalFormState, 'rewardRows'>,
@@ -536,6 +583,54 @@ export const PerformanceFinalSheetForm: React.FC<
                 labelClass: 'text-[var(--p-error-text)]',
                 inputClass: '!text-[var(--p-error)]',
               })}
+
+              {renderNumberField('penaltyWaiver', 'بخشودگی جرایم (-)', {
+                labelClass: 'text-[var(--p-tertiary-text)]',
+                inputClass: '!text-[var(--p-tertiary-text)]',
+              })}
+
+              {shouldShowAutoPayments && (
+                <>
+                  <div className="min-w-0">
+                    <label
+                      className="block text-[11px] font-semibold leading-4 mb-0.5 truncate text-[var(--p-tertiary-text)]"
+                      title="پرداختی بابت اصل مالیات (خودکار از جدول پرداخت‌ها)"
+                    >
+                      پرداختی بابت اصل مالیات{' '}
+                      <span className="font-normal text-[var(--p-text-muted)]">
+                        (خودکار)
+                      </span>
+                    </label>
+                    <input
+                      type="text"
+                      readOnly
+                      dir="ltr"
+                      value={formatGroupedDigits(calc.autoPaidPrincipal)}
+                      aria-label="پرداختی بابت اصل مالیات"
+                      className="w-full h-8 min-h-[32px] rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)]/80 px-2 py-1 text-xs font-mono-num text-left text-[var(--p-tertiary-text)] cursor-not-allowed focus:outline-none"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label
+                      className="block text-[11px] font-semibold leading-4 mb-0.5 truncate text-[var(--p-tertiary-text)]"
+                      title="پرداختی بابت جریمه (خودکار از جدول پرداخت‌ها)"
+                    >
+                      پرداختی بابت جریمه{' '}
+                      <span className="font-normal text-[var(--p-text-muted)]">
+                        (خودکار)
+                      </span>
+                    </label>
+                    <input
+                      type="text"
+                      readOnly
+                      dir="ltr"
+                      value={formatGroupedDigits(calc.autoPaidPenalty)}
+                      aria-label="پرداختی بابت جریمه"
+                      className="w-full h-8 min-h-[32px] rounded-lg border border-[var(--p-border)] bg-[var(--p-surface-low)]/80 px-2 py-1 text-xs font-mono-num text-left text-[var(--p-tertiary-text)] cursor-not-allowed focus:outline-none"
+                    />
+                  </div>
+                </>
+              )}
 
               <div className="min-w-0 rounded-lg bg-[var(--p-tertiary-bg)]/45 px-2.5 py-1 flex flex-col justify-center border border-[var(--p-tertiary)]/30">
                 <span className="text-[11px] font-semibold leading-4 text-[var(--p-tertiary-text)]">

@@ -343,6 +343,7 @@ export interface TaxCaseEvent {
   newAssessmentDueDate?: string;
   finalAmountRials?: number;
   finalSheetPenaltiesRials?: number;
+  finalSheetPenaltyWaiverRials?: number;
   finalSheetPenaltyBreakdown?: PerformancePenaltyBreakdown;
   finalSheetWithholdingBreakdown?: WithholdingFinalSheetBreakdown;
   finalSheetSalaryBreakdown?: SalaryFinalSheetBreakdown;
@@ -522,6 +523,7 @@ export interface WithholdingFinalSheetBreakdown {
   otherPenaltiesRials?: number; // جمع جرایم سایر مواد قانونی و احکام بودجه
   article199PenaltyRials?: number; // جریمه موضوع ماده ۱۹۹ - تأخیر در پرداخت
   courtCostRials?: number; // هزینه دادرسی
+  penaltyWaiverRials?: number; // کسر می‌شود بخشودگی جرایم
   paidPrincipalRials?: number; // پرداختی بابت اصل مالیات
   paidPenaltyRials?: number; // پرداختی بابت جریمه
 }
@@ -547,6 +549,7 @@ export interface SalaryFinalSheetBreakdown {
   article199PenaltyRials?: number; // جریمه موضوع ماده ۱۹۹
   article199DelayPenaltyRials?: number; // جریمه موضوع ماده ۱۹۹ - تأخیر در پرداخت
   courtCostRials?: number; // هزینه دادرسی
+  penaltyWaiverRials?: number; // کسر می‌شود بخشودگی جرایم
   paidPrincipalRials?: number; // پرداختی بابت اصل مالیات
   paidPenaltyRials?: number; // پرداختی بابت جریمه
   paidTaxRials?: number; // کسر می‌شود مالیات پرداخت شده
@@ -584,6 +587,7 @@ export interface PerformanceFinalSheetBreakdown {
   // جدول ۲: محاسبه مالیات متعلقه
   assessedTaxRials?: number; // مالیات متعلقه
   penaltiesUntilIssueRials?: number; // جرایم تا صدور برگ (+)
+  penaltyWaiverRials?: number; // بخشودگی جرایم (-)
 
   // جدول ۳: محاسبه جوایز خوش‌حسابی (ردیف‌های پویا)
   rewardRows?: PerformanceFinalRewardRow[];
