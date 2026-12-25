@@ -30,6 +30,7 @@ import {
   Percent,
   Plus,
   ReceiptText,
+  Scale,
   Search,
   ShieldCheck,
   Store,
@@ -109,10 +110,16 @@ import {
 } from './SpecialistReferralModal';
 import {CaseHistoryModal} from './CaseHistoryModal';
 import {TaxAnalyticsCharts} from './TaxAnalyticsCharts';
+import {FinancialStatusReportPage} from './FinancialStatusReportPage';
 import {TaxCaseFormModal} from './TaxCaseFormModal';
 import {TaxCaseTimelineModal} from './TaxCaseTimelineModal';
 
-type DashboardTab = 'dashboard' | 'cases' | 'calendar' | 'reports';
+type DashboardTab =
+  | 'dashboard'
+  | 'cases'
+  | 'financial-status'
+  | 'calendar'
+  | 'reports';
 type CaseBucket = 'active' | 'archived' | 'all';
 
 interface BusinessDashboardProps {
@@ -169,6 +176,12 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   const [deleteConfirmChain, setDeleteConfirmChain] =
     useState<TaxCaseChain | null>(null);
   const [paymentsCaseId, setPaymentsCaseId] = useState<string | null>(null);
+  const [financialSeed, setFinancialSeed] = useState<{
+    fiscalYear: number;
+    taxType: TaxType;
+    season?: TaxCase['season'];
+    key: number;
+  } | null>(null);
   const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
   const [expandedBreakdowns, setExpandedBreakdowns] = useState<
     Record<string, boolean>
@@ -1837,6 +1850,27 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                             type="button"
                             onClick={() => {
                               setOpenRowMenuId(null);
+                              setFinancialSeed({
+                                fiscalYear: latest.fiscalYear,
+                                taxType: latest.taxType,
+                                season: latest.season,
+                                key: Date.now(),
+                              });
+                              onChangeTab('financial-status');
+                            }}
+                            className="w-full px-3 py-1.5 flex items-center gap-2 text-xs text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
+                          >
+                            <Scale
+                              className="w-4 h-4 text-[var(--p-primary-text)] shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>وضعیت مالی پرونده</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenRowMenuId(null);
                               setHistoryCaseId(latest.id);
                             }}
                             className="w-full px-3 py-1.5 flex items-center gap-2 text-xs text-[var(--p-text)] hover:bg-[var(--p-surface-low)] transition-colors"
@@ -1970,6 +2004,11 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
       label: 'لیست پرونده ها',
       icon: <List className="w-4 h-4 shrink-0" />,
       meta: toPersianDigits(chains.length),
+    },
+    {
+      id: 'financial-status',
+      label: 'وضعیت مالی پرونده',
+      icon: <Scale className="w-4 h-4 shrink-0" />,
     },
     {
       id: 'calendar',
@@ -3345,6 +3384,20 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         </div>
       )}
 
+      {/* TAB: Financial Status Report */}
+      {activeTab === 'financial-status' && (
+        <FinancialStatusReportPage
+          key={financialSeed ? `${financialSeed.key}` : 'default'}
+          business={business}
+          cases={cases}
+          initialFiscalYear={financialSeed?.fiscalYear ?? null}
+          initialTaxType={financialSeed?.taxType ?? null}
+          initialSeason={financialSeed?.season ?? 'all'}
+          onUpdateCase={onUpdateCase}
+          onOpenPaymentsModal={(tc) => setPaymentsCaseId(tc.id)}
+        />
+      )}
+
       {/* Close Two-Column Sidebar + Main Workspace */}
         </div>
       </div>
@@ -3352,7 +3405,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="ناوبری داشبورد موبایل"
-        className="no-print lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--p-sidebar-bg)] border-t border-[var(--p-sidebar-border)] grid grid-cols-4 h-14"
+        className="no-print lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--p-sidebar-bg)] border-t border-[var(--p-sidebar-border)] grid grid-cols-5 h-14"
       >
         <button
           type="button"
@@ -3377,7 +3430,20 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           }`}
         >
           <List className="w-4 h-4" />
-          <span>لیست داده‌ها</span>
+          <span>پرونده‌ها</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onChangeTab('financial-status')}
+          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+            activeTab === 'financial-status'
+              ? 'text-white font-bold'
+              : 'text-[var(--p-sidebar-muted)]'
+          }`}
+        >
+          <Scale className="w-4 h-4" />
+          <span>وضعیت مالی</span>
         </button>
 
         <button

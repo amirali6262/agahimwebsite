@@ -122,7 +122,7 @@ export default function App() {
   const [appMode, setAppMode] = useState<'public' | 'portal'>('public');
   const [publicPage, setPublicPage] = useState<PublicPage>('home');
   const [dashboardTab, setDashboardTab] = useState<
-    'dashboard' | 'cases' | 'calendar' | 'reports'
+    'dashboard' | 'cases' | 'financial-status' | 'calendar' | 'reports'
   >('dashboard');
 
   // Persistent state

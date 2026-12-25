@@ -20,7 +20,10 @@ import {
   CasePaymentRecord,
   EntityType,
   PAYMENT_METHODS,
+  PAYMENT_PURPOSE_OPTIONS,
   PaymentMethod,
+  PaymentPayerParty,
+  PaymentPurpose,
   PaymentStatus,
   TaxCase,
 } from '../../types/tax';
@@ -122,6 +125,8 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
   const [paymentDate, setPaymentDate] = useState(today);
   const [method, setMethod] = useState<PaymentMethod>('نقدی / فیش بانکی');
   const [status, setStatus] = useState<PaymentStatus>('paid');
+  const [purpose, setPurpose] = useState<PaymentPurpose>('combined');
+  const [payerParty, setPayerParty] = useState<PaymentPayerParty>('withholder');
   const [receiptNumber, setReceiptNumber] = useState('');
   const [notes, setNotes] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -171,6 +176,8 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
     setPaymentDate(today);
     setMethod('نقدی / فیش بانکی');
     setStatus('paid');
+    setPurpose('combined');
+    setPayerParty('withholder');
     setReceiptNumber('');
     setNotes('');
     setSelectedFile(null);
@@ -185,6 +192,13 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
     setPaymentDate(record.paymentDate);
     setMethod(record.method);
     setStatus(record.status);
+    setPurpose(record.purpose ?? 'combined');
+    setPayerParty(
+      record.payerParty ??
+        (record.purpose === 'third_party_taxpayer'
+          ? 'main_taxpayer'
+          : 'withholder'),
+    );
     setReceiptNumber(record.receiptNumber || '');
     setNotes(record.notes || '');
     setSelectedFile(null);
@@ -253,6 +267,11 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                 paymentDate,
                 status,
                 method,
+                purpose,
+                payerParty:
+                  purpose === 'third_party_taxpayer'
+                    ? 'main_taxpayer'
+                    : payerParty,
                 receiptNumber: receiptNumber.trim() || undefined,
                 notes: notes.trim() || undefined,
                 attachment: nextAttachment,
@@ -273,6 +292,11 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
           paymentDate,
           status,
           method,
+          purpose,
+          payerParty:
+            purpose === 'third_party_taxpayer'
+              ? 'main_taxpayer'
+              : payerParty,
           receiptNumber: receiptNumber.trim() || undefined,
           notes: notes.trim() || undefined,
           attachment: nextAttachment,
@@ -999,6 +1023,53 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
+                      بابت پرداخت (تخصیص در محاسبه جریمه)
+                    </label>
+                    <select
+                      value={purpose}
+                      onChange={(e) => {
+                        const next = e.target.value as PaymentPurpose;
+                        setPurpose(next);
+                        if (next === 'third_party_taxpayer') {
+                          setPayerParty('main_taxpayer');
+                        }
+                      }}
+                      className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+                    >
+                      {PAYMENT_PURPOSE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
+                      پرداخت‌کننده
+                    </label>
+                    <select
+                      value={
+                        purpose === 'third_party_taxpayer'
+                          ? 'main_taxpayer'
+                          : payerParty
+                      }
+                      disabled={purpose === 'third_party_taxpayer'}
+                      onChange={(e) =>
+                        setPayerParty(e.target.value as PaymentPayerParty)
+                      }
+                      className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+                    >
+                      <option value="withholder">مؤدی / کسرکننده پرونده</option>
+                      <option value="main_taxpayer">
+                        مؤدی اصلی (توقف م۱۹۹ عدم کسر)
+                      </option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--p-text)] mb-1">
                       شماره فیش / چک (اختیاری)
                     </label>
                     <input
@@ -1516,7 +1587,13 @@ export const CasePaymentsModal: React.FC<CasePaymentsModalProps> = ({
                             )}
                           </div>
                           <p className="text-[11px] text-[var(--p-text-muted)] font-mono-num">
-                            {toPersianDigits(p.paymentDate)} · {p.method}
+                            {toPersianDigits(p.paymentDate)} · {p.method} ·{' '}
+                            {PAYMENT_PURPOSE_OPTIONS.find(
+                              (o) => o.value === (p.purpose ?? 'combined'),
+                            )?.label ?? 'ترکیبی / کل بدهی'}
+                            {p.payerParty === 'main_taxpayer'
+                              ? ' (مؤدی اصلی)'
+                              : ''}
                             {p.receiptNumber
                               ? ` · رسید: ${toPersianDigits(p.receiptNumber)}`
                               : ''}

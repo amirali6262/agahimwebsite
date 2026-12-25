@@ -390,12 +390,41 @@ export const PAYMENT_METHODS: readonly PaymentMethod[] = [
 
 export type PaymentStatus = 'paid' | 'pending';
 
+export type PaymentPurpose =
+  | 'principal'
+  | 'penalty_delay'
+  | 'penalty_fixed'
+  | 'penalty_general'
+  | 'combined'
+  | 'third_party_taxpayer';
+
+export const PAYMENT_PURPOSE_OPTIONS: readonly {
+  value: PaymentPurpose;
+  label: string;
+}[] = [
+  {value: 'combined', label: 'ترکیبی / کل بدهی'},
+  {value: 'principal', label: 'اصل مالیات'},
+  {value: 'penalty_delay', label: 'جریمه دیرکرد ماهانه'},
+  {value: 'penalty_fixed', label: 'جریمه ثابت / تخلف'},
+  {value: 'penalty_general', label: 'جرایم (کلی)'},
+  {
+    value: 'third_party_taxpayer',
+    label: 'پرداخت توسط مؤدی اصلی (ماده ۱۹۹)',
+  },
+] as const;
+
+export type PaymentPayerParty = 'withholder' | 'main_taxpayer';
+
+export type Article199ViolationKind = 'non_deduction' | 'non_remittance';
+
 export interface CasePaymentRecord {
   id: string;
   amountRials: number;
   paymentDate: string; // YYYY/MM/DD Jalali (تاریخ پرداخت یا سررسید قسط)
   status: PaymentStatus; // paid = تسویه‌شده، pending = قسط/چک در انتظار پرداخت
   method: PaymentMethod;
+  purpose?: PaymentPurpose; // بابت پرداخت (تفکیک اصل، جریمه و مؤدی اصلی)
+  payerParty?: PaymentPayerParty; // پرداخت‌کننده (مؤدی/کسرکننده یا مؤدی اصلی)
   receiptNumber?: string;
   installmentIndex?: number;
   installmentTotal?: number;
@@ -693,6 +722,15 @@ export interface TaxCase {
   vatBreakdown?: VatBreakdown;
   // جدول محاسبه جرائم پایانه فروشگاهی (بندهای ماده ۲۲)
   terminalBreakdown?: TerminalPenaltyBreakdown;
+  // فیلدهای اختیاری ویژه ماژول «وضعیت مالی پرونده مالیاتی»
+  statutoryDueDate?: string; // سررسید قانونی پرداخت (YYYY/MM/DD Jalali)
+  returnDeadlineDate?: string; // انقضای مهلت تسلیم اظهارنامه (ویژه ارزش افزوده م۳۷)
+  assessmentObjectionReceiptDate?: string; // تاریخ وصول اعتراض به برگ تشخیص (تبصره ۲ ماده ۱۹۰)
+  finalizationDate?: string; // تاریخ قطعیت مالیات (تبصره ۲ ماده ۱۹۰)
+  art199ViolationKind?: Article199ViolationKind; // تفکیک عدم کسر در برابر عدم ایصال (ماده ۱۹۹)
+  primaryTaxpayerPaidDate?: string; // تاریخ پرداخت توسط مؤدی اصلی (ماده ۱۹۹)
+  primaryTaxpayerPaidAmountRials?: number; // مبلغ پرداخت‌شده توسط مؤدی اصلی (ماده ۱۹۹)
+  financialStatusNotes?: string; // یادداشت تخصصی محاسبه وضعیت مالی
   createdAt: string;
   updatedAt: string;
 }
