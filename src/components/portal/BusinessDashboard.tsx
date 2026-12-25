@@ -1184,6 +1184,17 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         case 'board_parallel_divan_confirmed':
           return 'اعتراض م ۶۳ / ختم';
         case 'final_sheet_issued':
+          if (derivedState.art251TrackStatus === 'pending') {
+            return 'ثبت رأی ۲۵۱ مکرر';
+          }
+          if (
+            derivedState.art251TrackStatus === 'verdict_confirmed' &&
+            derivedState.allowedActions.some(
+              (a) => a.eventType === 'supreme_complaint',
+            )
+          ) {
+            return 'اعتراض شورای عالی';
+          }
           return 'ثبت شکایت / ختم';
         case 'supreme_council_pending':
           return 'ثبت رأی شورا';

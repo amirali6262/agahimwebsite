@@ -25,7 +25,6 @@ import {
   DEADLINE_CONFIG,
   EVENT_ACTION_CATALOG,
   POST_FINAL_SHEET_CONFIG,
-  STAGE_DEFINITIONS,
   STAGE_LEGAL_NOTES,
 } from '../../config/stageFlowConfig';
 import {
@@ -815,6 +814,20 @@ function buildStageSpec(
 
     case 'final_sheet_issued': {
       const opts: StageQuestionOption[] = [];
+      if (allowedSet.has('supreme_complaint')) {
+        opts.push({
+          id: 'supreme_complaint',
+          title: 'شکایت به شورای عالی مالیاتی',
+          subtitle: 'ثبت شماره و تاریخ شکایت به شورا',
+          badgeText:
+            derived.art251TrackStatus === 'verdict_confirmed'
+              ? 'مرحله بعدی'
+              : 'مجاز از همین‌جا',
+          eventType: 'supreme_complaint',
+          previewText:
+            'با ثبت، پرونده به مرحلهٔ «شورای عالی مالیاتی (در حال رسیدگی)» می‌رود.',
+        });
+      }
       if (allowedSet.has('case_closed')) {
         opts.push({
           id: 'case_closed',
@@ -822,17 +835,6 @@ function buildStageSpec(
           subtitle: 'پایان پیگیری و ثبت دلیل ختم پرونده',
           eventType: 'case_closed',
           previewText: 'با ثبت، پرونده در وضعیت «مختومه» بسته می‌شود.',
-        });
-      }
-      if (allowedSet.has('supreme_complaint')) {
-        opts.push({
-          id: 'supreme_complaint',
-          title: 'شکایت به شورای عالی مالیاتی',
-          subtitle: 'ثبت شماره و تاریخ شکایت به شورا',
-          badgeText: 'مجاز از همین‌جا',
-          eventType: 'supreme_complaint',
-          previewText:
-            'با ثبت، پرونده به مرحلهٔ «شورای عالی مالیاتی (در حال رسیدگی)» می‌رود.',
         });
       }
       if (allowedSet.has('divan_complaint')) {
@@ -1078,24 +1080,28 @@ function buildStageSpec(
     }
 
     case 'art251_pending': {
+      const canFileSupremeNow = allowedSet.has('supreme_complaint');
       const opts: StageQuestionOption[] = [
         {
           id: 'art251_verdict_confirm',
-          title: 'برگ قطعی عینا تایید شد',
-          subtitle: 'تأیید رأی نهایی هیأت بدون تغییر در ارقام',
+          title: 'تأیید عین برگ قطعی',
+          subtitle: canFileSupremeNow
+            ? 'تأیید بدون تغییر ارقام — مرحله بعدی: اعتراض به شورای عالی مالیاتی'
+            : 'تأیید رأی نهایی هیأت بدون تغییر در ارقام',
           eventType: 'art251_verdict',
           verdictOutcome: 'confirm_as_is',
-          previewText:
-            'با ثبت، رأی تأیید عین ثبت شده و پرونده مختومه می‌شود.',
+          previewText: canFileSupremeNow
+            ? 'با ذخیره، رأی تأیید عین ثبت شده و گزینهٔ «اعتراض به شورای عالی مالیاتی» به‌صورت خودکار به‌عنوان اقدام بعدی نمایش داده می‌شود.'
+            : 'با ثبت، رأی تأیید عین ثبت شده و پرونده مختومه می‌شود.',
         },
         {
           id: 'art251_verdict_adjust',
-          title: 'تعدیل مالیات صورت پذیرفت',
+          title: 'تعدیل مالیات (انتقال به برگ قطعی اصلاحی)',
           subtitle: 'انتقال به مرحلهٔ انتظار صدور برگ قطعی اصلاحی (بدون یادآور)',
           eventType: 'art251_verdict',
           verdictOutcome: 'adjust',
           previewText:
-            'با ثبت، پرونده به مرحلهٔ «منتظر صدور برگ قطعی اصلاحی» می‌رود و ارقام جدید در آن مرحله ثبت می‌شوند.',
+            'با ذخیره، پرونده به مرحلهٔ «منتظر صدور برگ قطعی اصلاحی» می‌رود تا ارقام جدید ثبت شوند.',
         },
       ];
       if (allowedSet.has('divan_complaint')) {
@@ -1122,20 +1128,20 @@ function buildStageSpec(
             'با ثبت، پرونده وارد مرحلهٔ «اعتراض هم‌عرض / رأی مستقیم (م ۶۳)» می‌شود و رسیدگی ماده ۲۵۱ مکرر تا تعیین تکلیف نهایی دیوان متوقف می‌ماند.',
         });
       }
-      if (allowedSet.has('supreme_complaint')) {
+      if (canFileSupremeNow) {
         opts.push({
           id: 'supreme_complaint_parallel',
-          title: 'ثبت هم‌زمان شکایت به شورای عالی مالیاتی',
+          title: 'هنوز رأی نیامده؛ می‌خواهم اعتراض به شورای عالی مالیاتی را ثبت کنم',
           subtitle:
-            'رسیدگی شورای عالی در کنار پرونده ماده ۲۵۱ مکرر به‌صورت هم‌زمان ثبت می‌شود',
-          badgeText: 'ثبت هم‌زمان',
+            'ثبت زودهنگام شکایت به شورا پیش از انقضای مهلت ۱ ماهه؛ ۲۵۱ مکرر هم فعال می‌ماند',
+          badgeText: 'پیش از اتمام مهلت',
           eventType: 'supreme_complaint',
           previewText:
             'با ثبت، پرونده وارد مرحلهٔ «شورای عالی مالیاتی» می‌شود و مسیر ماده ۲۵۱ مکرر نیز فعال باقی می‌ماند.',
         });
       }
       return {
-        question: 'رأی نهایی هیأت ماده ۲۵۱ مکرر را ثبت کنید',
+        question: 'رأی هیأت ۲۵۱ مکرر چه بود؟',
         options: opts,
       };
     }
@@ -1503,23 +1509,26 @@ export const EventsCaseWorkflowModal: React.FC<
     initialSelectedEventType,
   ]);
 
-  const [selectedOptionId, setSelectedOptionId] = useState<string>(() =>
-    findMatchingOptionId(
-      stageSpec.options,
-      editingEvent,
-      initialSelectedEventType,
-    ),
-  );
-  const [activeTrackTab, setActiveTrackTab] = useState<'main' | 'art251'>(() =>
-    initialSelectedEventType === 'art251_objection' ||
-    initialSelectedEventType === 'art251_verdict'
-      ? 'art251'
-      : 'main',
-  );
+  const [art251VerdictOutcomeChoice, setArt251VerdictOutcomeChoice] = useState<
+    'confirm_as_is' | 'adjust'
+  >('confirm_as_is');
 
-  const showDualTrackTabs =
+  const isGuidedArt251VerdictStage =
     !isInsertBeforeMode &&
     !editingEvent &&
+    POST_FINAL_SHEET_CONFIG.allowArt251Bis &&
+    derived.art251TrackStatus === 'pending' &&
+    !derived.hasSupremeCouncilVisited &&
+    !derived.hasDivanFinalComplaintRejected &&
+    (derived.stageId === 'final_sheet_issued' ||
+      derived.stageId === 'art251_pending') &&
+    derived.allowedActions.some((a) => a.eventType === 'supreme_complaint') &&
+    derived.allowedActions.some((a) => a.eventType === 'art251_verdict');
+
+  const isDualTrackStage =
+    !isInsertBeforeMode &&
+    !editingEvent &&
+    !isGuidedArt251VerdictStage &&
     POST_FINAL_SHEET_CONFIG.allowArt251Bis &&
     (derived.stageId === 'final_sheet_issued' ||
       derived.stageId === 'board_parallel_divan_confirmed' ||
@@ -1529,6 +1538,58 @@ export const EventsCaseWorkflowModal: React.FC<
       derived.stageId === 'divan_pending' ||
       derived.stageId === 'divan_recomplaint_pending' ||
       derived.stageId === 'divan_official_expert_pending');
+
+  const guidedArt251PrimaryOptions = useMemo<StageQuestionOption[]>(() => {
+    if (!isGuidedArt251VerdictStage) return [];
+    return [
+      {
+        id: 'art251_verdict_confirm',
+        title: 'تأیید عین برگ قطعی',
+        subtitle:
+          'تأیید بدون تغییر ارقام — مرحله بعدی: اعتراض به شورای عالی مالیاتی',
+        eventType: 'art251_verdict',
+        verdictOutcome: 'confirm_as_is',
+        previewText:
+          'با ذخیره، رأی تأیید عین ثبت شده و گزینهٔ «اعتراض به شورای عالی مالیاتی» به‌صورت خودکار به‌عنوان اقدام بعدی نمایش داده می‌شود.',
+      },
+      {
+        id: 'art251_verdict_adjust',
+        title: 'تعدیل مالیات (انتقال به برگ قطعی اصلاحی)',
+        subtitle:
+          'انتقال پرونده به مرحلهٔ صدور برگ قطعی اصلاحی برای ثبت ارقام جدید',
+        eventType: 'art251_verdict',
+        verdictOutcome: 'adjust',
+        previewText:
+          'با ذخیره، پرونده به مرحلهٔ «منتظر صدور برگ قطعی اصلاحی» می‌رود تا ارقام جدید ثبت شوند.',
+      },
+    ];
+  }, [isGuidedArt251VerdictStage]);
+
+  const guidedArt251SecondaryOptions = useMemo<StageQuestionOption[]>(() => {
+    if (!isGuidedArt251VerdictStage) return [];
+    const allowedSet = new Set(derived.allowedActions.map((a) => a.eventType));
+    const opts: StageQuestionOption[] = [];
+    if (allowedSet.has('supreme_complaint')) {
+      opts.push({
+        id: 'supreme_complaint_parallel',
+        title:
+          'هنوز رأی نیامده؛ می‌خواهم اعتراض به شورای عالی مالیاتی را ثبت کنم',
+        subtitle:
+          'ثبت زودهنگام اعتراض به شورا پیش از انقضای مهلت ۱ ماهه؛ ۲۵۱ مکرر نیز فعال می‌ماند',
+        badgeText: 'پیش از اتمام مهلت',
+        eventType: 'supreme_complaint',
+        previewText:
+          'با ثبت، پرونده وارد مرحلهٔ «شورای عالی مالیاتی» می‌شود و مسیر ماده ۲۵۱ مکرر نیز فعال باقی می‌ماند.',
+      });
+    }
+    const extraOpts = stageSpec.options.filter(
+      (o) =>
+        o.eventType !== 'art251_verdict' &&
+        o.eventType !== 'art251_objection' &&
+        o.eventType !== 'supreme_complaint',
+    );
+    return [...opts, ...extraOpts];
+  }, [isGuidedArt251VerdictStage, derived.allowedActions, stageSpec.options]);
 
   const mainTrackOptions = useMemo(
     () =>
@@ -1548,13 +1609,13 @@ export const EventsCaseWorkflowModal: React.FC<
       return [
         {
           id: 'art251_objection_dual',
-          title: 'ثبت اعتراض ماده ۲۵۱ مکرر',
+          title: 'اعتراض به هیأت ماده ۲۵۱ مکرر ثبت کرده‌ام',
           subtitle:
-            'ثبت مستقل در کنار مسیر اصلی دادرسی؛ مهلت‌های شورای عالی و دیوان حفظ می‌شوند',
-          badgeText: 'مسیر موازی',
+            'به‌صورت مستقل ثبت می‌شود و مسیر اصلی (شورای عالی / دیوان) همچنان باز می‌ماند',
+          badgeText: 'هم‌زمان',
           eventType: 'art251_objection',
           previewText:
-            'اعتراض ماده ۲۵۱ مکرر به‌صورت مستقل در کنار مسیر اصلی ثبت می‌شود و وضعیت یا مهلت مسیر اصلی تغییر نمی‌کند.',
+            'اعتراض ماده ۲۵۱ مکرر ثبت می‌شود و وضعیت یا مهلت مسیر اصلی تغییر نمی‌کند.',
         },
       ];
     }
@@ -1564,34 +1625,55 @@ export const EventsCaseWorkflowModal: React.FC<
     ) {
       return [
         {
-          id: 'art251_verdict_confirm_dual',
-          title: 'برگ قطعی عیناً تأیید شد',
-          subtitle:
-            'فقط مسیر ماده ۲۵۱ مکرر بسته می‌شود؛ مسیر اصلی پرونده فعال می‌ماند',
+          id: 'art251_verdict_dual',
+          title: 'رأی هیأت ماده ۲۵۱ مکرر صادر شد',
+          subtitle: 'نتیجهٔ رأی (تأیید عین یا تعدیل) را در زیر انتخاب کنید',
+          badgeText: 'در حال رسیدگی',
           eventType: 'art251_verdict',
-          verdictOutcome: 'confirm_as_is',
+          verdictOutcome: art251VerdictOutcomeChoice,
           previewText:
-            'با ثبت، فقط مسیر ماده ۲۵۱ مکرر با رأی تأیید عین بسته می‌شود و مسیر اصلی (شورای عالی / دیوان / برگ قطعی) همچنان باز و فعال می‌ماند.',
-        },
-        {
-          id: 'art251_verdict_adjust_dual',
-          title: 'تعدیل مالیات صورت پذیرفت',
-          subtitle: 'انتقال به مرحلهٔ انتظار صدور برگ قطعی اصلاحی (بدون یادآور)',
-          eventType: 'art251_verdict',
-          verdictOutcome: 'adjust',
-          previewText:
-            'با ثبت، پرونده به مرحلهٔ «منتظر صدور برگ قطعی اصلاحی» می‌رود و ارقام جدید در آن مرحله ثبت می‌شوند.',
+            art251VerdictOutcomeChoice === 'adjust'
+              ? 'با ثبت، پرونده به مرحلهٔ «منتظر صدور برگ قطعی اصلاحی» می‌رود و ارقام جدید در آن مرحله ثبت می‌شوند.'
+              : 'با ثبت، فقط مسیر ماده ۲۵۱ مکرر با رأی تأیید عین بسته می‌شود و مسیر اصلی پرونده همچنان باز و فعال می‌ماند.',
         },
       ];
     }
     return [];
-  }, [derived.art251TrackStatus, derived.allowedActions]);
+  }, [
+    derived.art251TrackStatus,
+    derived.allowedActions,
+    art251VerdictOutcomeChoice,
+  ]);
 
-  const visibleOptions = showDualTrackTabs
-    ? activeTrackTab === 'art251'
-      ? art251TrackOptions
-      : mainTrackOptions
-    : stageSpec.options;
+  const visibleOptions = useMemo(
+    () =>
+      isGuidedArt251VerdictStage
+        ? [...guidedArt251PrimaryOptions, ...guidedArt251SecondaryOptions]
+        : isDualTrackStage
+          ? [...mainTrackOptions, ...art251TrackOptions]
+          : stageSpec.options,
+    [
+      isGuidedArt251VerdictStage,
+      guidedArt251PrimaryOptions,
+      guidedArt251SecondaryOptions,
+      isDualTrackStage,
+      mainTrackOptions,
+      art251TrackOptions,
+      stageSpec.options,
+    ],
+  );
+
+  const [selectedOptionId, setSelectedOptionId] = useState<string>(() =>
+    findMatchingOptionId(
+      isGuidedArt251VerdictStage
+        ? [...guidedArt251PrimaryOptions, ...guidedArt251SecondaryOptions]
+        : isDualTrackStage
+          ? [...mainTrackOptions, ...art251TrackOptions]
+          : stageSpec.options,
+      editingEvent,
+      initialSelectedEventType,
+    ),
+  );
 
   const defaultInsertEventDate = targetAfterEvent?.eventDate ?? todayStr;
   const priorInviteEvent = useMemo(() => {
@@ -1844,11 +1926,7 @@ export const EventsCaseWorkflowModal: React.FC<
       ? {question: shortcutOpt.title, options: [shortcutOpt]}
       : baseSpec;
     setSelectedOptionId(findMatchingOptionId(spec.options, targetEvt, preselect));
-    setActiveTrackTab(
-      preselect === 'art251_objection' || preselect === 'art251_verdict'
-        ? 'art251'
-        : 'main',
-    );
+    setArt251VerdictOutcomeChoice('confirm_as_is');
     setEventDate(targetEvt?.eventDate ?? todayStr);
     setNotificationDate(
       targetEvt?.notificationDate ?? targetEvt?.eventDate ?? todayStr,
@@ -3200,11 +3278,10 @@ export const EventsCaseWorkflowModal: React.FC<
   const activePreviewText = activeOption?.previewText ?? '';
 
   const showMultipleChoiceCards = visibleOptions.length > 1;
-  const displayQuestion =
-    showDualTrackTabs && activeTrackTab === 'art251'
-      ? derived.art251TrackStatus === 'pending'
-        ? 'رأی هیأت ماده ۲۵۱ مکرر را ثبت کنید'
-        : 'مسیر موازی ماده ۲۵۱ مکرر'
+  const displayQuestion = isGuidedArt251VerdictStage
+    ? 'رأی هیأت ۲۵۱ مکرر چه بود؟'
+    : isDualTrackStage
+      ? 'الان چه اتفاقی برای این پرونده افتاده است؟'
       : stageSpec.question;
 
   return (
@@ -3592,119 +3669,8 @@ export const EventsCaseWorkflowModal: React.FC<
               </div>
             </div>
           ) : (
-            <div className="w-full my-auto flex flex-col gap-3">
-              {showDualTrackTabs && (() => {
-                const art251Status = derived.art251TrackStatus ?? 'not_filed';
-                const art251StatusBadge =
-                  art251Status === 'pending'
-                    ? 'در حال رسیدگی'
-                    : art251Status === 'suspended_for_divan'
-                      ? 'متوقف تا رأی دیوان'
-                      : art251Status === 'verdict_confirmed'
-                        ? 'رأی صادر شد · تأیید عین'
-                        : art251Status === 'verdict_adjusted'
-                          ? 'رأی صادر شد · تعدیل'
-                          : 'ثبت‌نشده';
-                const art251StatusColor =
-                  art251Status === 'pending'
-                    ? 'bg-[var(--p-warning-bg)] text-[var(--p-warning-text)]'
-                    : art251Status === 'suspended_for_divan'
-                      ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
-                      : art251Status === 'verdict_confirmed' ||
-                          art251Status === 'verdict_adjusted'
-                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-[var(--p-surface-low)] text-[var(--p-text-muted)]';
-                return (
-                  <div
-                    role="tablist"
-                    aria-label="مسیرهای رسیدگی پرونده"
-                    className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-2xl border border-[var(--p-border)] bg-[var(--p-surface-card)] p-1.5 shadow-sm"
-                  >
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTrackTab === 'main'}
-                      onClick={() => {
-                        setActiveTrackTab('main');
-                        setSelectedOptionId(mainTrackOptions[0]?.id ?? '');
-                        setShowErrors(false);
-                        setSubmitError('');
-                      }}
-                      className={`rounded-xl border px-3 py-2 text-right transition-all flex items-center justify-between gap-2 ${
-                        activeTrackTab === 'main'
-                          ? 'border-[var(--p-primary)] bg-[var(--p-surface-container)] ring-1 ring-[var(--p-primary)]'
-                          : 'border-transparent bg-transparent hover:bg-[var(--p-surface-low)]'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-extrabold text-[var(--p-text)]">
-                          مسیر اصلی دادرسی
-                        </div>
-                        <div className="text-[10px] text-[var(--p-text-muted)] truncate">
-                          برگ قطعی · شورای عالی · دیوان عدالت
-                        </div>
-                      </div>
-                      <span className="shrink-0 rounded-md bg-[var(--p-primary)] text-[var(--p-on-primary)] px-2 py-0.5 text-[10px] font-bold">
-                        {STAGE_DEFINITIONS[derived.stageId]?.shortLabel ??
-                          derived.statusLabel}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTrackTab === 'art251'}
-                      onClick={() => {
-                        setActiveTrackTab('art251');
-                        setSelectedOptionId(art251TrackOptions[0]?.id ?? '');
-                        setShowErrors(false);
-                        setSubmitError('');
-                      }}
-                      className={`rounded-xl border px-3 py-2 text-right transition-all flex items-center justify-between gap-2 ${
-                        activeTrackTab === 'art251'
-                          ? 'border-[var(--p-primary)] bg-[var(--p-surface-container)] ring-1 ring-[var(--p-primary)]'
-                          : 'border-transparent bg-transparent hover:bg-[var(--p-surface-low)]'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-extrabold text-[var(--p-text)]">
-                          ماده ۲۵۱ مکرر (مسیر موازی)
-                        </div>
-                        <div className="text-[10px] text-[var(--p-text-muted)] truncate">
-                          ثبت و پیگیری مستقل در کنار مسیر اصلی
-                        </div>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold ${art251StatusColor}`}
-                      >
-                        {art251StatusBadge}
-                      </span>
-                    </button>
-                  </div>
-                );
-              })()}
-
-              {showDualTrackTabs &&
-              activeTrackTab === 'art251' &&
-              art251TrackOptions.length === 0 ? (
-                <div className="rounded-2xl border border-[var(--p-border)] bg-[var(--p-surface-card)] p-6 text-center space-y-2 shadow-sm">
-                  <h3 className="text-sm sm:text-base font-extrabold text-[var(--p-text)]">
-                    {derived.art251TrackStatus === 'suspended_for_divan'
-                      ? 'رسیدگی ماده ۲۵۱ مکرر تا صدور رأی دیوان متوقف است'
-                      : derived.art251TrackStatus === 'verdict_confirmed'
-                        ? 'رأی تأیید عین هیأت ماده ۲۵۱ مکرر ثبت شده است'
-                        : derived.art251TrackStatus === 'verdict_adjusted'
-                          ? 'رأی تعدیل هیأت ماده ۲۵۱ مکرر ثبت شده است'
-                          : 'درخواست ماده ۲۵۱ مکرر در این وضعیت قابل ثبت نیست'}
-                  </h3>
-                  <p className="text-xs text-[var(--p-text-muted)]">
-                    {derived.art251TrackStatus === 'suspended_for_divan'
-                      ? 'پس از تعیین تکلیف دیوان عدالت اداری (در صورت رد شکایت)، امکان ثبت رأی نهایی ماده ۲۵۱ مکرر دوباره فعال می‌شود.'
-                      : 'مسیر اصلی دادرسی پرونده مستقل است و می‌توانید از تب «مسیر اصلی دادرسی» ادامهٔ مراحل را ثبت کنید.'}
-                  </p>
-                </div>
-              ) : (
             <div
-              className={`w-full ${
+              className={`w-full my-auto ${
                 showMultipleChoiceCards
                   ? 'grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-start'
                   : 'flex flex-col gap-3'
@@ -3746,6 +3712,22 @@ export const EventsCaseWorkflowModal: React.FC<
                       </div>
                     )}
 
+                    {isGuidedArt251VerdictStage && (
+                      <div className="rounded-xl border border-[var(--p-warning)]/40 bg-[var(--p-warning-bg)] px-3 py-2 flex items-start gap-2 text-[11px] font-bold text-[var(--p-warning-text)]">
+                        <AlertTriangle className="w-4 h-4 text-[var(--p-warning)] shrink-0 mt-0.5" />
+                        <span>
+                          توجه به مهلت ۱ ماههٔ شورای عالی مالیاتی: طرح ماده ۲۵۱
+                          مکرر، مهلت اعتراض به شورای عالی را متوقف نمی‌کند
+                          {derived.nextDeadline.kind === 'user_action' &&
+                          derived.nextDeadline.date
+                            ? ` (سررسید: ${toPersianDigits(derived.nextDeadline.date)})`
+                            : ''}
+                          . اگر هنوز رأی ۲۵۱ مکرر صادر نشده، از گزینهٔ ثبت
+                          زودهنگام زیر استفاده کنید.
+                        </span>
+                      </div>
+                    )}
+
                     {hasNotes && (
                       <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-2.5 py-1.5 space-y-0.5 text-[10px] text-[var(--p-text)]">
                         {derived.pendingNoActionProposal && (
@@ -3771,56 +3753,220 @@ export const EventsCaseWorkflowModal: React.FC<
 
                 {showMultipleChoiceCards && (
                   <div
-                    className="space-y-1.5"
+                    className="space-y-3"
                     role="radiogroup"
                     aria-label={displayQuestion}
                   >
-                    {visibleOptions.map((opt) => {
-                      const selected = activeOption?.id === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          onClick={() => handleSelectOption(opt)}
-                          className={`w-full text-right rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all ${
-                            selected
-                              ? 'border-[var(--p-primary)] bg-[var(--p-surface-container)] ring-1 ring-[var(--p-primary)]'
-                              : 'border-[var(--p-border)] bg-[var(--p-surface-card)] hover:border-[var(--p-primary)]/60 hover:bg-[var(--p-surface-low)]'
-                          }`}
-                        >
-                          <div className="min-w-0 space-y-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className={`text-xs font-extrabold ${selected ? 'text-[var(--p-primary-text)]' : 'text-[var(--p-text)]'}`}>
-                                {opt.title}
-                              </span>
-                              {opt.badgeText && (
-                                <span className="rounded-md bg-[var(--p-primary)] text-[var(--p-on-primary)] px-1 py-0.5 text-[9px] font-bold">
-                                  {opt.badgeText}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[10px] text-[var(--p-text-muted)]">
-                              {opt.subtitle}
-                            </p>
-                          </div>
+                    {(() => {
+                      const renderOptionCard = (opt: StageQuestionOption) => {
+                        const selected = activeOption?.id === opt.id;
+                        return (
+                          <div key={opt.id} className="space-y-1.5">
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              onClick={() => handleSelectOption(opt)}
+                              className={`w-full text-right rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all ${
+                                selected
+                                  ? 'border-[var(--p-primary)] bg-[var(--p-surface-container)] ring-1 ring-[var(--p-primary)]'
+                                  : 'border-[var(--p-border)] bg-[var(--p-surface-card)] hover:border-[var(--p-primary)]/60 hover:bg-[var(--p-surface-low)]'
+                              }`}
+                            >
+                              <div className="min-w-0 space-y-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className={`text-xs font-extrabold ${selected ? 'text-[var(--p-primary-text)]' : 'text-[var(--p-text)]'}`}>
+                                    {opt.title}
+                                  </span>
+                                  {opt.badgeText && (
+                                    <span className="rounded-md bg-[var(--p-primary)] text-[var(--p-on-primary)] px-1 py-0.5 text-[9px] font-bold">
+                                      {opt.badgeText}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[10px] text-[var(--p-text-muted)]">
+                                  {opt.subtitle}
+                                </p>
+                              </div>
 
-                          <span
-                            aria-hidden="true"
-                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
-                              selected
-                                ? 'border-[var(--p-primary)] bg-[var(--p-primary)]'
-                                : 'border-[var(--p-border)] bg-transparent'
-                            }`}
-                          >
-                            {selected && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--p-on-primary)]" />
+                              <span
+                                aria-hidden="true"
+                                className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                                  selected
+                                    ? 'border-[var(--p-primary)] bg-[var(--p-primary)]'
+                                    : 'border-[var(--p-border)] bg-transparent'
+                                }`}
+                              >
+                                {selected && (
+                                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--p-on-primary)]" />
+                                )}
+                              </span>
+                            </button>
+
+                            {opt.id === 'art251_verdict_dual' && selected && (
+                              <div className="mr-3 pr-3 border-r-2 border-[var(--p-primary)]/35 space-y-1.5 py-1">
+                                <p className="text-[11px] font-bold text-[var(--p-text)]">
+                                  نتیجه چه بود؟
+                                </p>
+                                <div className="grid grid-cols-1 gap-1.5">
+                                  {[
+                                    {
+                                      value: 'confirm_as_is' as const,
+                                      label: 'تأیید عین (فقط ۲۵۱ مکرر بسته می‌شود)',
+                                    },
+                                    {
+                                      value: 'adjust' as const,
+                                      label: 'تعدیل مالیات (انتقال به برگ قطعی اصلاحی)',
+                                    },
+                                  ].map((choice) => {
+                                    const active =
+                                      art251VerdictOutcomeChoice === choice.value;
+                                    return (
+                                      <button
+                                        key={choice.value}
+                                        type="button"
+                                        onClick={() =>
+                                          setArt251VerdictOutcomeChoice(
+                                            choice.value,
+                                          )
+                                        }
+                                        className={`w-full text-right rounded-lg border px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-2 transition-colors ${
+                                          active
+                                            ? 'border-[var(--p-primary)] bg-[var(--p-surface-container)] text-[var(--p-primary-text)]'
+                                            : 'border-[var(--p-border)] bg-[var(--p-surface-card)] text-[var(--p-text-muted)] hover:bg-[var(--p-surface-low)]'
+                                        }`}
+                                      >
+                                        <span
+                                          className={`w-3 h-3 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                            active
+                                              ? 'border-[var(--p-primary)] bg-[var(--p-primary)]'
+                                              : 'border-[var(--p-border)]'
+                                          }`}
+                                        >
+                                          {active && (
+                                            <span className="w-1 h-1 rounded-full bg-[var(--p-on-primary)]" />
+                                          )}
+                                        </span>
+                                        <span>{choice.label}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
                             )}
-                          </span>
-                        </button>
+                          </div>
+                        );
+                      };
+
+                      if (isGuidedArt251VerdictStage) {
+                        const earlySupremeOpt =
+                          guidedArt251SecondaryOptions.find(
+                            (o) => o.eventType === 'supreme_complaint',
+                          );
+                        const otherSecondaryOpts =
+                          guidedArt251SecondaryOptions.filter(
+                            (o) => o.eventType !== 'supreme_complaint',
+                          );
+                        return (
+                          <>
+                            <div className="space-y-1.5">
+                              {guidedArt251PrimaryOptions.map(renderOptionCard)}
+                            </div>
+                            {earlySupremeOpt && (
+                              <div className="pt-1.5 border-t border-[var(--p-border)]/70 space-y-1.5">
+                                <button
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={
+                                    activeOption?.id === earlySupremeOpt.id
+                                  }
+                                  onClick={() =>
+                                    handleSelectOption(earlySupremeOpt)
+                                  }
+                                  className={`w-full text-right rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-all ${
+                                    activeOption?.id === earlySupremeOpt.id
+                                      ? 'border-[var(--p-primary)] bg-[var(--p-surface-container)] ring-1 ring-[var(--p-primary)]'
+                                      : 'border-dashed border-[var(--p-warning)]/60 bg-[var(--p-warning-bg)]/45 hover:bg-[var(--p-warning-bg)]/75'
+                                  }`}
+                                >
+                                  <div className="min-w-0 space-y-0.5">
+                                    <span className="block text-xs font-bold underline underline-offset-4 text-[var(--p-primary-text)]">
+                                      {earlySupremeOpt.title}
+                                    </span>
+                                    <span className="block text-[10px] text-[var(--p-text-muted)]">
+                                      {earlySupremeOpt.subtitle}
+                                    </span>
+                                  </div>
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                                      activeOption?.id === earlySupremeOpt.id
+                                        ? 'border-[var(--p-primary)] bg-[var(--p-primary)]'
+                                        : 'border-[var(--p-warning)]/70 bg-transparent'
+                                    }`}
+                                  >
+                                    {activeOption?.id ===
+                                      earlySupremeOpt.id && (
+                                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--p-on-primary)]" />
+                                    )}
+                                  </span>
+                                </button>
+                              </div>
+                            )}
+                            {otherSecondaryOpts.length > 0 && (
+                              <div className="space-y-1.5 pt-1 border-t border-[var(--p-border)]/70">
+                                <p className="text-[11px] font-bold text-[var(--p-text-muted)] px-1">
+                                  سایر اقدامات مجاز
+                                </p>
+                                {otherSecondaryOpts.map(renderOptionCard)}
+                              </div>
+                            )}
+                          </>
+                        );
+                      }
+
+                      if (!isDualTrackStage) {
+                        return (
+                          <div className="space-y-1.5">
+                            {visibleOptions.map(renderOptionCard)}
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <>
+                          {mainTrackOptions.length > 0 && (
+                            <div className="space-y-1.5">
+                              <p className="text-[11px] font-bold text-[var(--p-text-muted)] px-1">
+                                ادامهٔ مسیر اصلی (شورا / دیوان / ختم)
+                              </p>
+                              {mainTrackOptions.map(renderOptionCard)}
+                            </div>
+                          )}
+                          <div className="space-y-1.5 pt-1 border-t border-[var(--p-border)]/70">
+                            <p className="text-[11px] font-bold text-[var(--p-text-muted)] px-1">
+                              رسیدگی ماده ۲۵۱ مکرر (هم‌زمان و مستقل)
+                            </p>
+                            {art251TrackOptions.length > 0 ? (
+                              art251TrackOptions.map(renderOptionCard)
+                            ) : (
+                              <p className="rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-[11px] text-[var(--p-text-muted)] flex items-center gap-1.5">
+                                <Info className="w-3.5 h-3.5 shrink-0 text-[var(--p-primary-text)]" />
+                                <span>
+                                  {derived.art251TrackStatus ===
+                                  'suspended_for_divan'
+                                    ? 'ماده ۲۵۱ مکرر ثبت شده و تا صدور رأی دیوان متوقف است.'
+                                    : derived.art251TrackStatus ===
+                                        'verdict_confirmed'
+                                      ? 'رأی تأیید عین ماده ۲۵۱ مکرر قبلاً ثبت شده است؛ مسیر اصلی باز است.'
+                                      : 'رأی تعدیل ماده ۲۵۱ مکرر قبلاً ثبت شده است.'}
+                                </span>
+                              </p>
+                            )}
+                          </div>
+                        </>
                       );
-                    })}
+                    })()}
                   </div>
                 )}
                     </div>
@@ -5015,8 +5161,6 @@ export const EventsCaseWorkflowModal: React.FC<
                     </div>
                   )}
                 </div>
-              )}
-            </div>
               )}
             </div>
           )}
