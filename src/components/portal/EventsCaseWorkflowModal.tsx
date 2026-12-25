@@ -60,7 +60,6 @@ import {getFinalSheetAutoPayments} from '../../utils/casePayments';
 import {
   addDaysToJalali,
   addDeadlineDays,
-  addMonthsToJalaliString,
   formatGroupedDigits,
   formatRials,
   formatRialsInWords,
@@ -1911,21 +1910,6 @@ export const EventsCaseWorkflowModal: React.FC<
     return validateCaseEventInput(contextTaxCase, validationInput, todayStr);
   }, [contextTaxCase, validationInput, todayStr]);
 
-  const finalSheetSupremePreview = useMemo(() => {
-    if (selectedType !== 'final_sheet_issued') return null;
-    const baseNotif = notificationDate || issueDate;
-    return {
-      deadlineDate: addMonthsToJalaliString(
-        baseNotif,
-        DEADLINE_CONFIG.supremeCouncil.deadlineMonths,
-      ),
-      reminderDate: addMonthsToJalaliString(
-        baseNotif,
-        DEADLINE_CONFIG.supremeCouncil.reminderMonths,
-      ),
-    };
-  }, [selectedType, notificationDate, issueDate]);
-
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -2196,9 +2180,6 @@ export const EventsCaseWorkflowModal: React.FC<
     selectedType === 'objection_216_executive' ||
     selectedType === 'executive_verdict_216' ||
     isBoardVerdictAdjust;
-
-  // Preview message above submit buttons
-  const activePreviewText = activeOption?.previewText ?? '';
 
   const showMultipleChoiceCards = visibleOptions.length > 1;
   const displayQuestion = isGuidedArt251VerdictStage
@@ -3215,36 +3196,6 @@ export const EventsCaseWorkflowModal: React.FC<
                       </div>
                         </>
                       )}
-
-                      {finalSheetSupremePreview && (
-                        <div className="rounded-xl border border-[var(--p-warning)]/35 bg-[var(--p-warning-bg)] px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono-num text-[var(--p-text)]">
-                            <span>
-                              مهلت شورا ({toPersianDigits(DEADLINE_CONFIG.supremeCouncil.deadlineMonths)} ماه):{' '}
-                              <strong>
-                                {finalSheetSupremePreview.deadlineDate
-                                  ? toPersianDigits(
-                                      finalSheetSupremePreview.deadlineDate,
-                                    )
-                                  : '—'}
-                              </strong>
-                            </span>
-                            <span>
-                              یادآور ({toPersianDigits(DEADLINE_CONFIG.supremeCouncil.reminderMonths)} ماه):{' '}
-                              <strong>
-                                {finalSheetSupremePreview.reminderDate
-                                  ? toPersianDigits(
-                                      finalSheetSupremePreview.reminderDate,
-                                    )
-                                  : '—'}
-                              </strong>
-                            </span>
-                          </div>
-                          <span className="font-bold text-[var(--p-warning-text)]">
-                            * {STAGE_LEGAL_NOTES.supremeDeadlineAccountantCheck}
-                          </span>
-                        </div>
-                      )}
                     </div>
                   )}
 
@@ -3652,13 +3603,6 @@ export const EventsCaseWorkflowModal: React.FC<
                     setObjectionEditorHadSavedText={setObjectionEditorHadSavedText}
                     setIsObjectionEditorOpen={setIsObjectionEditorOpen}
                   />
-
-                  {/* Dynamic Outcome Prediction Banner */}
-                  {activePreviewText && (
-                    <div className="rounded-xl bg-[var(--p-warning-bg)] border border-[var(--p-warning)]/35 px-3.5 py-2.5 text-xs font-medium text-[var(--p-warning-text)]">
-                      {activePreviewText}
-                    </div>
-                  )}
 
                   {submitError && (
                     <div className="rounded-xl border border-[var(--p-error)]/35 bg-[var(--p-error-bg)] px-3 py-2 text-xs font-bold text-[var(--p-error-text)] flex flex-wrap items-center justify-between gap-2">
