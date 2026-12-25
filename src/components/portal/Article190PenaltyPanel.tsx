@@ -283,7 +283,7 @@ export const Article190PenaltyPanel: React.FC<Article190PenaltyPanelProps> = ({
         <div className="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div className="rounded-xl bg-[var(--p-surface-card)] border border-[var(--p-border)] px-3 py-2">
             <div className="text-[10px] text-[var(--p-text-muted)]">
-              مالیات مبنا
+              مانده اصل مالیات (مبنا)
             </div>
             <div className="text-xs sm:text-sm font-extrabold font-mono-num text-[var(--p-text)] mt-0.5">
               {formatRials(result.effectiveTaxBaseRials)}

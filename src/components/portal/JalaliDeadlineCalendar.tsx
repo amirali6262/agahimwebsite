@@ -1,12 +1,18 @@
 import React, {useMemo, useState} from 'react';
-import {ChevronLeft, ChevronRight} from 'lucide-react';
-import {FISCAL_YEARS, TaxCase} from '../../types/tax';
+import {ChevronLeft, ChevronRight, Landmark} from 'lucide-react';
+import {EntityType, FISCAL_YEARS, TaxCase} from '../../types/tax';
+import {
+  getStatutoryAudienceLabel,
+  getStatutoryPriorityLabel,
+  GlobalStatutoryDeadline,
+} from '../../types/statutory';
 import {
   buildTaxCaseChains,
   formatDocumentTitle,
   getCaseAlertEvaluation,
 } from '../../utils/caseChains';
 import {resolveCaseEngine} from '../../utils/caseLifecycle';
+import {getReadOnlyStatutoryDeadlinesForMonth} from '../../utils/statutoryEngine';
 import {
   formatJalaliDate,
   JALALI_YEAR_MAX,
@@ -25,17 +31,22 @@ interface JalaliDeadlineCalendarProps {
   cases: TaxCase[];
   leadDays: number;
   onSelectCase: (taxCase: TaxCase) => void;
+  statutoryDeadlines?: GlobalStatutoryDeadline[];
+  businessEntityType?: EntityType;
 }
 
 export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
   cases,
   leadDays,
   onSelectCase,
+  statutoryDeadlines,
+  businessEntityType,
 }) => {
   const today = getTodayJalali();
   const [viewYear, setViewYear] = useState(today.jy);
   const [viewMonth, setViewMonth] = useState(today.jm);
   const [selectedDay, setSelectedDay] = useState<number | null>(today.jd);
+  const [showStatutory, setShowStatutory] = useState(true);
 
   const daysInMonth = getJalaliMonthDays(viewYear, viewMonth);
   const firstWeekday = getJalaliWeekdayIndex(viewYear, viewMonth, 1);
@@ -65,6 +76,29 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
     }
     return map;
   }, [calendarRows]);
+
+  // Read-only reference overlay of global statutory deadlines; never merged into user casesByDate.
+  const statutoryByDate = useMemo(() => {
+    const map = new Map<string, GlobalStatutoryDeadline[]>();
+    if (!showStatutory || !statutoryDeadlines || !businessEntityType) {
+      return map;
+    }
+    const items = getReadOnlyStatutoryDeadlinesForMonth({
+      deadlines: statutoryDeadlines,
+      entityType: businessEntityType,
+      year: viewYear,
+      month: viewMonth,
+    });
+    for (const item of items) {
+      const parsed = parseJalaliString(item.currentDueDate);
+      if (!parsed) continue;
+      const key = formatJalaliDate(parsed.jy, parsed.jm, parsed.jd);
+      const list = map.get(key) || [];
+      list.push(item);
+      map.set(key, list);
+    }
+    return map;
+  }, [showStatutory, statutoryDeadlines, businessEntityType, viewYear, viewMonth]);
 
   const goPrevMonth = () => {
     if (viewMonth === 1) {
@@ -96,6 +130,9 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
       : null;
   const selectedDayCases = selectedDateKey
     ? casesByDate.get(selectedDateKey) || []
+    : [];
+  const selectedDayStatutory = selectedDateKey
+    ? statutoryByDate.get(selectedDateKey) || []
     : [];
 
   return (
@@ -173,6 +210,27 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
             <ChevronLeft className="w-[18px] h-[18px]" />
           </button>
         </div>
+
+        {statutoryDeadlines && businessEntityType && (
+          <div className="w-full flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-dashed border-[var(--p-border)]">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--p-text)] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={showStatutory}
+                onChange={(e) => setShowStatutory(e.target.checked)}
+                className="w-4 h-4 rounded accent-[var(--p-primary)]"
+              />
+              <span>نمایش سررسیدهای عمومی قانونی</span>
+            </label>
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--p-text-muted)]">
+              <span
+                aria-hidden="true"
+                className="inline-block w-3 h-0 border-t-2 border-dashed border-[var(--p-primary)]"
+              />
+              <span>خط‌چین: مرجع عمومی (خواندنی)</span>
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Weekday headers */}
@@ -198,6 +256,7 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
         {Array.from({length: daysInMonth}, (_, i) => i + 1).map((day) => {
           const dateKey = formatJalaliDate(viewYear, viewMonth, day);
           const dayCases = casesByDate.get(dateKey) || [];
+          const dayStatutory = statutoryByDate.get(dateKey) || [];
           const hasUrgent = dayCases.some((row) => row.evalInfo.isUrgent);
           const isToday =
             viewYear === today.jy &&
@@ -211,20 +270,22 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
               key={day}
               type="button"
               onClick={() => setSelectedDay(day)}
-              className={`h-12 rounded-xl flex flex-col items-center justify-center gap-0.5 text-xs font-mono-num tabular-nums transition-colors relative border ${
+              className={`h-14 rounded-xl flex flex-col items-center justify-center gap-0.5 text-xs font-mono-num tabular-nums transition-colors relative border ${
                 isSelected
                   ? 'bg-[var(--p-primary)] border-[var(--p-primary)] text-[var(--p-on-primary)] font-bold shadow-sm'
                   : dayCases.length > 0 && hasUrgent
                     ? 'bg-[var(--p-warning-bg)] border-[var(--p-warning)] text-[var(--p-warning-text)] font-bold hover:opacity-90'
                     : dayCases.length > 0
                       ? 'bg-[var(--p-surface-container)] border-[var(--p-primary)]/40 text-[var(--p-primary-text)] font-bold hover:opacity-90'
-                      : isToday
-                        ? 'bg-[var(--p-surface-low)] border-[var(--p-primary)]/50 text-[var(--p-text)] font-bold'
-                        : `border-transparent hover:bg-[var(--p-surface-low)] ${
-                            isFriday
-                              ? 'text-[var(--p-error)]'
-                              : 'text-[var(--p-text)]'
-                          }`
+                      : dayStatutory.length > 0
+                        ? 'bg-[var(--p-surface-low)] border-dashed border-[var(--p-primary)]/60 text-[var(--p-text)] font-semibold hover:bg-[var(--p-surface-container)]'
+                        : isToday
+                          ? 'bg-[var(--p-surface-low)] border-[var(--p-primary)]/50 text-[var(--p-text)] font-bold'
+                          : `border-transparent hover:bg-[var(--p-surface-low)] ${
+                              isFriday
+                                ? 'text-[var(--p-error)]'
+                                : 'text-[var(--p-text)]'
+                            }`
               }`}
             >
               <span>{toPersianDigits(day)}</span>
@@ -249,6 +310,18 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
                   امروز
                 </span>
               ) : null}
+              {dayStatutory.length > 0 && (
+                <span
+                  title={`${toPersianDigits(dayStatutory.length)} سررسید عمومی قانونی`}
+                  className={`text-[10px] leading-none font-medium px-1 rounded border border-dashed ${
+                    isSelected
+                      ? 'border-[var(--p-on-primary)]/70 text-[var(--p-on-primary)]'
+                      : 'border-[var(--p-primary)]/60 text-[var(--p-primary-text)]'
+                  }`}
+                >
+                  {toPersianDigits(dayStatutory.length)} قانونی
+                </span>
+              )}
             </button>
           );
         })}
@@ -307,6 +380,75 @@ export const JalaliDeadlineCalendar: React.FC<JalaliDeadlineCalendarProps> = ({
                   </button>
                 );
               })}
+            </div>
+          )}
+
+          {showStatutory && selectedDayStatutory.length > 0 && (
+            <div className="mt-4 pt-4 border-t border-dashed border-[var(--p-border)] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[var(--p-text)]">
+                  <Landmark
+                    className="w-4 h-4 text-[var(--p-primary-text)] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>سررسیدهای عمومی قانونی (مرجع · خواندنی)</span>
+                </p>
+                <span className="text-[11px] font-semibold text-[var(--p-text-muted)] tabular-nums">
+                  {toPersianDigits(selectedDayStatutory.length)} مورد
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                {selectedDayStatutory.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-dashed border-[var(--p-primary)]/50 bg-[var(--p-surface-low)] p-3.5 space-y-1.5"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <p className="text-[13px] font-bold text-[var(--p-text)]">
+                        {item.title}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                            item.priority === 'critical'
+                              ? 'bg-[var(--p-error-bg)] text-[var(--p-error-text)]'
+                              : item.priority === 'important'
+                                ? 'bg-[var(--p-warning-bg)] text-[var(--p-warning-text)]'
+                                : 'bg-[var(--p-surface-container)] text-[var(--p-primary-text)]'
+                          }`}
+                        >
+                          {getStatutoryPriorityLabel(item.priority)}
+                        </span>
+                        {item.revisionNumber > 1 && (
+                          <span className="px-2 py-0.5 rounded-md bg-[var(--p-surface-container)] text-[var(--p-primary-text)] text-[11px] font-semibold font-mono-num">
+                            نسخه {toPersianDigits(item.revisionNumber)} · تمدیدشده
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-[var(--p-text-muted)] font-mono-num tabular-nums">
+                      {item.category} · مخاطب: {getStatutoryAudienceLabel(item.audience)}
+                      {item.circularRef ? ` · مرجع: ${item.circularRef}` : ''}
+                    </p>
+
+                    {item.revisionNumber > 1 &&
+                      item.originalDueDate !== item.currentDueDate && (
+                        <p className="text-[11px] text-[var(--p-warning-text)] font-mono-num tabular-nums">
+                          تاریخ اولیه: {toPersianDigits(item.originalDueDate)} ← تاریخ جدید:{' '}
+                          {toPersianDigits(item.currentDueDate)}
+                        </p>
+                      )}
+
+                    {item.notes && (
+                      <p className="text-xs text-[var(--p-text-muted)] leading-5">
+                        {item.notes}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>

@@ -1,6 +1,7 @@
 import React, {useMemo, useState} from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   Banknote,
   Calculator,
   CalendarClock,
@@ -62,6 +63,7 @@ interface FinancialStatusReportPageProps {
   initialSeason?: TaxSeason | 'all';
   onUpdateCase: (updated: TaxCase) => void;
   onOpenPaymentsModal?: (taxCase: TaxCase) => void;
+  onBack?: () => void;
 }
 
 export const FinancialStatusReportPage: React.FC<
@@ -74,6 +76,7 @@ export const FinancialStatusReportPage: React.FC<
   initialSeason,
   onUpdateCase,
   onOpenPaymentsModal,
+  onBack,
 }) => {
   // Build quick-jump combinations of existing (fiscalYear, taxType) in this business
   const availableCombos = useMemo(() => {
@@ -293,6 +296,16 @@ export const FinancialStatusReportPage: React.FC<
         </div>
 
         <div className="no-print flex flex-wrap items-center gap-2">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] hover:bg-[var(--p-surface-low)] text-[var(--p-text)] px-3.5 py-2 text-xs font-bold transition-colors min-h-[40px]"
+            >
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              <span>بازگشت</span>
+            </button>
+          )}
           <button
             type="button"
             disabled={!report.hasData || exportingExcel}

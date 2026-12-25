@@ -1,3 +1,4 @@
+import {computeRemainingTaxPrincipalRials} from '../config/taxCaseFormConfig';
 import {
   Article190CalculationMode,
   DeclarationFilingStatus,
@@ -121,6 +122,7 @@ export function getArticle190TaxBaseRials(
 ): number {
   return getArticle190TaxBaseFromFigures(
     {
+      article105IncentiveRials: taxCase.article105IncentiveRials,
       assessedTaxRials: taxCase.assessedTaxRials,
       taxExemptionRials: taxCase.taxExemptionRials,
       paidTaxRials: taxCase.paidTaxRials,
@@ -134,6 +136,8 @@ export function getArticle190TaxBaseRials(
 /**
  * Computes the unpaid tax principal from an effective figures snapshot
  * (including figures adjusted in later stages such as Article 238 or board verdicts).
+ * Uses `مانده اصل مالیات` (`max(0, assessedTaxRials - paidTaxRials)`) as the base
+ * before subtracting non-payment credits.
  */
 export function getArticle190TaxBaseFromFigures(
   figures: TaxCaseNumbersSnapshot,
@@ -141,12 +145,15 @@ export function getArticle190TaxBaseFromFigures(
 ): number {
   const assessed = figures.assessedTaxRials;
   if (typeof assessed === 'number' && Number.isFinite(assessed)) {
-    const deductions =
+    const remainingTaxPrincipal = computeRemainingTaxPrincipalRials(
+      assessed,
+      figures.paidTaxRials,
+    );
+    const otherDeductions =
       (figures.article105IncentiveRials ?? 0) +
       (figures.taxExemptionRials ?? 0) +
-      (figures.paidTaxRials ?? 0) +
       (figures.goodComplianceRewardRials ?? 0);
-    return Math.max(0, Math.round(assessed - deductions));
+    return Math.max(0, Math.round(remainingTaxPrincipal - otherDeductions));
   }
   return Math.max(0, Math.round(Number(fallbackDebtRials) || 0));
 }

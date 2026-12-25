@@ -12,6 +12,7 @@ import {
   TaxSeason,
   TaxType,
 } from '../types/tax';
+import {computeRemainingTaxPrincipalRials} from '../config/taxCaseFormConfig';
 import {
   diffJalaliDays,
   getDefaultDeclarationDeadline,
@@ -438,12 +439,15 @@ function extractPrincipalFromFigures(
     typeof figures.assessedTaxRials === 'number' &&
     Number.isFinite(figures.assessedTaxRials)
   ) {
-    const deductions =
+    const remainingTaxPrincipal = computeRemainingTaxPrincipalRials(
+      figures.assessedTaxRials,
+      figures.paidTaxRials,
+    );
+    const otherDeductions =
       Math.max(0, figures.article105IncentiveRials ?? 0) +
       Math.max(0, figures.taxExemptionRials ?? 0) +
-      Math.max(0, figures.goodComplianceRewardRials ?? 0) +
-      Math.max(0, figures.paidTaxRials ?? 0);
-    return Math.max(0, Math.round(figures.assessedTaxRials - deductions));
+      Math.max(0, figures.goodComplianceRewardRials ?? 0);
+    return Math.max(0, Math.round(remainingTaxPrincipal - otherDeductions));
   }
   const fallback =
     Math.max(0, figures.taxDebtRials ?? 0) -

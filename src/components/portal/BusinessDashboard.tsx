@@ -56,6 +56,10 @@ import {
   WorkflowEventSnapshot,
 } from '../../types/tax';
 import {
+  GlobalStatutoryDeadline,
+  UserStatutoryPreference,
+} from '../../types/statutory';
+import {
   buildTaxCaseChains,
   canOpenWorkflow,
   formatDocumentTitle,
@@ -137,6 +141,13 @@ interface BusinessDashboardProps {
   onSendDeadlineSms: (taxCase: TaxCase, daysRemaining: number) => void;
   activeTab: DashboardTab;
   onChangeTab: (tab: DashboardTab) => void;
+  statutoryDeadlines?: GlobalStatutoryDeadline[];
+  statutoryPreference?: UserStatutoryPreference;
+  onUpdateStatutoryPreference?: (
+    patch: Partial<
+      Pick<UserStatutoryPreference, 'allowStatutorySms' | 'allowStatutoryPush'>
+    >,
+  ) => void;
 }
 
 export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
@@ -154,6 +165,9 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   onSendDeadlineSms,
   activeTab,
   onChangeTab,
+  statutoryDeadlines,
+  statutoryPreference,
+  onUpdateStatutoryPreference,
 }) => {
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [editingCase, setEditingCase] = useState<TaxCase | null>(null);
@@ -182,6 +196,14 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
     season?: TaxCase['season'];
     key: number;
   } | null>(null);
+  const lastNonFinancialTabRef = useRef<DashboardTab>(
+    activeTab === 'financial-status' ? 'dashboard' : activeTab,
+  );
+  useEffect(() => {
+    if (activeTab !== 'financial-status') {
+      lastNonFinancialTabRef.current = activeTab;
+    }
+  }, [activeTab]);
   const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
   const [expandedBreakdowns, setExpandedBreakdowns] = useState<
     Record<string, boolean>
@@ -2940,6 +2962,8 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                   cases={cases}
                   leadDays={alertSettings.leadDays}
                   onSelectCase={handleOpenEditCase}
+                  statutoryDeadlines={statutoryDeadlines}
+                  businessEntityType={business.entityType}
                 />
               </div>
 
@@ -2974,6 +2998,55 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 </select>
               </div>
             </div>
+
+            {statutoryPreference && onUpdateStatutoryPreference && (
+              <div className="rounded-2xl bg-[var(--p-surface-card)] border border-dashed border-[var(--p-primary)]/40 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[14px] font-bold text-[var(--p-text)]">
+                      هشدارهای سررسیدهای عمومی قانونی
+                    </h3>
+                    <p className="text-[11px] text-[var(--p-text-muted)] mt-0.5">
+                      مستقل از تنظیمات هشدار پرونده‌های اختصاصی شما
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2.5 cursor-pointer">
+                    <span className="text-xs font-semibold text-[var(--p-text)]">
+                      پیامک سررسیدهای عمومی
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={statutoryPreference.allowStatutorySms}
+                      onChange={(e) =>
+                        onUpdateStatutoryPreference({
+                          allowStatutorySms: e.target.checked,
+                        })
+                      }
+                      className="w-4 h-4 rounded accent-[var(--p-primary)]"
+                    />
+                  </label>
+
+                  <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2.5 cursor-pointer">
+                    <span className="text-xs font-semibold text-[var(--p-text)]">
+                      اعلان سررسیدهای عمومی
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={statutoryPreference.allowStatutoryPush}
+                      onChange={(e) =>
+                        onUpdateStatutoryPreference({
+                          allowStatutoryPush: e.target.checked,
+                        })
+                      }
+                      className="w-4 h-4 rounded accent-[var(--p-primary)]"
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
 
             {/* Approaching Deadlines List */}
             <div className="rounded-2xl bg-[var(--p-surface-card)] border border-[var(--p-border)] p-5">
@@ -3395,6 +3468,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           initialSeason={financialSeed?.season ?? 'all'}
           onUpdateCase={onUpdateCase}
           onOpenPaymentsModal={(tc) => setPaymentsCaseId(tc.id)}
+          onBack={() => onChangeTab(lastNonFinancialTabRef.current)}
         />
       )}
 

@@ -1,6 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import {TaxCase, TaxCaseNumbersSnapshot} from '../../types/tax';
 import {
+  computeRemainingTaxPrincipalRials,
+  getTaxTypeFormConfig,
+} from '../../config/taxCaseFormConfig';
+import {
   computeArticle190Penalty,
   getArticle190TaxBaseRials,
   computeAutoArticle190Penalty,
@@ -131,5 +135,58 @@ describe('Article 190 today penalty', () => {
     expect(result.totalPenaltyRials).toBe(90_000_000);
     expect(result.declaredPenaltyRials).toBe(0);
     expect(result.differencePenaltyRials).toBe(90_000_000);
+  });
+});
+
+describe('Remaining tax principal (مانده اصل مالیات) and paidTaxRials rules', () => {
+  it('computes remaining tax principal as max(0, assessed - paid)', () => {
+    expect(computeRemainingTaxPrincipalRials(100_000_000, 30_000_000)).toBe(
+      70_000_000,
+    );
+    expect(computeRemainingTaxPrincipalRials(100_000_000, 0)).toBe(100_000_000);
+    expect(computeRemainingTaxPrincipalRials(50_000_000, 80_000_000)).toBe(0);
+  });
+
+  it('uses remaining tax principal (assessed - paid) and article 105 incentive in Article 190 delay penalty', () => {
+    const taxCase = makeCase({
+      assessedTaxRials: 100_000_000,
+      paidTaxRials: 40_000_000,
+      article105IncentiveRials: 10_000_000,
+      taxPenaltiesRials: 50_000_000,
+      taxDebtRials: 100_000_000,
+    });
+    expect(getArticle190TaxBaseRials(taxCase, 100_000_000)).toBe(50_000_000);
+    const result = computeArticle190Penalty({
+      taxCase,
+      effectiveDebtRials: 100_000_000,
+      asOfDate: '1403/05/01',
+      mode: 'ceil_months',
+    });
+    // 2 months * 2.5% * 50M = 2.5M
+    expect(result.effectiveTaxBaseRials).toBe(50_000_000);
+    expect(result.totalPenaltyRials).toBe(2_500_000);
+  });
+
+  it('marks paidTaxRials required for principal-bearing tax types and optional for Art 169 / Store Terminals', () => {
+    for (const taxType of [
+      'مالیات بر عملکرد',
+      'مالیات بر حقوق',
+      'مالیات تکلیفی',
+      'مالیات بر ارزش افزوده',
+    ] as const) {
+      const paidField = getTaxTypeFormConfig(taxType)?.fields.find(
+        (f) => f.key === 'paidTaxRials',
+      );
+      expect(paidField?.required).toBe(true);
+    }
+    for (const taxType of [
+      'ماده ۱۶۹ مکرر',
+      'قانون پایانه‌های فروشگاهی',
+    ] as const) {
+      const paidField = getTaxTypeFormConfig(taxType)?.fields.find(
+        (f) => f.key === 'paidTaxRials',
+      );
+      expect(paidField?.required).toBe(false);
+    }
   });
 });

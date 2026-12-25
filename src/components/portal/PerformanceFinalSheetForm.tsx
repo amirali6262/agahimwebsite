@@ -254,11 +254,23 @@ interface PerformanceFinalSheetFormProps {
   topFields?: React.ReactNode;
   /** Whether to show the dark total-debt KPI card inside this component (default true when topFields is provided). */
   showKpiBanner?: boolean;
+  /** Mark paid tax (پرداختی اظهارنامه) as required (accepting 0). */
+  taxPaidRequired?: boolean;
+  /** Inline validation error for taxPaid. */
+  taxPaidError?: string;
 }
 
 export const PerformanceFinalSheetForm: React.FC<
   PerformanceFinalSheetFormProps
-> = ({value, onChange, disabled = false, topFields, showKpiBanner = true}) => {
+> = ({
+  value,
+  onChange,
+  disabled = false,
+  topFields,
+  showKpiBanner = true,
+  taxPaidRequired = false,
+  taxPaidError,
+}) => {
   const calc = computePerformanceFinalForm(value);
 
   const setField = (
@@ -314,6 +326,8 @@ export const PerformanceFinalSheetForm: React.FC<
       allowNegative?: boolean;
       labelClass?: string;
       inputClass?: string;
+      required?: boolean;
+      error?: string;
     },
   ) => (
     <div className="min-w-0">
@@ -323,7 +337,8 @@ export const PerformanceFinalSheetForm: React.FC<
         }`}
         title={label}
       >
-        {label}
+        {label}{' '}
+        {options?.required && <span className="text-[var(--p-error)]">*</span>}
       </label>
       <FormattedNumberInput
         compact
@@ -335,9 +350,17 @@ export const PerformanceFinalSheetForm: React.FC<
         placeholder="0"
         ariaLabel={label}
         className={`!h-8 !min-h-[32px] !rounded-lg !px-2 !py-1 !text-xs ${
-          options?.inputClass ?? ''
-        }`}
+          options?.error ? '!border-[var(--p-error)]' : ''
+        } ${options?.inputClass ?? ''}`}
       />
+      {options?.error && (
+        <p
+          data-field-error="true"
+          className="mt-0.5 text-[10px] font-medium text-[var(--p-error-text)]"
+        >
+          {options.error}
+        </p>
+      )}
     </div>
   );
 
@@ -487,7 +510,18 @@ export const PerformanceFinalSheetForm: React.FC<
               {renderNumberField('taxPaid', 'پرداختی اظهارنامه (-)', {
                 labelClass: 'text-[var(--p-tertiary-text)]',
                 inputClass: '!text-[var(--p-tertiary-text)]',
+                required: taxPaidRequired,
+                error: taxPaidError,
               })}
+
+              <div className="min-w-0 rounded-lg bg-[var(--p-surface-container)] px-2.5 py-1 flex flex-col justify-center border border-[var(--p-primary)]/30">
+                <span className="text-[11px] font-semibold leading-4 text-[var(--p-text-muted)]">
+                  مانده اصل مالیات
+                </span>
+                <span className="font-mono-num text-xs font-extrabold text-[var(--p-primary-text)] tabular-nums">
+                  {formatRials(Math.max(0, calc.taxGross - calc.taxPaid))}
+                </span>
+              </div>
 
               <div className="min-w-0 rounded-lg bg-[var(--p-surface-low)] px-2.5 py-1 flex flex-col justify-center border border-[var(--p-border)]/60">
                 <span className="text-[11px] font-semibold leading-4 text-[var(--p-text-muted)]">

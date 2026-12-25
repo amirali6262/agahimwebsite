@@ -88,7 +88,7 @@ const STANDARD_ASSESSMENT_FIELDS: readonly TaxFieldConfig[] = [
     key: 'paidTaxRials',
     label: 'مالیات پرداختی',
     group: 'deductions',
-    required: false,
+    required: true,
     defaultValue: 0,
     debtRole: 'subtract',
   },
@@ -101,6 +101,26 @@ const STANDARD_ASSESSMENT_FIELDS: readonly TaxFieldConfig[] = [
     debtRole: 'subtract',
   },
 ];
+
+const VIOLATION_ASSESSMENT_FIELDS: readonly TaxFieldConfig[] =
+  STANDARD_ASSESSMENT_FIELDS.map((field) =>
+    field.key === 'paidTaxRials' ? {...field, required: false} : field,
+  );
+
+export function computeRemainingTaxPrincipalRials(
+  assessedTaxRials?: number,
+  paidTaxRials?: number,
+): number {
+  const assessed =
+    typeof assessedTaxRials === 'number' && Number.isFinite(assessedTaxRials)
+      ? Math.max(0, Math.round(assessedTaxRials))
+      : 0;
+  const paid =
+    typeof paidTaxRials === 'number' && Number.isFinite(paidTaxRials)
+      ? Math.max(0, Math.round(paidTaxRials))
+      : 0;
+  return Math.max(0, assessed - paid);
+}
 
 export const DEFAULT_OBJECTION_DEADLINE_DAYS = 30;
 
@@ -128,6 +148,7 @@ function createStandardConfig(
   taxType: TaxType,
   periodType: TaxPeriodType,
   defaultDocumentType: 'برگ تشخیص' | 'برگ مطالبه',
+  fields: readonly TaxFieldConfig[] = STANDARD_ASSESSMENT_FIELDS,
 ): TaxTypeFormConfig {
   return {
     taxType,
@@ -136,7 +157,7 @@ function createStandardConfig(
     documentTypeLocked: true,
     objectionDeadlineDays: DEFAULT_OBJECTION_DEADLINE_DAYS,
     formulaDescription: 'مالیات متعلق + جرائم − (مشوق ۱۰۵ + بخشودگی + پرداختی + جوائز)',
-    fields: STANDARD_ASSESSMENT_FIELDS,
+    fields,
     calculateDebt: calculateStandardDebt,
   };
 }
@@ -166,11 +187,13 @@ export const TAX_CASE_FORM_CONFIG: Record<TaxType, TaxTypeFormConfig> = {
     'ماده ۱۶۹ مکرر',
     'annual',
     'برگ مطالبه',
+    VIOLATION_ASSESSMENT_FIELDS,
   ),
   'قانون پایانه‌های فروشگاهی': createStandardConfig(
     'قانون پایانه‌های فروشگاهی',
     'seasonal',
     'برگ مطالبه',
+    VIOLATION_ASSESSMENT_FIELDS,
   ),
 };
 

@@ -9,7 +9,9 @@ import {
   Landmark,
   LogOut,
   MessageSquare,
+  Scale,
   Search,
+  ShieldCheck,
 } from 'lucide-react';
 import {ErrorBoundary} from './components/common/ErrorBoundary';
 import {LanguageSwitcher} from './components/common/LanguageSwitcher';
@@ -17,6 +19,7 @@ import {OfflineIndicator} from './components/common/OfflineIndicator';
 import {PWAInstallButton} from './components/common/PWAInstallButton';
 import {SmsSimulatorOverlay} from './components/common/SmsSimulatorOverlay';
 import {ThemeSwitcher} from './components/common/ThemeSwitcher';
+import {StatutoryDeadlinesAdminPage} from './components/admin/StatutoryDeadlinesAdminPage';
 import {BusinessDashboard} from './components/portal/BusinessDashboard';
 import {BusinessSelector} from './components/portal/BusinessSelector';
 import {GlobalQuickSearch} from './components/portal/GlobalQuickSearch';
@@ -96,6 +99,19 @@ import {resolveCaseEngine} from './utils/caseLifecycle';
 import {createId} from './utils/ids';
 import {toPersianDigits} from './utils/jalali';
 import {
+  DeadlineRevisionLog,
+  GlobalStatutoryDeadline,
+  NotificationDispatchLog,
+  ReminderScheduleRule,
+  UserStatutoryPreference,
+} from './types/statutory';
+import {NotificationDispatchAdapter} from './utils/statutoryEngine';
+import {
+  createStatutoryAdminAuthAdapter,
+  defaultStatutoryRepository,
+  getDefaultUserStatutoryPreference,
+} from './utils/statutoryStorage';
+import {
   AppTheme,
   collectCaseAttachmentIds,
   deleteAttachmentBlob,
@@ -142,6 +158,27 @@ export default function App() {
   const [session, setSession] = useState<ActiveSession | null>(() =>
     loadSession(),
   );
+
+  // Isolated global statutory deadlines module state (persisted via swappable repository adapter)
+  const [statutoryInitial] = useState(() =>
+    defaultStatutoryRepository.loadSnapshot(),
+  );
+  const [statutoryDeadlines, setStatutoryDeadlines] = useState<
+    GlobalStatutoryDeadline[]
+  >(() => statutoryInitial.deadlines);
+  const [statutoryRevisions, setStatutoryRevisions] = useState<
+    DeadlineRevisionLog[]
+  >(() => statutoryInitial.revisions);
+  const [statutoryRules, setStatutoryRules] = useState<ReminderScheduleRule[]>(
+    () => statutoryInitial.rules,
+  );
+  const [statutoryLogs, setStatutoryLogs] = useState<NotificationDispatchLog[]>(
+    () => statutoryInitial.dispatchLogs,
+  );
+  const [statutoryUserPrefs, setStatutoryUserPrefs] = useState<
+    Record<string, UserStatutoryPreference>
+  >(() => statutoryInitial.userPreferences);
+  const [statutoryAdminOpen, setStatutoryAdminOpen] = useState(false);
 
   // Simulated SMS UI state
   const [activeSmsToast, setActiveSmsToast] = useState<SmsMessage | null>(null);
@@ -219,6 +256,26 @@ export default function App() {
     saveSession(session);
   }, [session]);
 
+  useEffect(() => {
+    defaultStatutoryRepository.saveDeadlines(statutoryDeadlines);
+  }, [statutoryDeadlines]);
+
+  useEffect(() => {
+    defaultStatutoryRepository.saveRevisions(statutoryRevisions);
+  }, [statutoryRevisions]);
+
+  useEffect(() => {
+    defaultStatutoryRepository.saveRules(statutoryRules);
+  }, [statutoryRules]);
+
+  useEffect(() => {
+    defaultStatutoryRepository.saveDispatchLogs(statutoryLogs);
+  }, [statutoryLogs]);
+
+  useEffect(() => {
+    defaultStatutoryRepository.saveUserPreferences(statutoryUserPrefs);
+  }, [statutoryUserPrefs]);
+
   const activeCustomer = useMemo(
     () => customers.find((c) => c.id === session?.customerId) ?? null,
     [customers, session],
@@ -271,6 +328,83 @@ export default function App() {
       setActiveSmsToast(fullMsg);
     },
     [],
+  );
+
+  // Isolated RBAC boundary: swap getActorFn with verified server session/JWT claims in production.
+  const statutoryAdminAuth = useMemo(
+    () =>
+      createStatutoryAdminAuthAdapter(() => ({
+        id: activeCustomer?.id ?? 'platform-admin',
+        name: activeCustomer?.fullName ?? 'مدیر پلتفرم',
+        role: 'platform_admin',
+      })),
+    [activeCustomer?.id, activeCustomer?.fullName],
+  );
+
+  const statutoryDispatchAdapter = useMemo<NotificationDispatchAdapter>(
+    () => ({
+      sendSms: ({to, title, body, isTest}) => {
+        pushSimulatedSms({
+          phone: to,
+          kind: 'deadline_alert',
+          title: isTest ? `[تست] ${title}` : title,
+          body,
+        });
+        return {ok: true};
+      },
+      sendPush: ({title, body, isTest}) => {
+        if (
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          Notification.permission === 'granted'
+        ) {
+          try {
+            new Notification(isTest ? `[تست] ${title}` : title, {body});
+          } catch {
+            // Fall through to in-app preview toast
+          }
+        }
+        setAppNotice(`${isTest ? '[پیش‌نمایش اعلان] ' : ''}${title}: ${body}`);
+        return {ok: true};
+      },
+    }),
+    [pushSimulatedSms],
+  );
+
+  const activeUserStatutoryPreference = useMemo<UserStatutoryPreference | undefined>(
+    () =>
+      activeCustomer
+        ? (statutoryUserPrefs[activeCustomer.id] ??
+          getDefaultUserStatutoryPreference(activeCustomer.id))
+        : undefined,
+    [activeCustomer, statutoryUserPrefs],
+  );
+
+  const handleUpdateStatutoryPreference = useCallback(
+    (
+      patch: Partial<
+        Pick<
+          UserStatutoryPreference,
+          'allowStatutorySms' | 'allowStatutoryPush'
+        >
+      >,
+    ) => {
+      if (!activeCustomer) return;
+      setStatutoryUserPrefs((prev) => {
+        const current =
+          prev[activeCustomer.id] ??
+          getDefaultUserStatutoryPreference(activeCustomer.id);
+        return {
+          ...prev,
+          [activeCustomer.id]: {
+            ...current,
+            ...patch,
+            updatedAt: new Date().toISOString(),
+          },
+        };
+      });
+    },
+    [activeCustomer],
   );
 
   const handleSendOtpSms = useCallback(
@@ -692,6 +826,42 @@ export default function App() {
                   <Search className="w-4 h-4" aria-hidden="true" />
                 </button>
 
+                {activeBusiness && !statutoryAdminOpen && (
+                  <button
+                    type="button"
+                    onClick={() => setDashboardTab('financial-status')}
+                    aria-current={
+                      dashboardTab === 'financial-status' ? 'page' : undefined
+                    }
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold h-9 transition-colors whitespace-nowrap ${
+                      dashboardTab === 'financial-status'
+                        ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)] border-[var(--p-primary)] font-bold'
+                        : 'bg-[var(--p-surface-card)] text-[var(--p-text)] border-[var(--p-border)] hover:bg-[var(--p-surface-low)]'
+                    }`}
+                    title="وضعیت مالی پرونده مالیاتی"
+                  >
+                    <Scale className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="hidden sm:inline">وضعیت مالی پرونده</span>
+                  </button>
+                )}
+
+                {statutoryAdminAuth.canAccessAdmin() && (
+                  <button
+                    type="button"
+                    onClick={() => setStatutoryAdminOpen((open) => !open)}
+                    aria-current={statutoryAdminOpen ? 'page' : undefined}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold h-9 transition-colors whitespace-nowrap ${
+                      statutoryAdminOpen
+                        ? 'bg-[var(--p-primary)] text-[var(--p-on-primary)] border-[var(--p-primary)] font-bold'
+                        : 'bg-[var(--p-surface-card)] text-[var(--p-text)] border-[var(--p-border)] hover:bg-[var(--p-surface-low)]'
+                    }`}
+                    title="مدیریت سررسیدهای عمومی قانونی (ادمین پلتفرم)"
+                  >
+                    <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="hidden sm:inline">ادمین سررسیدها</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setAppMode('public')}
@@ -749,11 +919,31 @@ export default function App() {
 
           <main
             className={`flex-1 w-full ${
-              activeBusiness ? 'p-0' : 'px-3 sm:px-4 py-4'
+              activeBusiness && !statutoryAdminOpen ? 'p-0' : 'px-3 sm:px-4 py-4'
             }`}
           >
             <ErrorBoundary>
-              {!activeBusiness ? (
+              {statutoryAdminOpen ? (
+                <StatutoryDeadlinesAdminPage
+                  deadlines={statutoryDeadlines}
+                  revisions={statutoryRevisions}
+                  rules={statutoryRules}
+                  dispatchLogs={statutoryLogs}
+                  userPreferences={statutoryUserPrefs}
+                  customers={customers}
+                  businesses={businesses}
+                  auth={statutoryAdminAuth}
+                  dispatchAdapter={statutoryDispatchAdapter}
+                  onChangeDeadlines={setStatutoryDeadlines}
+                  onChangeRevisions={setStatutoryRevisions}
+                  onChangeRules={setStatutoryRules}
+                  onChangeDispatchLogs={setStatutoryLogs}
+                  onTestPushPreview={(title, body) =>
+                    setAppNotice(`[پیش‌نمایش اعلان] ${title}: ${body}`)
+                  }
+                  onBack={() => setStatutoryAdminOpen(false)}
+                />
+              ) : !activeBusiness ? (
                 <BusinessSelector
                   customer={activeCustomer}
                   businesses={customerBusinesses}
@@ -797,6 +987,9 @@ export default function App() {
                   onSendDeadlineSms={handleSendDeadlineSms}
                   activeTab={dashboardTab}
                   onChangeTab={setDashboardTab}
+                  statutoryDeadlines={statutoryDeadlines}
+                  statutoryPreference={activeUserStatutoryPreference}
+                  onUpdateStatutoryPreference={handleUpdateStatutoryPreference}
                 />
               )}
             </ErrorBoundary>
