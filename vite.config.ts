@@ -142,11 +142,7 @@ export default defineConfig(async ({mode}) => {
         workbox: {
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2}'],
-          globIgnores: [
-            'assets/aistudio/image_*',
-            'assets/aistudio/pattern-*',
-            'src/assets/images/*',
-          ],
+          globIgnores: ['src/assets/images/*'],
         },
         devOptions: {
           enabled: false,

@@ -4703,7 +4703,7 @@ export const TaxCaseFormModal: React.FC<TaxCaseFormModalProps> = ({
                         className="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[var(--p-sidebar-bg)] border border-[var(--p-sidebar-border)] px-4 py-2.5 shadow-2xl flex items-center gap-2.5"
                       >
                         <img
-                          src="/assets/aistudio/download_4bf2ed15.png"
+                          src="/logo.png"
                           alt="آگاهیم"
                           className="h-8 w-auto object-contain rounded"
                         />

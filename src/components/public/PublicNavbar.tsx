@@ -56,7 +56,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
           className="flex items-center shrink-0 rounded-xl bg-[#1E3B2F] dark:bg-[#0E1630] aizome:bg-[#16203B] px-2.5 py-1 border border-[#1E3B2F]/20 dark:border-[#2F6BFF]/40 aizome:border-[#DCDFE0]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3EA5] dark:focus-visible:ring-[#FF7A1A] aizome:focus-visible:ring-[#FF5B14]"
         >
           <img
-            src="/assets/aistudio/download_4bf2ed15.png"
+            src="/logo.png"
             alt="آگاهیم"
             className={`w-auto object-contain transition-[height] duration-300 ${
               scrolled ? 'h-7' : 'h-8'

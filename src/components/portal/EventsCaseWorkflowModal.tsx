@@ -2136,7 +2136,7 @@ export const EventsCaseWorkflowModal: React.FC<
     if (!selectedType) return false;
     if (selectedType === 'amended_assessment_issued') return true;
     return selectedType === 'final_sheet_issued';
-  }, [selectedType, art238Outcome]);
+  }, [selectedType]);
 
   const isWithholdingFinalSheet =
     selectedType === 'final_sheet_issued' &&
@@ -2953,6 +2953,11 @@ export const EventsCaseWorkflowModal: React.FC<
     forgivenPenaltyInput,
     executiveObjectionOutcome,
     executiveAdjustedAmountInput,
+    producesNewAssessment,
+    newAssessmentNumber,
+    newAssessmentIssueDate,
+    newAssessmentNotificationDate,
+    newAssessmentDueDate,
   ]);
 
   const requiresPairedBoardReinvite =

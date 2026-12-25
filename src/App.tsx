@@ -19,8 +19,6 @@ import {OfflineIndicator} from './components/common/OfflineIndicator';
 import {PWAInstallButton} from './components/common/PWAInstallButton';
 import {SmsSimulatorOverlay} from './components/common/SmsSimulatorOverlay';
 import {ThemeSwitcher} from './components/common/ThemeSwitcher';
-import {StatutoryDeadlinesAdminPage} from './components/admin/StatutoryDeadlinesAdminPage';
-import {BusinessDashboard} from './components/portal/BusinessDashboard';
 import {BusinessSelector} from './components/portal/BusinessSelector';
 import {GlobalQuickSearch} from './components/portal/GlobalQuickSearch';
 import {PortalAuth} from './components/portal/PortalAuth';
@@ -81,6 +79,16 @@ const ContactPage = lazyWithRetry(() =>
 const RulesPage = lazyWithRetry(() =>
   import('./components/public/RulesPage').then((m) => ({
     default: m.RulesPage,
+  })),
+);
+const BusinessDashboard = lazyWithRetry(() =>
+  import('./components/portal/BusinessDashboard').then((m) => ({
+    default: m.BusinessDashboard,
+  })),
+);
+const StatutoryDeadlinesAdminPage = lazyWithRetry(() =>
+  import('./components/admin/StatutoryDeadlinesAdminPage').then((m) => ({
+    default: m.StatutoryDeadlinesAdminPage,
   })),
 );
 import {
@@ -707,7 +715,7 @@ export default function App() {
               <div className="flex flex-wrap items-center gap-4 text-xs text-[#284A3C] dark:text-[#90AEFF] aizome:text-[#DCDFE0]/80">
                 <span className="inline-flex items-center rounded-lg bg-[#1E3B2F] dark:bg-[#0E1630] dark:border dark:border-[#2F6BFF]/40 aizome:bg-[#16203B] aizome:border aizome:border-[#DCDFE0]/25 px-2 py-1">
                   <img
-                    src="/assets/aistudio/download_4bf2ed15.png"
+                    src="/logo.png"
                     alt="آگاهیم"
                     className="h-6 w-auto object-contain"
                   />
@@ -923,75 +931,83 @@ export default function App() {
             }`}
           >
             <ErrorBoundary>
-              {statutoryAdminOpen ? (
-                <StatutoryDeadlinesAdminPage
-                  deadlines={statutoryDeadlines}
-                  revisions={statutoryRevisions}
-                  rules={statutoryRules}
-                  dispatchLogs={statutoryLogs}
-                  userPreferences={statutoryUserPrefs}
-                  customers={customers}
-                  businesses={businesses}
-                  auth={statutoryAdminAuth}
-                  dispatchAdapter={statutoryDispatchAdapter}
-                  onChangeDeadlines={setStatutoryDeadlines}
-                  onChangeRevisions={setStatutoryRevisions}
-                  onChangeRules={setStatutoryRules}
-                  onChangeDispatchLogs={setStatutoryLogs}
-                  onTestPushPreview={(title, body) =>
-                    setAppNotice(`[پیش‌نمایش اعلان] ${title}: ${body}`)
-                  }
-                  onBack={() => setStatutoryAdminOpen(false)}
-                />
-              ) : !activeBusiness ? (
-                <BusinessSelector
-                  customer={activeCustomer}
-                  businesses={customerBusinesses}
-                  taxCases={taxCases}
-                  leadDays={alertSettings.leadDays}
-                  onSelectBusiness={(id) => {
-                    setSession({
-                      customerId: activeCustomer.id,
-                      activeBusinessId: id,
-                    });
-                    setDashboardTab('dashboard');
-                  }}
-                  onAddBusiness={handleAddBusiness}
-                  onUpdateBusiness={handleUpdateBusiness}
-                  onDeleteBusiness={handleDeleteBusiness}
-                />
-              ) : (
-                <BusinessDashboard
-                  business={activeBusiness}
-                  allBusinesses={customerBusinesses}
-                  cases={activeBusinessCases}
-                  alertSettings={alertSettings}
-                  onUpdateAlertSettings={setAlertSettings}
-                  onSwitchBusiness={(id) => {
-                    setSession({
-                      customerId: activeCustomer.id,
-                      activeBusinessId: id,
-                    });
-                    setDashboardTab('dashboard');
-                  }}
-                  onOpenBusinessList={() =>
-                    setSession({
-                      customerId: activeCustomer.id,
-                      activeBusinessId: null,
-                    })
-                  }
-                  onAddCase={handleAddTaxCase}
-                  onUpdateCase={handleUpdateTaxCase}
-                  onDeleteCase={handleDeleteTaxCase}
-                  onDeleteCases={handleDeleteTaxCases}
-                  onSendDeadlineSms={handleSendDeadlineSms}
-                  activeTab={dashboardTab}
-                  onChangeTab={setDashboardTab}
-                  statutoryDeadlines={statutoryDeadlines}
-                  statutoryPreference={activeUserStatutoryPreference}
-                  onUpdateStatutoryPreference={handleUpdateStatutoryPreference}
-                />
-              )}
+              <Suspense
+                fallback={
+                  <div className="min-h-[50vh] flex items-center justify-center text-sm font-medium text-[#1E3B2F]/70 dark:text-slate-300 aizome:text-[#DCDFE0]/80">
+                    در حال بارگذاری...
+                  </div>
+                }
+              >
+                {statutoryAdminOpen ? (
+                  <StatutoryDeadlinesAdminPage
+                    deadlines={statutoryDeadlines}
+                    revisions={statutoryRevisions}
+                    rules={statutoryRules}
+                    dispatchLogs={statutoryLogs}
+                    userPreferences={statutoryUserPrefs}
+                    customers={customers}
+                    businesses={businesses}
+                    auth={statutoryAdminAuth}
+                    dispatchAdapter={statutoryDispatchAdapter}
+                    onChangeDeadlines={setStatutoryDeadlines}
+                    onChangeRevisions={setStatutoryRevisions}
+                    onChangeRules={setStatutoryRules}
+                    onChangeDispatchLogs={setStatutoryLogs}
+                    onTestPushPreview={(title, body) =>
+                      setAppNotice(`[پیش‌نمایش اعلان] ${title}: ${body}`)
+                    }
+                    onBack={() => setStatutoryAdminOpen(false)}
+                  />
+                ) : !activeBusiness ? (
+                  <BusinessSelector
+                    customer={activeCustomer}
+                    businesses={customerBusinesses}
+                    taxCases={taxCases}
+                    leadDays={alertSettings.leadDays}
+                    onSelectBusiness={(id) => {
+                      setSession({
+                        customerId: activeCustomer.id,
+                        activeBusinessId: id,
+                      });
+                      setDashboardTab('dashboard');
+                    }}
+                    onAddBusiness={handleAddBusiness}
+                    onUpdateBusiness={handleUpdateBusiness}
+                    onDeleteBusiness={handleDeleteBusiness}
+                  />
+                ) : (
+                  <BusinessDashboard
+                    business={activeBusiness}
+                    allBusinesses={customerBusinesses}
+                    cases={activeBusinessCases}
+                    alertSettings={alertSettings}
+                    onUpdateAlertSettings={setAlertSettings}
+                    onSwitchBusiness={(id) => {
+                      setSession({
+                        customerId: activeCustomer.id,
+                        activeBusinessId: id,
+                      });
+                      setDashboardTab('dashboard');
+                    }}
+                    onOpenBusinessList={() =>
+                      setSession({
+                        customerId: activeCustomer.id,
+                        activeBusinessId: null,
+                      })
+                    }
+                    onAddCase={handleAddTaxCase}
+                    onUpdateCase={handleUpdateTaxCase}
+                    onDeleteCase={handleDeleteTaxCase}
+                    onDeleteCases={handleDeleteTaxCases}
+                    onSendDeadlineSms={handleSendDeadlineSms}
+                    activeTab={dashboardTab}
+                    onChangeTab={setDashboardTab}
+                    statutoryDeadlines={statutoryDeadlines}
+                    statutoryPreference={activeUserStatutoryPreference}
+                    onUpdateStatutoryPreference={handleUpdateStatutoryPreference}
+                  />
+                )}
+              </Suspense>
             </ErrorBoundary>
           </main>
         </div>
