@@ -753,17 +753,8 @@ export function deriveTaxCaseState(
             : lvl === 'parallel'
               ? 'board_parallel_invited'
               : 'board_primary_invited';
-        const inviteNotif = evt.notificationDate || evt.eventDate;
-        if (inviteNotif && evt.hearingDate) {
-          const gap = compareJalaliDates(evt.hearingDate, inviteNotif);
-          if (
-            gap !== null &&
-            gap >= 0 &&
-            gap < DEADLINE_CONFIG.boardInviteMinGapDays
-          ) {
-            notes.push(STAGE_LEGAL_NOTES.boardInviteMinGapWarning);
-          }
-        }
+        // Note: 10-day invite gap warning is validated strictly while recording/editing
+        // board_invite itself and must not persist into subsequent verdict/hearing steps.
         nextDeadline = {
           date: evt.hearingDate || null,
           kind: evt.hearingDate ? 'user_action' : 'none',
@@ -823,90 +814,32 @@ export function deriveTaxCaseState(
               holidayWarning: verdictDeadlineResult?.holidayWarning,
             };
           }
+        } else if (lvl === 'appeal') {
+          hasAppealBoardVisited = true;
+          stageId = 'awaiting_final_sheet';
+          isAwaitingAmendedFinalSheet = false;
+          nextDeadline = {
+            date: null,
+            kind: 'none',
+            label: 'منتظر صدور برگ قطعی',
+          };
         } else {
-          if (lvl === 'appeal') {
-            hasAppealBoardVisited = true;
-          }
-          if (lvl === 'parallel' && lastRemandOrigin === 'divan') {
+          if (lastRemandOrigin === 'divan') {
             canReappealToDivanAfterParallel = true;
           }
           if (
-            lvl === 'parallel' &&
-            (lastRemandOrigin === 'supreme_council' || hasSupremeCouncilVisited)
+            lastRemandOrigin === 'supreme_council' ||
+            hasSupremeCouncilVisited
           ) {
             hasParallelBoardAfterSupreme = true;
           }
-
-          if (evt.verdictOutcome === 'adjust') {
-            // رأی تعدیل تجدیدنظر یا همعرض → منتظر صدور برگ قطعی اصلاحی
-            stageId = 'awaiting_final_sheet';
-            isAwaitingAmendedFinalSheet = true;
-            nextDeadline = {
-              date: null,
-              kind: 'none',
-              label: 'منتظر صدور برگ قطعی اصلاحی',
-            };
-          } else {
-            // رأی تأیید عین برگ در تجدیدنظر یا همعرض → بدون نیاز به صدور برگ قطعی مجدد/اصلاحی
-            boardLevel = undefined;
-            isAwaitingAmendedFinalSheet = false;
-            hasActiveDivan = false;
-            hasDivanVisitedOnCurrentSheet = false;
-            informationalDeadline = undefined;
-            const verdictNotif = evt.notificationDate || evt.eventDate;
-            if (lvl === 'parallel') {
-              if (canReappealToDivanAfterParallel) {
-                stageId = 'board_parallel_divan_confirmed';
-                const divanDeadlineDate = addMonthsToJalaliString(
-                  verdictNotif,
-                  DEADLINE_CONFIG.divanInsideMonths,
-                );
-                nextDeadline = {
-                  date: divanDeadlineDate,
-                  kind: divanDeadlineDate ? 'user_action' : 'none',
-                  label: `مهلت اعتراض هم‌عرض / رأی مستقیم م ۶۳ (${toPersianDigits(DEADLINE_CONFIG.divanInsideMonths)} ماه از ابلاغ رأی هم‌عرض)`,
-                };
-              } else {
-                stageId = 'final_sheet_issued';
-                nextDeadline = {
-                  date: null,
-                  kind: 'none',
-                  label: hasActiveArt251
-                    ? 'تأیید عین برگ در هیأت هم‌عرض (امکان شکایت دیوان یا ثبت رأی ۲۵۱ مکرر)'
-                    : 'تأیید عین برگ در هیأت هم‌عرض (قابل شکایت به دیوان عدالت یا ماده ۲۵۱ مکرر)',
-                };
-              }
-            } else {
-              stageId = 'final_sheet_issued';
-              const supremeDeadlineDate = addMonthsToJalaliString(
-                verdictNotif,
-                DEADLINE_CONFIG.supremeCouncil.deadlineMonths,
-              );
-              const reminderDeadlineDate = addMonthsToJalaliString(
-                verdictNotif,
-                DEADLINE_CONFIG.supremeCouncil.reminderMonths,
-              );
-              const divanDeadlineDate = addMonthsToJalaliString(
-                verdictNotif,
-                DEADLINE_CONFIG.divanInsideMonths,
-              );
-              notes.push(STAGE_LEGAL_NOTES.supremeDeadlineAccountantCheck);
-              nextDeadline = {
-                date: supremeDeadlineDate,
-                reminderDate: reminderDeadlineDate,
-                kind: supremeDeadlineDate ? 'user_action' : 'none',
-                label: `مهلت شکایت به شورای عالی (${toPersianDigits(DEADLINE_CONFIG.supremeCouncil.deadlineMonths)} ماه از ابلاغ رأی تجدیدنظر)`,
-                note: STAGE_LEGAL_NOTES.supremeDeadlineAccountantCheck,
-              };
-              informationalDeadline = divanDeadlineDate
-                ? {
-                    date: divanDeadlineDate,
-                    kind: 'informational',
-                    label: `مهلت شکایت به دیوان عدالت (${toPersianDigits(DEADLINE_CONFIG.divanInsideMonths)} ماه از ابلاغ رأی تجدیدنظر)`,
-                  }
-                : undefined;
-            }
-          }
+          stageId = 'awaiting_final_sheet';
+          isAwaitingAmendedFinalSheet = true;
+          nextDeadline = {
+            date: null,
+            kind: 'none',
+            label: 'منتظر صدور برگ قطعی اصلاحی',
+          };
         }
         break;
       }
@@ -1324,7 +1257,6 @@ export function deriveTaxCaseState(
         art251VerdictOutcome = undefined;
         const isPostFinalMainTrackStage =
           stageId === 'final_sheet_issued' ||
-          stageId === 'board_parallel_divan_confirmed' ||
           stageId === 'supreme_council_pending' ||
           stageId === 'board_parallel_waiting_invite' ||
           stageId === 'board_parallel_invited' ||
@@ -1797,7 +1729,6 @@ export function validateCaseEventInput(
   // برای قرار کارشناسی، تاریخ قرار اختیاری شده است
   const isExpertOrderType =
     input.type === 'art238_expert_order' ||
-    input.type === 'board_expert_order' ||
     input.type === 'divan_official_expert';
   if (input.eventDate && !parseJalaliString(input.eventDate)) {
     if (!isExpertOrderType) {
@@ -1866,7 +1797,19 @@ export function validateCaseEventInput(
   }
 
   // 3. Action-specific required fields & warnings
+  if (input.type === 'objection_238') {
+    if (!input.documentNumber?.trim()) {
+      fieldErrors.documentNumber = 'کد رهگیری ثبت اعتراض الزامی است.';
+    }
+    if (!input.eventDate || !parseJalaliString(input.eventDate)) {
+      fieldErrors.eventDate = 'تاریخ ثبت اعتراض الزامی است.';
+    }
+  }
+
   if (input.type === 'board_invite') {
+    if (!input.documentNumber?.trim()) {
+      fieldErrors.documentNumber = 'شماره دعوت‌نامه الزامی است.';
+    }
     if (!input.notificationDate || !parseJalaliString(input.notificationDate)) {
       fieldErrors.notificationDate = 'تاریخ ابلاغ دعوت‌نامه الزامی است.';
     }
@@ -1930,7 +1873,19 @@ export function validateCaseEventInput(
     }
   }
 
-  if (input.type === 'board_expert_order' || input.type === 'divan_official_expert') {
+  if (input.type === 'board_expert_order') {
+    if (!input.documentNumber?.trim()) {
+      fieldErrors.documentNumber = 'شماره رأی الزامی است.';
+    }
+    if (!input.eventDate || !parseJalaliString(input.eventDate)) {
+      fieldErrors.eventDate = 'تاریخ صدور رأی الزامی است.';
+    }
+    if (!input.notificationDate || !parseJalaliString(input.notificationDate)) {
+      fieldErrors.notificationDate = 'تاریخ ابلاغ رأی الزامی است.';
+    }
+  }
+
+  if (input.type === 'divan_official_expert') {
     // نام کارشناس / مجری قرار اختیاری شد
   }
 
@@ -1944,15 +1899,16 @@ export function validateCaseEventInput(
     if (!input.verdictOutcome) {
       fieldErrors.verdictOutcome = 'نوع رأی هیأت را انتخاب کنید.';
     }
+    if (!input.documentNumber?.trim()) {
+      fieldErrors.documentNumber = 'شماره رأی الزامی است.';
+    }
+    if (!input.eventDate || !parseJalaliString(input.eventDate)) {
+      fieldErrors.eventDate = 'تاریخ رأی الزامی است.';
+    }
     if (!input.notificationDate || !parseJalaliString(input.notificationDate)) {
       fieldErrors.notificationDate = 'تاریخ ابلاغ رأی الزامی است.';
     }
-    if (input.verdictOutcome === 'adjust') {
-      // رأی بر تعدیل ارقام: فقط شماره رأی، تاریخ صدور، تاریخ ابلاغ و ضمیمه ثبت می‌شود
-      if (!input.documentNumber?.trim()) {
-        fieldErrors.documentNumber = 'شماره رأی الزامی است.';
-      }
-    } else if (!input.figures) {
+    if (input.verdictOutcome !== 'adjust' && !input.figures) {
       fieldErrors.figures = 'ثبت ارقام رأی هیأت الزامی است.';
     }
   }
@@ -1963,11 +1919,16 @@ export function validateCaseEventInput(
     if (!input.primaryPostVerdictChoice) {
       fieldErrors.primaryPostVerdictChoice =
         'وضعیت اعتراض یا عدم اعتراض به رأی بدوی را مشخص کنید.';
-    } else if (
-      input.primaryPostVerdictChoice === 'objection' &&
-      !input.objector
-    ) {
-      fieldErrors.objector = 'مشخص کردن معترض (مودی یا اداره) الزامی است.';
+    } else if (input.primaryPostVerdictChoice === 'objection') {
+      if (!input.objector) {
+        fieldErrors.objector = 'مشخص کردن معترض (مودی یا اداره) الزامی است.';
+      }
+      if (!input.documentNumber?.trim()) {
+        fieldErrors.documentNumber = 'کد رهگیری اعتراض الزامی است.';
+      }
+      if (!input.eventDate || !parseJalaliString(input.eventDate)) {
+        fieldErrors.eventDate = 'تاریخ اعتراض الزامی است.';
+      }
     }
   }
 
@@ -2009,10 +1970,30 @@ export function validateCaseEventInput(
     if (!input.documentNumber?.trim()) {
       fieldErrors.documentNumber = 'شمارهٔ ثبت شکایت شورای عالی الزامی است.';
     }
+    if (!input.eventDate || !parseJalaliString(input.eventDate)) {
+      fieldErrors.eventDate = 'تاریخ ثبت اعتراض به شورای عالی مالیاتی الزامی است.';
+    }
   }
 
-  if (input.type === 'supreme_verdict' && !input.supremeOutcome) {
-    fieldErrors.supremeOutcome = 'نتیجهٔ رأی شورای عالی را انتخاب کنید.';
+  if (input.type === 'art251_objection') {
+    if (!input.documentNumber?.trim()) {
+      fieldErrors.documentNumber = 'شماره ثبت اعتراض ۲۵۱ مکرر الزامی است.';
+    }
+    if (!input.eventDate || !parseJalaliString(input.eventDate)) {
+      fieldErrors.eventDate = 'تاریخ ثبت اعتراض ۲۵۱ مکرر الزامی است.';
+    }
+  }
+
+  if (input.type === 'supreme_verdict') {
+    if (!input.supremeOutcome) {
+      fieldErrors.supremeOutcome = 'نتیجهٔ رأی شورای عالی را انتخاب کنید.';
+    }
+    if (!input.documentNumber?.trim()) {
+      fieldErrors.documentNumber = 'شماره رأی الزامی است.';
+    }
+    if (!input.eventDate || !parseJalaliString(input.eventDate)) {
+      fieldErrors.eventDate = 'تاریخ رأی الزامی است.';
+    }
   }
 
   if (input.type === 'divan_complaint' && !input.residency) {
@@ -2020,14 +2001,28 @@ export function validateCaseEventInput(
       'انتخاب وضعیت اقامت (مقیم داخل یا خارج کشور) الزامی است.';
   }
 
-  if (input.type === 'divan_verdict' && !input.divanOutcome) {
-    fieldErrors.divanOutcome = 'نتیجهٔ رأی دیوان را انتخاب کنید.';
+  if (input.type === 'divan_verdict') {
+    if (!input.divanOutcome) {
+      fieldErrors.divanOutcome = 'نتیجهٔ رأی دیوان را انتخاب کنید.';
+    }
+    if (!input.documentNumber?.trim()) {
+      fieldErrors.documentNumber = 'شماره رأی الزامی است.';
+    }
+    if (!input.eventDate || !parseJalaliString(input.eventDate)) {
+      fieldErrors.eventDate = 'تاریخ رأی الزامی است.';
+    }
   }
 
   if (
     input.type === 'divan_final_verdict' ||
     input.type === 'art251_verdict'
   ) {
+    if (!input.documentNumber?.trim()) {
+      fieldErrors.documentNumber = 'شماره رأی الزامی است.';
+    }
+    if (!input.eventDate || !parseJalaliString(input.eventDate)) {
+      fieldErrors.eventDate = 'تاریخ رأی الزامی است.';
+    }
     // ارقام در این مراحل ثبت نمی‌شود؛ برگ قطعی جدید جداگانه ثبت می‌شود
   }
 
@@ -2096,6 +2091,9 @@ export function validateCaseEventInput(
     if (!input.documentNumber?.trim()) {
       fieldErrors.documentNumber = 'شمارهٔ رأی هیأت ماده ۲۱۶ الزامی است.';
     }
+    if (!input.eventDate || !parseJalaliString(input.eventDate)) {
+      fieldErrors.eventDate = 'تاریخ رأی الزامی است.';
+    }
   }
 
   // 4. Out-of-deadline detection (never blocks submission!)
@@ -2153,8 +2151,9 @@ export function validateCaseEventInput(
         );
       }
     } else if (
-      input.type !== 'deadline_expired_no_action' &&
-      input.type !== 'case_closed' &&
+      ((input.type === 'board_primary_post_verdict' &&
+        input.primaryPostVerdictChoice === 'objection') ||
+        input.type === 'supreme_complaint') &&
       state.nextDeadline.kind === 'user_action' &&
       state.nextDeadline.date
     ) {

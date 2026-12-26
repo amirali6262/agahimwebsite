@@ -1,4 +1,11 @@
-import React, {useCallback, useEffect, useMemo, useReducer, useRef} from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import {useModalAccessibility} from '../../hooks/useModalAccessibility';
 import {createId} from '../../utils/ids';
 import {
@@ -96,6 +103,15 @@ import {WorkflowDrawers} from './events-workflow/WorkflowDrawers';
 import {BoardReinviteSection} from './events-workflow/BoardReinviteSection';
 import {OptionalMetaFields} from './events-workflow/OptionalMetaFields';
 import {WorkflowFooter} from './events-workflow/WorkflowFooter';
+import {
+  ARTICLE_238_REFERENCE_BUTTONS,
+  ARTICLE_247_REFERENCE_BUTTONS,
+  ARTICLE_251_REFERENCE_BUTTONS,
+  ARTICLE_251M_REFERENCE_BUTTONS,
+  PRIMARY_BOARD_REFERENCE_BUTTONS,
+  PrimaryBoardReferenceKey,
+  PrimaryBoardReferenceModal,
+} from './events-workflow/PrimaryBoardReferenceModal';
 import {
   createInitialEventsWorkflowState,
   EventsWorkflowAction,
@@ -469,6 +485,9 @@ export const EventsCaseWorkflowModal: React.FC<
     showErrors,
     figuresInputs,
   } = workflowState;
+
+  const [activePrimaryBoardRef, setActivePrimaryBoardRef] =
+    useState<PrimaryBoardReferenceKey | null>(null);
 
   const setIsObjectionEditorOpen = (v: WorkflowValueUpdater<boolean>) =>
     setField('isObjectionEditorOpen', v);
@@ -939,14 +958,37 @@ export const EventsCaseWorkflowModal: React.FC<
   const selectedType: CaseEventType | null = activeOption?.eventType ?? null;
 
   const handleSelectOption = (opt: StageQuestionOption) => {
+    const isSameOption = opt.id === selectedOptionId;
+    const isMatchingEditedEvent = Boolean(
+      editingEvent && findMatchingOptionId([opt], editingEvent) === opt.id,
+    );
     const nextFiguresInputs =
-      editingEvent &&
-      editingEvent.figures &&
-      findMatchingOptionId([opt], editingEvent) === opt.id
+      isMatchingEditedEvent && editingEvent?.figures
         ? snapshotToInputs(editingEvent.figures)
         : !editingEvent
           ? snapshotToInputs(derived.effectiveFigures)
           : figuresInputs;
+    const optionScopedPatch = isSameOption
+      ? {}
+      : isMatchingEditedEvent && editingEvent
+        ? {
+            documentNumber: editingEvent.documentNumber ?? '',
+            eventDate: editingEvent.eventDate ?? defaultInsertEventDate,
+            notificationDate:
+              editingEvent.notificationDate ??
+              editingEvent.eventDate ??
+              defaultInsertEventDate,
+            issueDate:
+              editingEvent.issueDate ??
+              editingEvent.eventDate ??
+              defaultInsertEventDate,
+          }
+        : {
+            documentNumber: '',
+            eventDate: defaultInsertEventDate,
+            notificationDate: defaultInsertEventDate,
+            issueDate: defaultInsertEventDate,
+          };
     dispatch({
       type: 'PATCH_STATE',
       patch: {
@@ -956,6 +998,7 @@ export const EventsCaseWorkflowModal: React.FC<
         saveSuccessMsg: '',
         pendingBranchVoidCount: 0,
         figuresInputs: nextFiguresInputs,
+        ...optionScopedPatch,
         taxAdministrationApproved:
           opt.reinviteReasonKind === 'taxpayer_request'
             ? Boolean(editingEvent?.taxAdministrationApproved)
@@ -1288,6 +1331,14 @@ export const EventsCaseWorkflowModal: React.FC<
               : undefined,
         };
       case 'board_expert_order':
+        return {
+          ...baseInput,
+          notificationDate,
+          documentNumber: toEnglishDigits(documentNumber).trim() || undefined,
+          expertName: expertName.trim(),
+          expertExecutionDate: expertExecutionDate || undefined,
+          expertResult: expertResult.trim() || undefined,
+        };
       case 'divan_official_expert':
         return {
           ...baseInput,
@@ -1938,15 +1989,34 @@ export const EventsCaseWorkflowModal: React.FC<
     (f) => !primaryFieldKeys.has(f.key),
   );
 
+  const isOtherVerdictEvent =
+    selectedType === 'supreme_verdict' ||
+    selectedType === 'divan_verdict' ||
+    selectedType === 'divan_final_verdict' ||
+    selectedType === 'art251_verdict';
+
+  const hasVerdictIssueAndNotifyDates =
+    selectedType === 'board_verdict' || selectedType === 'board_expert_order';
+
+  const isVerdictEvent = hasVerdictIssueAndNotifyDates || isOtherVerdictEvent;
+
+  const isAppealObjectionSelected =
+    selectedType === 'board_primary_post_verdict' &&
+    primaryPostVerdictChoice === 'objection';
+
   // Whether an explicit documentNumber field is mandatory right now
   const requiresDocumentNumber =
+    selectedType === 'objection_238' ||
+    selectedType === 'board_invite' ||
     selectedType === 'final_sheet_issued' ||
     selectedType === 'supreme_complaint' ||
+    selectedType === 'art251_objection' ||
     selectedType === 'amended_assessment_issued' ||
     selectedType === 'executive_order_issued' ||
     selectedType === 'objection_216_executive' ||
     selectedType === 'executive_verdict_216' ||
-    isBoardVerdictAdjust;
+    isAppealObjectionSelected ||
+    isVerdictEvent;
 
   const showMultipleChoiceCards = visibleOptions.length > 1;
   const displayQuestion = isGuidedArt251VerdictStage
@@ -2003,6 +2073,140 @@ export const EventsCaseWorkflowModal: React.FC<
       >
         <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable] px-3 sm:px-6 py-3 sm:py-4">
           <div className="min-h-full flex flex-col gap-2.5">
+          {(derived.stageId === 'assessment_notified' ||
+            derived.stageId === 'art238_pending') && (
+            <div className="w-full shrink-0 flex flex-col items-center gap-2 py-1">
+              <h2 className="text-base sm:text-lg font-extrabold text-[var(--p-text)] text-center">
+                اعتراض در راستای ماده ۲۳۸ ق.م.م
+              </h2>
+              <div
+                role="toolbar"
+                aria-label="راهنما و مستندات اعتراض ماده ۲۳۸ قانون مالیات‌های مستقیم"
+                className="flex flex-wrap items-center justify-center gap-2"
+              >
+                {ARTICLE_238_REFERENCE_BUTTONS.map(({key, label, Icon}) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setActivePrimaryBoardRef(key)}
+                    className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] hover:border-[var(--p-primary)] hover:bg-[var(--p-surface-container)] hover:text-[var(--p-primary-text)] text-[var(--p-text)] text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {(derived.stageId === 'board_primary_waiting_invite' ||
+            derived.stageId === 'board_primary_invited' ||
+            derived.stageId === 'board_primary_verdict_issued' ||
+            derived.stageId === 'board_appeal_waiting_invite' ||
+            derived.stageId === 'board_appeal_invited') && (() => {
+            const isAppealStage =
+              derived.stageId === 'board_appeal_waiting_invite' ||
+              derived.stageId === 'board_appeal_invited';
+            const isAppealToggle =
+              derived.stageId === 'board_primary_verdict_issued' &&
+              isAppealObjectionSelected;
+            const showAppeal247Header = isAppealStage || isAppealToggle;
+            const activeBoardButtons = showAppeal247Header
+              ? ARTICLE_247_REFERENCE_BUTTONS
+              : PRIMARY_BOARD_REFERENCE_BUTTONS;
+            return (
+              <div className="w-full shrink-0 flex flex-col items-center gap-2 py-1">
+                <h2
+                  key={showAppeal247Header ? 'heading-247' : 'heading-244'}
+                  className={`text-base sm:text-lg font-extrabold text-[var(--p-text)] text-center ${
+                    isAppealToggle ? 'animate-ref-swap' : ''
+                  }`}
+                >
+                  {showAppeal247Header
+                    ? 'هیأت حل اختلاف مالیاتی تجدیدنظر (ماده ۲۴۷ ق.م.م)'
+                    : 'هیأت حل اختلاف مالیاتی بدوی (ماده ۲۴۴ ق.م.م)'}
+                </h2>
+                <div
+                  key={showAppeal247Header ? 'toolbar-247' : 'toolbar-244'}
+                  role="toolbar"
+                  aria-label={
+                    showAppeal247Header
+                      ? 'راهنما و مستندات هیأت حل اختلاف مالیاتی تجدیدنظر'
+                      : 'راهنما و مستندات هیأت حل اختلاف مالیاتی بدوی'
+                  }
+                  className="flex flex-wrap items-center justify-center gap-2"
+                >
+                  {activeBoardButtons.map(({key, label, Icon}, idx) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setActivePrimaryBoardRef(key)}
+                      style={
+                        isAppealToggle
+                          ? {animationDelay: `${idx * 65}ms`}
+                          : undefined
+                      }
+                      className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                        isAppealToggle
+                          ? 'animate-ref-swap border-[var(--p-primary)]/45 bg-[var(--p-surface-container)] text-[var(--p-primary-text)] hover:border-[var(--p-primary)] hover:bg-[var(--p-primary)] hover:text-[var(--p-on-primary)]'
+                          : 'border-[var(--p-border)] bg-[var(--p-surface-card)] hover:border-[var(--p-primary)] hover:bg-[var(--p-surface-container)] hover:text-[var(--p-primary-text)] text-[var(--p-text)]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
+                      <span>{label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+          {(selectedType === 'supreme_complaint' ||
+            derived.stageId === 'supreme_council_pending' ||
+            selectedType === 'art251_objection' ||
+            derived.stageId === 'art251_pending') && (() => {
+            const isSupremeRef =
+              selectedType === 'supreme_complaint' ||
+              (selectedType !== 'art251_objection' &&
+                derived.stageId === 'supreme_council_pending');
+            const refHeading = isSupremeRef
+              ? 'شورای عالی مالیاتی (ماده ۲۵۱ ق.م.م)'
+              : 'هیئت ماده ۲۵۱ مکرر (ماده ۲۵۱ مکرر ق.م.م)';
+            const refAriaLabel = isSupremeRef
+              ? 'راهنما و مستندات شورای عالی مالیاتی'
+              : 'راهنما و مستندات هیئت ماده ۲۵۱ مکرر';
+            const refButtons = isSupremeRef
+              ? ARTICLE_251_REFERENCE_BUTTONS
+              : ARTICLE_251M_REFERENCE_BUTTONS;
+            const refKey = isSupremeRef ? 'art251' : 'art251m';
+            return (
+              <div className="w-full shrink-0 flex flex-col items-center gap-2 py-1">
+                <h2
+                  key={`heading-${refKey}`}
+                  className="text-base sm:text-lg font-extrabold text-[var(--p-text)] text-center animate-ref-swap"
+                >
+                  {refHeading}
+                </h2>
+                <div
+                  key={`toolbar-${refKey}`}
+                  role="toolbar"
+                  aria-label={refAriaLabel}
+                  className="flex flex-wrap items-center justify-center gap-2"
+                >
+                  {refButtons.map(({key, label, Icon}, idx) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setActivePrimaryBoardRef(key)}
+                      style={{animationDelay: `${idx * 65}ms`}}
+                      className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-xl border border-[var(--p-primary)]/45 bg-[var(--p-surface-container)] text-[var(--p-primary-text)] hover:border-[var(--p-primary)] hover:bg-[var(--p-primary)] hover:text-[var(--p-on-primary)] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 animate-ref-swap"
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
+                      <span>{label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
           {/* Optional Floating Drawers from "..." menu */}
           {(voidPanelOpen || historyOpen) && (
             <WorkflowDrawers
@@ -2059,17 +2263,22 @@ export const EventsCaseWorkflowModal: React.FC<
             >
               {/* RIGHT COLUMN (or Top Heading when single option): Question + Radio Options */}
               {(() => {
-                const visibleNotes =
-                  selectedType === 'final_sheet_issued' ||
-                  derived.stageId === 'awaiting_final_sheet'
-                    ? derived.notes.filter(
-                        (n) =>
-                          n !== STAGE_LEGAL_NOTES.boardInviteMinGapWarning,
-                      )
-                    : derived.notes;
-                const hasNotes =
-                  Boolean(derived.pendingNoActionProposal) ||
-                  visibleNotes.length > 0;
+                const visibleNotes = derived.notes.filter((n) => {
+                  if (n === STAGE_LEGAL_NOTES.boardInviteMinGapWarning) {
+                    return false;
+                  }
+                  if (
+                    selectedType === 'art251_objection' &&
+                    n === STAGE_LEGAL_NOTES.supremeDeadlineAccountantCheck
+                  ) {
+                    return false;
+                  }
+                  return true;
+                });
+                const showPendingNoAction =
+                  Boolean(derived.pendingNoActionProposal) &&
+                  selectedType !== 'art251_objection';
+                const hasNotes = showPendingNoAction || visibleNotes.length > 0;
                 if (
                   !showMultipleChoiceCards &&
                   !displayQuestion &&
@@ -2111,7 +2320,7 @@ export const EventsCaseWorkflowModal: React.FC<
 
                     {hasNotes && (
                       <div className="rounded-xl bg-[var(--p-surface-low)] border border-[var(--p-border)] px-2.5 py-1.5 space-y-0.5 text-[10px] text-[var(--p-text)]">
-                        {derived.pendingNoActionProposal && (
+                        {showPendingNoAction && (
                           <p className="flex items-center gap-1.5 font-bold text-[var(--p-warning-text)]">
                             <BellRing className="w-3.5 h-3.5 shrink-0" />
                             <span>
@@ -2361,25 +2570,30 @@ export const EventsCaseWorkflowModal: React.FC<
                     showMultipleChoiceCards ? 'lg:col-span-7' : 'w-full'
                   } rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] p-3 sm:p-4 space-y-2.5 shadow-sm`}
                 >
-                  {/* Out-of-deadline warning */}
+                  {/* Out-of-deadline & procedural warnings */}
                   {validationResult.warnings.length > 0 && (
-                    <div className="rounded-xl border border-[var(--p-warning)]/40 bg-[var(--p-warning-bg)] p-2.5 flex flex-wrap items-center gap-2.5">
-                      {validationResult.warnings.map((w) => (
-                        <div
-                          key={w}
-                          className="flex items-center gap-1.5 text-xs font-bold text-[var(--p-warning-text)]"
-                        >
-                          <AlertTriangle className="w-4 h-4 text-[var(--p-warning)] shrink-0" />
-                          <span>{w} — ثبت بلامانع است.</span>
-                        </div>
-                      ))}
+                    <div className="rounded-xl border border-[var(--p-warning)]/40 bg-[var(--p-warning-bg)] p-2.5 space-y-2">
+                      <div className="space-y-1">
+                        {validationResult.warnings.map((w) => (
+                          <div
+                            key={w}
+                            className="flex items-start gap-1.5 text-xs font-bold text-[var(--p-warning-text)] leading-relaxed"
+                          >
+                            <AlertTriangle className="w-4 h-4 text-[var(--p-warning)] shrink-0 mt-0.5" />
+                            <span>{w}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-[11px] font-medium text-[var(--p-warning-text)]/90 leading-relaxed pr-5">
+                        در صورت عدم رعایت مهلت یا ضوابط قانونی، می‌توانید به‌صورت مکتوب به این موضوع اعتراض کنید؛ در غیر این صورت ثبت این مرحله بلامانع است.
+                      </p>
                       {validationResult.outOfDeadline && (
                         <input
                           type="text"
                           value={outOfDeadlineNote}
                           onChange={(e) => setOutOfDeadlineNote(e.target.value)}
                           placeholder="توضیح علت اقدام خارج از مهلت (اختیاری)..."
-                          className="flex-1 min-w-[200px] rounded-xl border border-[var(--p-warning)]/40 bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-warning)]/40"
+                          className="w-full rounded-xl border border-[var(--p-warning)]/40 bg-[var(--p-surface-card)] px-3 py-1.5 text-xs text-[var(--p-text)] focus:outline-none focus:ring-2 focus:ring-[var(--p-warning)]/40"
                         />
                       )}
                     </div>
@@ -3001,7 +3215,29 @@ export const EventsCaseWorkflowModal: React.FC<
                         );
                       return (
                         <div className="space-y-3">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                            <div>
+                              <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
+                                شماره دعوت‌نامه *
+                              </label>
+                              <input
+                                type="text"
+                                dir="ltr"
+                                value={documentNumber}
+                                onChange={(e) => setDocumentNumber(e.target.value)}
+                                placeholder="مثلاً 1405/1234"
+                                className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
+                              />
+                              {showErrors &&
+                                validationResult.fieldErrors.documentNumber && (
+                                  <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
+                                    {
+                                      validationResult.fieldErrors
+                                        .documentNumber
+                                    }
+                                  </p>
+                                )}
+                            </div>
                             <div>
                               <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                                 {isHearingLabel
@@ -3175,11 +3411,12 @@ export const EventsCaseWorkflowModal: React.FC<
                     </div>
                   )}
 
-                  {/* Required Document Number (Supreme Complaint / Executive / Art 216) */}
-                  {requiresDocumentNumber &&
-                    selectedType !== 'final_sheet_issued' &&
-                    selectedType !== 'board_verdict' &&
-                    selectedType !== 'amended_assessment_issued' && (
+                  {/* Required Document Number (Supreme Complaint / Art 251 bis / Executive / Art 216) */}
+                  {(selectedType === 'supreme_complaint' ||
+                    selectedType === 'art251_objection' ||
+                    selectedType === 'executive_order_issued' ||
+                    selectedType === 'objection_216_executive' ||
+                    selectedType === 'executive_verdict_216') && (
                       <div>
                         <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                           {selectedType === 'executive_order_issued'
@@ -3188,7 +3425,9 @@ export const EventsCaseWorkflowModal: React.FC<
                               ? 'شمارهٔ ثبت اعتراض ماده ۲۱۶ *'
                               : selectedType === 'executive_verdict_216'
                                 ? 'شمارهٔ رأی هیأت ماده ۲۱۶ *'
-                                : 'شماره ثبت شکایت شورای عالی *'}
+                                : selectedType === 'art251_objection'
+                                  ? 'شماره ثبت اعتراض ۲۵۱ مکرر *'
+                                  : 'شماره ثبت شکایت شورای عالی *'}
                         </label>
                         <input
                           type="text"
@@ -3275,24 +3514,37 @@ export const EventsCaseWorkflowModal: React.FC<
                     selectedType !== 'amended_assessment_issued' && (
                       <div
                         className={
-                          isBoardVerdictAdjust
+                          hasVerdictIssueAndNotifyDates
                             ? 'grid grid-cols-1 sm:grid-cols-3 gap-3'
-                            : selectedType === 'board_verdict'
+                            : isOtherVerdictEvent ||
+                                selectedType === 'objection_238' ||
+                                isAppealObjectionSelected
                               ? 'grid grid-cols-1 sm:grid-cols-2 gap-3'
                               : ''
                         }
                       >
-                        {isBoardVerdictAdjust && (
+                        {(isVerdictEvent ||
+                          selectedType === 'objection_238' ||
+                          isAppealObjectionSelected) && (
                           <div>
                             <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
-                              شماره رای *
+                              {selectedType === 'objection_238'
+                                ? 'کد رهگیری ثبت اعتراض *'
+                                : isAppealObjectionSelected
+                                  ? 'کد رهگیری اعتراض *'
+                                  : 'شماره رأی *'}
                             </label>
                             <input
                               type="text"
                               dir="ltr"
                               value={documentNumber}
                               onChange={(e) => setDocumentNumber(e.target.value)}
-                              placeholder="مثلاً 1403-9201"
+                              placeholder={
+                                selectedType === 'objection_238' ||
+                                isAppealObjectionSelected
+                                  ? 'مثلاً 14050123456'
+                                  : 'مثلاً 1403-9201'
+                              }
                               className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] px-3 py-2 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
                             />
                             {showErrors &&
@@ -3305,20 +3557,46 @@ export const EventsCaseWorkflowModal: React.FC<
                         )}
                         <div>
                           <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
-                            {selectedType === 'art238_expert_order' ||
-                            selectedType === 'board_expert_order'
+                            {selectedType === 'art238_expert_order'
                               ? 'تاریخ قرار کارشناسی (اختیاری)'
                               : selectedType === 'divan_official_expert'
                                 ? 'تاریخ ارجاع به کارشناس رسمی (اختیاری)'
-                                : selectedType === 'board_verdict'
+                                : hasVerdictIssueAndNotifyDates
                                   ? 'تاریخ صدور رأی *'
-                                  : 'تاریخ'}
+                                  : isOtherVerdictEvent ||
+                                      selectedType === 'executive_verdict_216'
+                                    ? 'تاریخ رأی *'
+                                    : selectedType === 'objection_238'
+                                      ? 'تاریخ ثبت اعتراض *'
+                                      : isAppealObjectionSelected
+                                        ? 'تاریخ اعتراض *'
+                                        : selectedType === 'supreme_complaint'
+                                          ? 'تاریخ ثبت اعتراض به شورای عالی مالیاتی *'
+                                          : selectedType === 'art251_objection'
+                                            ? 'تاریخ ثبت اعتراض ۲۵۱ مکرر *'
+                                            : 'تاریخ'}
                           </label>
                           <JalaliDatePicker
                             compact
                             value={eventDate}
                             onChange={setEventDate}
-                            ariaLabel="تاریخ"
+                            ariaLabel={
+                              selectedType === 'objection_238'
+                                ? 'تاریخ ثبت اعتراض'
+                                : isAppealObjectionSelected
+                                  ? 'تاریخ اعتراض'
+                                  : selectedType === 'supreme_complaint'
+                                    ? 'تاریخ ثبت اعتراض به شورای عالی مالیاتی'
+                                    : selectedType === 'art251_objection'
+                                      ? 'تاریخ ثبت اعتراض ۲۵۱ مکرر'
+                                      : hasVerdictIssueAndNotifyDates
+                                        ? 'تاریخ صدور رأی'
+                                        : isVerdictEvent ||
+                                            selectedType ===
+                                              'executive_verdict_216'
+                                          ? 'تاریخ رأی'
+                                          : 'تاریخ'
+                            }
                           />
                           {showErrors && validationResult.fieldErrors.eventDate && (
                             <p className="mt-1 text-[11px] text-[var(--p-error-text)]">
@@ -3327,7 +3605,7 @@ export const EventsCaseWorkflowModal: React.FC<
                           )}
                         </div>
 
-                        {selectedType === 'board_verdict' && (
+                        {hasVerdictIssueAndNotifyDates && (
                           <div>
                             <label className="block text-xs font-bold text-[var(--p-text)] mb-1">
                               تاریخ ابلاغ رأی *
@@ -3521,6 +3799,11 @@ export const EventsCaseWorkflowModal: React.FC<
           </footer>
         </div>
       )}
+
+      <PrimaryBoardReferenceModal
+        activeKey={activePrimaryBoardRef}
+        onClose={() => setActivePrimaryBoardRef(null)}
+      />
     </div>
   );
 };

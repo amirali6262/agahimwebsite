@@ -120,7 +120,7 @@ export const BoardReinviteSection: React.FC<BoardReinviteSectionProps> = ({
       </div>
       <div>
         <label className="block text-[11px] font-bold text-[var(--p-text)] mb-1">
-          شماره دعوت‌نامه (اختیاری)
+          شماره دعوت‌نامه *
         </label>
         <input
           type="text"
@@ -130,6 +130,12 @@ export const BoardReinviteSection: React.FC<BoardReinviteSectionProps> = ({
           placeholder="شماره دعوت"
           className="w-full rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-card)] px-2.5 py-1.5 text-xs font-mono-num text-left text-[var(--p-text)] min-h-[36px] focus:outline-none focus:ring-2 focus:ring-[var(--p-primary)]/40 focus:border-[var(--p-primary)]"
         />
+        {showErrors &&
+          reinviteValidation?.fieldErrors.documentNumber && (
+            <p className="mt-1 text-[10px] text-[var(--p-error-text)]">
+              {reinviteValidation.fieldErrors.documentNumber}
+            </p>
+          )}
       </div>
     </div>
   </div>

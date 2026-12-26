@@ -167,10 +167,8 @@ describe('Confirm vs Adjust final/amended sheet rules', () => {
       },
     ]);
     const confirmState = deriveTaxCaseState(appealConfirm, '1403/04/28');
-    expect(confirmState.stageId).toBe('final_sheet_issued');
+    expect(confirmState.stageId).toBe('awaiting_final_sheet');
     expect(confirmState.isAwaitingAmendedFinalSheet).toBe(false);
-    expect(confirmState.nextDeadline.date).toBe('1403/05/26');
-    expect(confirmState.informationalDeadline?.date).toBe('1403/07/26');
 
     const appealAdjust = makeAssessmentCase([
       ...baseAppealEvents,
@@ -186,7 +184,7 @@ describe('Confirm vs Adjust final/amended sheet rules', () => {
     ]);
     const adjustState = deriveTaxCaseState(appealAdjust, '1403/04/28');
     expect(adjustState.stageId).toBe('awaiting_final_sheet');
-    expect(adjustState.isAwaitingAmendedFinalSheet).toBe(true);
+    expect(adjustState.isAwaitingAmendedFinalSheet).toBe(false);
   });
 
   it('skips awaiting_final_sheet on parallel board confirm_as_is after Divan remand', () => {
@@ -225,8 +223,24 @@ describe('Confirm vs Adjust final/amended sheet rules', () => {
         createdAt: '2024-09-26T00:00:00.000Z',
       },
     ]);
-    const state = deriveTaxCaseState(parallelConfirm, '1403/07/10');
-    expect(state.stageId).toBe('board_parallel_divan_confirmed');
+    const awaitingState = deriveTaxCaseState(parallelConfirm, '1403/07/10');
+    expect(awaitingState.stageId).toBe('awaiting_final_sheet');
+    expect(awaitingState.isAwaitingAmendedFinalSheet).toBe(true);
+
+    const parallelConfirmWithFinal = makeFinalSheetCase([
+      ...(parallelConfirm.events ?? []),
+      {
+        id: 'e5',
+        type: 'final_sheet_issued',
+        eventDate: '1403/07/12',
+        issueDate: '1403/07/12',
+        notificationDate: '1403/07/12',
+        documentNumber: 'FS-PAR-1',
+        createdAt: '2024-10-03T00:00:00.000Z',
+      },
+    ]);
+    const state = deriveTaxCaseState(parallelConfirmWithFinal, '1403/07/15');
+    expect(state.stageId).toBe('final_sheet_issued');
     expect(state.canReappealToDivanAfterParallel).toBe(true);
     expect(state.hasDivanFinalComplaintVisited).toBe(true);
     expect(state.nextDeadline.date).toBe('1403/10/06');
@@ -428,8 +442,24 @@ describe('Confirm vs Adjust final/amended sheet rules', () => {
         createdAt: '2024-09-26T00:00:00.000Z',
       },
     ]);
-    const confirmedState = deriveTaxCaseState(withArt251Visited, '1403/07/10');
-    expect(confirmedState.stageId).toBe('board_parallel_divan_confirmed');
+    const awaitingAmendedState = deriveTaxCaseState(withArt251Visited, '1403/07/10');
+    expect(awaitingAmendedState.stageId).toBe('awaiting_final_sheet');
+    expect(awaitingAmendedState.isAwaitingAmendedFinalSheet).toBe(true);
+
+    const confirmedWithFinal = makeFinalSheetCase([
+      ...(withArt251Visited.events ?? []),
+      {
+        id: 'e5',
+        type: 'final_sheet_issued',
+        eventDate: '1403/07/12',
+        issueDate: '1403/07/12',
+        notificationDate: '1403/07/12',
+        documentNumber: 'FS-PAR-2',
+        createdAt: '2024-10-03T00:00:00.000Z',
+      },
+    ]);
+    const confirmedState = deriveTaxCaseState(confirmedWithFinal, '1403/07/15');
+    expect(confirmedState.stageId).toBe('final_sheet_issued');
     const confirmedActions = confirmedState.allowedActions.map((a) => a.eventType);
     expect(confirmedActions).not.toContain('art251_objection');
     expect(confirmedActions).not.toContain('divan_complaint');
@@ -645,9 +675,27 @@ describe('Confirm vs Adjust final/amended sheet rules', () => {
         createdAt: '2024-08-26T00:00:00.000Z',
       },
     ]);
-    const supremeParallelState = deriveTaxCaseState(
+    const awaitingSupremeParallel = deriveTaxCaseState(
       supremeParallelConfirm,
       '1403/06/10',
+    );
+    expect(awaitingSupremeParallel.stageId).toBe('awaiting_final_sheet');
+    expect(awaitingSupremeParallel.isAwaitingAmendedFinalSheet).toBe(true);
+
+    const supremeParallelState = deriveTaxCaseState(
+      makeFinalSheetCase([
+        ...(supremeParallelConfirm.events ?? []),
+        {
+          id: 'e5',
+          type: 'final_sheet_issued',
+          eventDate: '1403/06/12',
+          issueDate: '1403/06/12',
+          notificationDate: '1403/06/12',
+          documentNumber: 'FS-SUP-PAR',
+          createdAt: '2024-09-02T00:00:00.000Z',
+        },
+      ]),
+      '1403/06/15',
     );
     expect(supremeParallelState.stageId).toBe('final_sheet_issued');
     expect(supremeParallelState.allowedActions.map((a) => a.eventType)).toEqual([
@@ -717,6 +765,24 @@ describe('Confirm vs Adjust final/amended sheet rules', () => {
       },
     ];
 
+    const awaitingAppealFinal = deriveTaxCaseState(
+      makeAssessmentCase(appealBase),
+      '1403/05/01',
+    );
+    expect(awaitingAppealFinal.stageId).toBe('awaiting_final_sheet');
+    expect(awaitingAppealFinal.isAwaitingAmendedFinalSheet).toBe(false);
+    expect(awaitingAppealFinal.hasAppealBoardVisited).toBe(true);
+
+    appealBase.push({
+      id: 'e7_fs',
+      type: 'final_sheet_issued',
+      eventDate: '1403/04/28',
+      issueDate: '1403/04/28',
+      notificationDate: '1403/04/28',
+      documentNumber: 'FS-APP-1',
+      createdAt: '2024-07-18T00:00:00.000Z',
+    });
+
     const beforeSupremeState = deriveTaxCaseState(
       makeAssessmentCase(appealBase),
       '1403/05/01',
@@ -774,7 +840,7 @@ describe('Confirm vs Adjust final/amended sheet rules', () => {
     expect(art251BeforeSupreme.stageId).toBe('final_sheet_issued');
     expect(art251BeforeSupreme.art251TrackStatus).toBe('pending');
     expect(art251BeforeSupreme.statusLabel).toContain('۲۵۱ مکرر فعال');
-    expect(art251BeforeSupreme.nextDeadline.date).toBe('1403/05/26');
+    expect(art251BeforeSupreme.nextDeadline.date).toBe('1403/05/28');
     expect(art251BeforeSupreme.allowedActions.map((a) => a.eventType)).toEqual([
       'supreme_complaint',
       'art251_verdict',

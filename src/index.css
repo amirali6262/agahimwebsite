@@ -357,6 +357,26 @@
   50% { transform: scale(1.04); opacity: 1; }
 }
 
+@keyframes refButtonSwap {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.95);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--p-primary) 45%, transparent);
+    border-color: var(--p-primary);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(0) scale(1.03);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--p-primary) 18%, transparent);
+    border-color: var(--p-primary);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
 .animate-float-slow {
   animation: floatSlow 5s ease-in-out infinite;
 }
@@ -388,13 +408,18 @@
   animation: stagePulse 2.4s ease-in-out infinite;
 }
 
+.animate-ref-swap {
+  animation: refButtonSwap 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-slow,
   .animate-float-reverse,
   .svg-flow-line,
   .svg-orbit,
   .svg-orbit-reverse,
-  .motion-node-active {
+  .motion-node-active,
+  .animate-ref-swap {
     animation: none !important;
   }
 }
