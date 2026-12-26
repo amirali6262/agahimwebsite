@@ -476,8 +476,8 @@ export function buildStageSpec(
           eventType: 'divan_verdict',
           divanOutcome: 'reject',
           previewText: derived.hasActiveArt251
-            ? 'با ثبت، توقف اعتراض ماده ۲۵۱ مکرر برداشته شده و پرونده به مرحلهٔ «ماده ۲۵۱ مکرر (در حال رسیدگی)» منتقل می‌شود (امکان اعتراض ماده ۶۳ در کل پرونده قفل می‌شود).'
-            : 'با ثبت، پرونده با دلیل «رد شد» مختومه می‌شود و امکان اعتراض ماده ۶۳ در کل پرونده قفل می‌شود (امکان اعتراض ماده ۲۵۱ مکرر همچنان محفوظ است).',
+            ? 'با ثبت، توقف اعتراض ماده ۲۵۱ مکرر برداشته شده و پرونده به مرحلهٔ «ماده ۲۵۱ مکرر (در حال رسیدگی)» منتقل می‌شود (امکان اعتراض هم‌عرض / رأی مستقیم ماده ۶۳ محفوظ است).'
+            : 'با ثبت، پرونده با دلیل «رد شد» مختومه می‌شود؛ اما امکان اعتراض هم‌عرض / رأی مستقیم (ماده ۶۳) و ماده ۲۵۱ مکرر همچنان محفوظ است.',
         },
         {
           id: 'divan_remand',
@@ -804,28 +804,49 @@ export function buildStageSpec(
       };
 
     case 'closed':
-    default:
+    default: {
+      const opts: StageQuestionOption[] = [];
+      if (allowedSet.has('divan_recomplaint')) {
+        opts.push({
+          id: 'divan_recomplaint',
+          title: 'اعتراض هم‌عرض / رأی مستقیم (م ۶۳)',
+          subtitle:
+            'ثبت درخواست رأی مستقیم طبق ماده ۶۳ دیوان عدالت اداری پس از رد شکایت اول',
+          badgeText: 'ماده ۶۳',
+          eventType: 'divan_recomplaint',
+          previewText:
+            'با ثبت، پرونده از وضعیت مختومه خارج شده و به مرحلهٔ «اعتراض هم‌عرض / رأی مستقیم (م ۶۳)» می‌رود.',
+        });
+      }
       if (allowedSet.has('art251_objection')) {
+        opts.push({
+          id: 'art251_objection',
+          title: 'اعتراض ماده ۲۵۱ مکرر',
+          subtitle: 'ثبت اعتراض فوق‌العاده نزد هیأت ماده ۲۵۱ مکرر',
+          badgeText: 'مجاز از همین‌جا',
+          eventType: 'art251_objection',
+          previewText:
+            'با ثبت، پرونده به مرحلهٔ «ماده ۲۵۱ مکرر (در حال رسیدگی)» می‌رود.',
+        });
+      }
+      if (opts.length > 0) {
+        const hasDivanRecomplaint = allowedSet.has('divan_recomplaint');
+        const hasArt251 = allowedSet.has('art251_objection');
         return {
           question:
-            'آیا قصد ثبت اعتراض فوق‌العاده ماده ۲۵۱ مکرر دارید؟',
-          options: [
-            {
-              id: 'art251_objection',
-              title: 'اعتراض ماده ۲۵۱ مکرر',
-              subtitle: 'ثبت اعتراض فوق‌العاده نزد هیأت ماده ۲۵۱ مکرر',
-              badgeText: 'مجاز از همین‌جا',
-              eventType: 'art251_objection',
-              previewText:
-                'با ثبت، پرونده به مرحلهٔ «ماده ۲۵۱ مکرر (در حال رسیدگی)» می‌رود.',
-            },
-          ],
+            hasDivanRecomplaint && hasArt251
+              ? 'آیا قصد ثبت اعتراض هم‌عرض / رأی مستقیم (م ۶۳) یا ماده ۲۵۱ مکرر دارید؟'
+              : hasDivanRecomplaint
+                ? 'آیا قصد ثبت اعتراض هم‌عرض / رأی مستقیم (ماده ۶۳) دارید؟'
+                : 'آیا قصد ثبت اعتراض فوق‌العاده ماده ۲۵۱ مکرر دارید؟',
+          options: opts,
         };
       }
       return {
         question: 'این پرونده مختومه شده است',
         options: [],
       };
+    }
   }
 }
 

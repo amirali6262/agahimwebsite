@@ -104,4 +104,62 @@ describe('Event engine flow', () => {
     );
     expect(validation.valid).toBe(true);
   });
+
+  it('treats awaiting_final_sheet periodic reminders as urgent when within leadDays', () => {
+    const today = new Date();
+    const toJalaliApprox = (offsetDays: number) => {
+      const d = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate() + offsetDays,
+      );
+      const parts = new Intl.DateTimeFormat('en-US-u-ca-persian', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(d);
+      const jy = parts.find((p) => p.type === 'year')!.value;
+      const jm = parts.find((p) => p.type === 'month')!.value;
+      const jd = parts.find((p) => p.type === 'day')!.value;
+      return `${jy}/${jm}/${jd}`;
+    };
+
+    // Base event 25 days ago -> 30-day periodic reminder lands ~5 days from today
+    const eventDate = toJalaliApprox(-25);
+    const waitingCase: TaxCase = {
+      id: 'case_wait_1',
+      businessId: 'biz_1',
+      engine: 'events',
+      fiscalYear: 1404,
+      taxType: 'مالیات تکلیفی',
+      documentType: 'برگ تشخیص',
+      documentNumber: '1',
+      issueDate: toJalaliApprox(-30),
+      notificationDate: toJalaliApprox(-30),
+      dueDate: toJalaliApprox(0),
+      amountRials: 1_140_000_000,
+      notes: '',
+      createdAt: '2025-01-01T00:00:00.000Z',
+      updatedAt: '2025-01-02T00:00:00.000Z',
+      events: [
+        {
+          id: 'evt_accept',
+          type: 'accept_assessment',
+          eventDate,
+          createdAt: '2025-01-02T00:00:00.000Z',
+        },
+      ],
+    };
+
+    const evalInfo = getCaseAlertEvaluation(waitingCase, 14);
+    expect(evalInfo.derivedState?.stageId).toBe('awaiting_final_sheet');
+    expect(evalInfo.derivedState?.nextDeadline.kind).toBe('informational');
+    expect(evalInfo.daysLeft).not.toBeNull();
+    expect(evalInfo.daysLeft!).toBeLessThanOrEqual(14);
+    expect(evalInfo.isUrgent).toBe(true);
+
+    const [chain] = buildTaxCaseChains([waitingCase], 14);
+    expect(chain.hasUrgentDeadline).toBe(true);
+    expect(chain.minDaysLeft).toBe(evalInfo.daysLeft);
+  });
 });

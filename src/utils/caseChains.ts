@@ -263,11 +263,15 @@ export function getCaseAlertEvaluation(
     ? daysUntilJalaliDate(reminderDate)
     : null;
 
-  const isUserActionable = derived.nextDeadline.kind === 'user_action';
+  const isTrackableDeadline =
+    derived.nextDeadline.kind === 'user_action' ||
+    derived.nextDeadline.kind === 'informational';
   const reminderTriggered =
-    isUserActionable && reminderDaysLeft !== null && reminderDaysLeft <= leadDays;
+    isTrackableDeadline &&
+    reminderDaysLeft !== null &&
+    reminderDaysLeft <= leadDays;
   const deadlineTriggered =
-    isUserActionable && daysLeft !== null && daysLeft <= leadDays;
+    isTrackableDeadline && daysLeft !== null && daysLeft <= leadDays;
 
   const isExpiredFinalSheet =
     derived.stageId === 'final_sheet_issued' &&

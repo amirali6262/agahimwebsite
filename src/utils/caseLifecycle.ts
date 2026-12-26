@@ -82,6 +82,7 @@ export interface DerivedTaxCaseState {
   hasDivanVisitedOnCurrentSheet?: boolean;
   hasDivanFinalComplaintVisited?: boolean;
   hasDivanFinalComplaintRejected?: boolean;
+  hasDivanRecomplaintVisited?: boolean;
   hasActiveExecutiveOrder?: boolean;
   hasActiveObjection216?: boolean;
   hasInstallmentAgreement?: boolean;
@@ -495,6 +496,7 @@ export function deriveTaxCaseState(
   let hasDivanVisitedOnCurrentSheet = false;
   let hasDivanFinalComplaintVisited = false;
   let hasDivanFinalComplaintRejected = false;
+  let hasDivanRecomplaintVisited = false;
   let hasActiveExecutiveOrder = isDirectExecutiveOrder;
   let hasActiveObjection216 = false;
   let hasInstallmentAgreement = false;
@@ -1187,7 +1189,7 @@ export function deriveTaxCaseState(
             date: null,
             kind: 'none',
             label:
-              'در انتظار رأی نهایی هیأت ماده ۲۵۱ مکرر (رفع توقف پس از رد شکایت دیوان — م ۶۳ قفل شد)',
+              'در انتظار رأی نهایی هیأت ماده ۲۵۱ مکرر (رفع توقف پس از رد شکایت دیوان — امکان اعتراض م ۶۳ محفوظ است)',
           };
         } else {
           hasDivanFinalComplaintRejected = true;
@@ -1204,7 +1206,9 @@ export function deriveTaxCaseState(
 
       case 'divan_recomplaint': {
         hasDivanVisitedOnCurrentSheet = true;
+        hasDivanRecomplaintVisited = true;
         hasActiveDivan = true;
+        closingReason = undefined;
         if (hasActiveArt251) {
           isArt251SuspendedForDivan = true;
           notes.push(STAGE_LEGAL_NOTES.art251SuspendedForDivanInfo);
@@ -1552,6 +1556,7 @@ export function deriveTaxCaseState(
       hasDivanVisitedOnCurrentSheet,
       hasDivanFinalComplaintVisited,
       hasDivanFinalComplaintRejected,
+      hasDivanRecomplaintVisited,
       hasActiveDivan,
       hasActiveArt251,
       hasFinalSheetAfterArt251Adjust,
@@ -1633,6 +1638,7 @@ export function deriveTaxCaseState(
     hasDivanVisitedOnCurrentSheet,
     hasDivanFinalComplaintVisited,
     hasDivanFinalComplaintRejected,
+    hasDivanRecomplaintVisited,
     hasActiveExecutiveOrder,
     hasActiveObjection216,
     hasInstallmentAgreement,

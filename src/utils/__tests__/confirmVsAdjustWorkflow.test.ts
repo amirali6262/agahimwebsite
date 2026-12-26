@@ -491,7 +491,67 @@ describe('Confirm vs Adjust final/amended sheet rules', () => {
     ]);
   });
 
-  it('locks both Divan first appeal and Article 63 globally after Divan rejection while keeping Art 251 active, and allows Divan first appeal after Supreme Council parallel board', () => {
+  it('keeps Article 63 active after Divan first appeal rejection while locking Divan first appeal, and stops offering Article 63 once filed', () => {
+    const divanRejectedClosed = makeFinalSheetCase([
+      {
+        id: 'e1',
+        type: 'divan_complaint',
+        eventDate: '1403/04/20',
+        documentNumber: 'DV-400-C',
+        createdAt: '2024-07-10T00:00:00.000Z',
+      },
+      {
+        id: 'e2',
+        type: 'divan_verdict',
+        eventDate: '1403/05/15',
+        notificationDate: '1403/05/16',
+        divanOutcome: 'reject',
+        createdAt: '2024-08-05T00:00:00.000Z',
+      },
+    ]);
+    const closedAfterReject = deriveTaxCaseState(divanRejectedClosed, '1403/05/20');
+    expect(closedAfterReject.stageId).toBe('closed');
+    expect(closedAfterReject.hasDivanFinalComplaintRejected).toBe(true);
+    expect(closedAfterReject.hasDivanRecomplaintVisited).toBe(false);
+    expect(closedAfterReject.allowedActions.map((a) => a.eventType)).toEqual([
+      'divan_recomplaint',
+      'art251_objection',
+    ]);
+
+    const reopenedByArt63 = makeFinalSheetCase([
+      ...divanRejectedClosed.events!,
+      {
+        id: 'e3',
+        type: 'divan_recomplaint',
+        eventDate: '1403/05/25',
+        documentNumber: 'DV-63-OPEN',
+        createdAt: '2024-08-15T00:00:00.000Z',
+      },
+    ]);
+    const art63OpenState = deriveTaxCaseState(reopenedByArt63, '1403/05/26');
+    expect(art63OpenState.stageId).toBe('divan_recomplaint_pending');
+    expect(art63OpenState.closingReason).toBeUndefined();
+    expect(art63OpenState.hasDivanRecomplaintVisited).toBe(true);
+
+    const art63ThenRejected = makeFinalSheetCase([
+      ...reopenedByArt63.events!,
+      {
+        id: 'e4',
+        type: 'divan_direct_decision',
+        eventDate: '1403/06/10',
+        directVerdictAccepted: false,
+        createdAt: '2024-08-31T00:00:00.000Z',
+      },
+    ]);
+    const closedAfterArt63Reject = deriveTaxCaseState(
+      art63ThenRejected,
+      '1403/06/12',
+    );
+    expect(closedAfterArt63Reject.stageId).toBe('closed');
+    expect(
+      closedAfterArt63Reject.allowedActions.map((a) => a.eventType),
+    ).toEqual(['art251_objection']);
+
     const divanRejectedWithArt251 = makeFinalSheetCase([
       {
         id: 'e0',
@@ -521,6 +581,7 @@ describe('Confirm vs Adjust final/amended sheet rules', () => {
     expect(art251State.hasDivanFinalComplaintRejected).toBe(true);
     expect(art251State.allowedActions.map((a) => a.eventType)).toEqual([
       'art251_verdict',
+      'divan_recomplaint',
     ]);
 
     const afterArt251AdjustSheet = makeFinalSheetCase([
@@ -542,12 +603,12 @@ describe('Confirm vs Adjust final/amended sheet rules', () => {
         createdAt: '2024-09-22T00:00:00.000Z',
       },
     ]);
-    const lockedFinalActions = deriveTaxCaseState(
+    const afterRejectFinalActions = deriveTaxCaseState(
       afterArt251AdjustSheet,
       '1403/07/05',
     ).allowedActions.map((a) => a.eventType);
-    expect(lockedFinalActions).not.toContain('divan_complaint');
-    expect(lockedFinalActions).not.toContain('divan_recomplaint');
+    expect(afterRejectFinalActions).not.toContain('divan_complaint');
+    expect(afterRejectFinalActions).toContain('divan_recomplaint');
 
     const supremeParallelConfirm = makeFinalSheetCase([
       {

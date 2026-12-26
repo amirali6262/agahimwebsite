@@ -512,6 +512,7 @@ export interface StageAllowedContext {
   hasDivanVisitedOnCurrentSheet?: boolean;
   hasDivanFinalComplaintVisited?: boolean;
   hasDivanFinalComplaintRejected?: boolean;
+  hasDivanRecomplaintVisited?: boolean;
   hasActiveDivan?: boolean;
   hasActiveArt251?: boolean;
   hasFinalSheetAfterArt251Adjust?: boolean;
@@ -589,7 +590,7 @@ export function getAllowedActionsForStage(
 
     case 'board_parallel_divan_confirmed': {
       const actions: StageActionConfig[] = [];
-      if (flags.allowDivan && !ctx.hasDivanFinalComplaintRejected) {
+      if (flags.allowDivan && !ctx.hasDivanRecomplaintVisited) {
         actions.push(EVENT_ACTION_CATALOG.divan_recomplaint);
       }
       if (flags.allowArt251Bis && !ctx.hasArt251Visited) {
@@ -631,7 +632,7 @@ export function getAllowedActionsForStage(
         ) {
           actions.push(EVENT_ACTION_CATALOG.divan_complaint);
         }
-        if (!ctx.hasDivanFinalComplaintRejected && !isAfterSupremeResult) {
+        if (!ctx.hasDivanRecomplaintVisited && !isAfterSupremeResult) {
           actions.push(EVENT_ACTION_CATALOG.divan_recomplaint);
         }
       }
@@ -699,18 +700,19 @@ export function getAllowedActionsForStage(
       ) {
         actions.push(EVENT_ACTION_CATALOG.supreme_complaint);
       }
-      if (
-        flags.allowDivan &&
-        !ctx.hasActiveDivan &&
-        !ctx.hasDivanVisitedOnCurrentSheet
-      ) {
+      if (flags.allowDivan && !ctx.hasActiveDivan) {
         if (
+          !ctx.hasDivanVisitedOnCurrentSheet &&
           !ctx.hasDivanFinalComplaintVisited &&
           !ctx.canReappealToDivanAfterParallel
         ) {
           actions.push(EVENT_ACTION_CATALOG.divan_complaint);
         }
-        if (!ctx.hasDivanFinalComplaintRejected) {
+        if (
+          (!ctx.hasDivanVisitedOnCurrentSheet ||
+            ctx.hasDivanFinalComplaintRejected) &&
+          !ctx.hasDivanRecomplaintVisited
+        ) {
           actions.push(EVENT_ACTION_CATALOG.divan_recomplaint);
         }
       }
@@ -737,15 +739,24 @@ export function getAllowedActionsForStage(
         EVENT_ACTION_CATALOG.lift_seizure,
       ];
 
-    case 'closed':
+    case 'closed': {
+      const actions: StageActionConfig[] = [];
+      if (
+        flags.allowDivan &&
+        ctx.hasDivanFinalComplaintRejected &&
+        !ctx.hasDivanRecomplaintVisited
+      ) {
+        actions.push(EVENT_ACTION_CATALOG.divan_recomplaint);
+      }
       if (
         flags.allowArt251Bis &&
         !ctx.hasArt251Visited &&
         ctx.canFileArt251AfterClosed
       ) {
-        return [EVENT_ACTION_CATALOG.art251_objection];
+        actions.push(EVENT_ACTION_CATALOG.art251_objection);
       }
-      return [];
+      return actions;
+    }
 
     default:
       return [];

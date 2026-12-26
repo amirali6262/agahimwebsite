@@ -79,6 +79,101 @@ function getCountdownTextClass(daysLeft: number): string {
   return 'text-[var(--p-primary-text)]';
 }
 
+function getNearestDeadlineReason(
+  taxCase: TaxCase,
+  derivedState: DerivedTaxCaseState | null,
+): {shortLabel: string; fullLabel: string} {
+  const rawLabel = derivedState?.nextDeadline?.label?.trim() ?? '';
+  const cleanedFullLabel = rawLabel.replace('یادآر', 'یادآور');
+  const isPeriodicReminder =
+    cleanedFullLabel.includes('یادآور پیگیری دوره‌ای');
+
+  if (cleanedFullLabel && !isPeriodicReminder) {
+    const compact = cleanedFullLabel.replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+    if (compact) {
+      return {shortLabel: compact, fullLabel: cleanedFullLabel};
+    }
+  }
+
+  let stageReason: string | null = null;
+  switch (derivedState?.stageId) {
+    case 'assessment_notified':
+      stageReason = 'مهلت اعتراض به برگ';
+      break;
+    case 'art238_pending':
+      stageReason = 'پیگیری رسیدگی ماده ۲۳۸';
+      break;
+    case 'awaiting_final_sheet':
+      stageReason = 'پیگیری صدور برگ قطعی';
+      break;
+    case 'awaiting_amended_assessment':
+      stageReason = 'پیگیری برگ تشخیص اصلاحی';
+      break;
+    case 'board_primary_waiting_invite':
+      stageReason = 'پیگیری دعوت‌نامه هیأت بدوی';
+      break;
+    case 'board_primary_invited':
+      stageReason = 'جلسه هیأت بدوی';
+      break;
+    case 'board_primary_verdict_issued':
+      stageReason = 'مهلت اعتراض به رأی بدوی';
+      break;
+    case 'board_appeal_waiting_invite':
+      stageReason = 'پیگیری دعوت‌نامه هیأت تجدیدنظر';
+      break;
+    case 'board_appeal_invited':
+      stageReason = 'جلسه هیأت تجدیدنظر';
+      break;
+    case 'board_appeal_verdict_issued':
+      stageReason = 'مهلت شکایت به شورای عالی';
+      break;
+    case 'board_parallel_waiting_invite':
+      stageReason = 'پیگیری دعوت‌نامه هیأت هم‌عرض';
+      break;
+    case 'board_parallel_invited':
+      stageReason = 'جلسه هیأت هم‌عرض';
+      break;
+    case 'board_parallel_verdict_issued':
+      stageReason = 'مهلت اعتراض به رأی هم‌عرض';
+      break;
+    case 'board_parallel_divan_confirmed':
+      stageReason = 'مهلت شکایت به دیوان عدالت';
+      break;
+    case 'final_sheet_issued':
+      stageReason = 'مهلت شکایت از برگ قطعی';
+      break;
+    case 'supreme_council_pending':
+      stageReason = 'پیگیری رأی شورای عالی';
+      break;
+    case 'divan_pending':
+    case 'divan_recomplaint_pending':
+    case 'divan_official_expert_pending':
+      stageReason = 'پیگیری رأی دیوان عدالت';
+      break;
+    case 'art251_pending':
+      stageReason = 'پیگیری هیأت ۲۵۱ مکرر';
+      break;
+    case 'executive_order_active':
+    case 'executive_216_pending':
+      stageReason = 'اقدام اجرایی / ماده ۲۱۶';
+      break;
+    default:
+      break;
+  }
+
+  if (stageReason) {
+    return {
+      shortLabel: stageReason,
+      fullLabel: cleanedFullLabel
+        ? `${stageReason} — ${cleanedFullLabel}`
+        : stageReason,
+    };
+  }
+
+  const fallback = `سررسید ${formatDocumentTitle(taxCase)}`;
+  return {shortLabel: fallback, fullLabel: cleanedFullLabel || fallback};
+}
+
 export const OverviewTab: React.FC<OverviewTabProps> = ({
   kpis,
   upcomingAlerts,
@@ -118,6 +213,32 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       }),
     [statutoryDeadlines, business.entityType],
   );
+
+  const nearestInfo = useMemo(() => {
+    const nearest = kpis.nearest;
+    if (!nearest) return null;
+    const evaluation = getCaseAlertEvaluation(
+      nearest.taxCase,
+      alertSettings.leadDays,
+    );
+    const derivedState =
+      evaluation.derivedState ?? nearest.chain.derivedState ?? null;
+    const {shortLabel, fullLabel} = getNearestDeadlineReason(
+      nearest.taxCase,
+      derivedState,
+    );
+    const dueDate = evaluation.dueDate || nearest.taxCase.dueDate || '';
+    const actionLabel =
+      getNextCaseActionLabel(nearest.taxCase, derivedState) ?? 'تعیین تکلیف';
+    return {
+      ...nearest,
+      reason: shortLabel,
+      fullReason: fullLabel,
+      dueDate,
+      actionLabel,
+      canAct: canOpenWorkflow(nearest.taxCase),
+    };
+  }, [kpis.nearest, alertSettings.leadDays, getNextCaseActionLabel]);
 
   return (
   <div className="flex flex-col gap-4">
@@ -193,8 +314,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       {/* KPI 4 */}
       <article
         className={`h-full rounded-2xl bg-[var(--p-surface-card)] text-[var(--p-text)] border p-4 flex flex-col justify-between gap-2 ${
-          kpis.nearest
-            ? 'border-[var(--p-warning)]'
+          nearestInfo
+            ? nearestInfo.daysLeft <= 0
+              ? 'border-[var(--p-error)]'
+              : 'border-[var(--p-warning)]'
             : 'border-[var(--p-border)]'
         }`}
       >
@@ -204,29 +327,65 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </h3>
           <Clock
             className={`w-[18px] h-[18px] shrink-0 ${
-              kpis.nearest
-                ? 'text-[var(--p-warning)]'
+              nearestInfo
+                ? nearestInfo.daysLeft <= 0
+                  ? 'text-[var(--p-error)]'
+                  : 'text-[var(--p-warning)]'
                 : 'text-[var(--p-primary-text)]'
             }`}
             aria-hidden="true"
           />
         </div>
-        {kpis.nearest ? (
+        {nearestInfo ? (
           <>
-            <p className="text-lg font-extrabold leading-7 text-[var(--p-error)] tabular-nums truncate">
-              {kpis.nearest.daysLeft < 0
-                ? `${toPersianDigits(Math.abs(kpis.nearest.daysLeft))} روز تاخیر`
-                : kpis.nearest.daysLeft === 0
-                  ? 'امروز آخرین مهلت'
-                  : `${toPersianDigits(kpis.nearest.daysLeft)} روز مانده`}
-            </p>
-            <p className="text-xs font-semibold text-[var(--p-text-muted)] truncate">
-              {formatDocumentTitle(kpis.nearest.taxCase)} ·{' '}
-              {kpis.nearest.taxCase.taxType}
-              {kpis.nearest.taxCase.season
-                ? ` (${kpis.nearest.taxCase.season})`
-                : ''}
-            </p>
+            <div className="min-w-0 flex flex-col gap-0.5">
+              <p
+                className={`text-lg font-extrabold leading-6 tabular-nums truncate ${getCountdownTextClass(nearestInfo.daysLeft)}`}
+              >
+                {getCountdownText(nearestInfo.daysLeft)}
+              </p>
+              <p
+                className="text-xs font-bold text-[var(--p-text)] leading-5 truncate"
+                title={`${nearestInfo.fullReason}${nearestInfo.dueDate ? ` · سررسید: ${toPersianDigits(nearestInfo.dueDate)}` : ''}`}
+              >
+                {nearestInfo.daysLeft > 0
+                  ? `تا ${nearestInfo.reason}`
+                  : nearestInfo.reason}
+                {nearestInfo.dueDate && (
+                  <span className="font-mono-num text-[var(--p-text-muted)] font-semibold tabular-nums">
+                    {' '}
+                    · {toPersianDigits(nearestInfo.dueDate)}
+                  </span>
+                )}
+              </p>
+              <p className="text-[11px] font-medium text-[var(--p-text-muted)] truncate tabular-nums">
+                {formatDocumentTitle(nearestInfo.taxCase)} ·{' '}
+                {nearestInfo.taxCase.taxType}
+                {nearestInfo.taxCase.season
+                  ? ` (${nearestInfo.taxCase.season})`
+                  : ''}{' '}
+                · {toPersianDigits(nearestInfo.taxCase.fiscalYear)}
+              </p>
+            </div>
+            {nearestInfo.canAct ? (
+              <button
+                type="button"
+                onClick={() => setWorkflowCaseId(nearestInfo.taxCase.id)}
+                className="mt-0.5 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--p-primary)] hover:bg-[var(--p-primary-hover)] text-[var(--p-on-primary)] px-3 py-1.5 min-h-[34px] text-xs font-semibold transition-colors whitespace-nowrap"
+              >
+                <FilePenLine className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{nearestInfo.actionLabel}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setTimelineChainId(nearestInfo.chain.id)}
+                className="mt-0.5 w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--p-border)] bg-[var(--p-surface-low)] hover:border-[var(--p-primary)] text-[var(--p-primary-text)] px-3 py-1.5 min-h-[34px] text-xs font-semibold transition-colors whitespace-nowrap"
+              >
+                <History className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">مشاهده پرونده</span>
+              </button>
+            )}
           </>
         ) : (
           <>
